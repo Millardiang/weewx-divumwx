@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<!--
+##############################################################################################
+# radar.html version 1.0.0
+#  Copyright (C) 2026 Ian Millard, Sean Balfour
+#  GPLv3
+#
+#  DivumWX-3 Radar page (the menu's "Radar"): the radar map filling the
+#  page under the menu. With LibreWXR in use (jsondata/radar.json fresh,
+#  as the Radar card decides) it is modalLibreRadar.html?page=1, with its
+#  layers, colour schemes, timeline and warnings; otherwise the Windy map,
+#  modalWindyRadar.html. Both update themselves as new radar arrives.
+##############################################################################################
+-->
+<html lang="en" data-bs-theme="light">
+<head>
+<meta charset="UTF-8">
+<script src="sharedData.js?v=1.1.0"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Radar — DivumWX-3</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.8/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="header.css?v=1.1.0">
+<script src="seasonalBackground.js?v=1.0.3"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root,
+[data-bs-theme="light"]{
+  --bs-body-bg: #EFECE2;
+  --bs-body-color: #1D2C4E;
+  --bs-secondary-color: #5C6672;
+  --bs-border-color: #C9CFD8;
+  --bs-font-sans-serif:'Lexend', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+[data-bs-theme="dark"]{
+  --bs-body-bg: #0A0F22;
+  --bs-body-color: #E9E4D4;
+  --bs-secondary-color: #8B93B8;
+  --bs-border-color: #2A3358;
+}
+html, body{ margin:0; }
+body{ background:var(--bs-body-bg); color:var(--bs-body-color); font-family:var(--bs-font-sans-serif); }
+.radar-page-frame{ display:block; width:100%; border:0; background:transparent; }
+.radar-page-note{ padding:40px 16px; text-align:center; color:var(--bs-secondary-color); }
+</style>
+</head>
+<body>
+
+<div class="container-xl">
+  <div class="site-navbar-include" w3-include-html="navbar.html"></div>
+</div>
+<div class="container-xl" id="radarPage">
+  <noscript><p class="radar-page-note">The radar map needs JavaScript.</p></noscript>
+</div>
+
+<script src="units.js?v=1.0.2"></script>
+<script src="cardI18n.js?v=1.1.0"></script>
+<script src="siteHeader.js?v=1.2.1"></script>
+<script>
+(function(){
+  // The same rule as the Radar card: LibreWXR while radar.json has frames
+  // and its latest frame is under 45 minutes old, else Windy.
+  var RADAR_JSON_URL = './jsondata/radar.json';
+  var RADAR_STALE_MS = 45 * 60 * 1000;
+  var holder = document.getElementById('radarPage');
+  var frame = null;
+
+  function usable(r){
+    return !!(r && r.frames && r.frames.length && r.frame_time &&
+              Date.now() - r.frame_time * 1000 < RADAR_STALE_MS);
+  }
+  function fit(){
+    if (!frame) return;
+    var top = frame.getBoundingClientRect().top + window.scrollY;
+    frame.style.height = Math.max(420, window.innerHeight - top - 8) + 'px';
+  }
+  function show(libre){
+    frame = document.createElement('iframe');
+    frame.className = 'radar-page-frame';
+    frame.title = 'Radar';
+    frame.src = libre ? 'modalLibreRadar.html?page=1' : 'modalWindyRadar.html';
+    if (!libre) frame.style.minHeight = '780px';      // the Windy page has a fixed-height map
+    holder.appendChild(frame);
+    fit();
+  }
+  fetch(RADAR_JSON_URL + '?_=' + Date.now(), { cache: 'no-store' })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(j){ show(usable(j)); })
+    .catch(function(){ show(false); });
+  window.addEventListener('resize', fit);
+  // the menu above is loaded after this runs; its height moves the map down
+  if ('ResizeObserver' in window) new ResizeObserver(fit).observe(document.querySelector('.site-navbar-include'));
+
+  function translate(){
+    if (!window.DivumWXI18N) return;
+    document.title = DivumWXI18N.t('Radar') + ' — DivumWX-3';
+    if (frame) frame.title = DivumWXI18N.t('Radar');
+  }
+  if (window.DivumWXI18N && typeof DivumWXI18N.ready === 'function') DivumWXI18N.ready(translate);
+  window.addEventListener('i18nready', translate);
+})();
+
+// ===================== Menu, theme and units (as onthisday.html) =====================
+(function(){
+  var root = document.documentElement;
+  var THEME_ORDER = ['dark', 'light', 'auto'];
+  var THEME_ICONS = { auto: '\u{1F313}', light: '\u2600\uFE0F', dark: '\u{1F319}' };
+  var themeMode = localStorage.getItem('dashboardThemeMode') || 'dark';
+  if (THEME_ORDER.indexOf(themeMode) < 0) themeMode = 'dark';
+  var lastIsDay = null;
+  function resolveTheme(){
+    if (themeMode === 'light' || themeMode === 'dark') return themeMode;
+    if (lastIsDay != null) return lastIsDay ? 'light' : 'dark';
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function applyTheme(){
+    root.setAttribute('data-bs-theme', resolveTheme());
+    var btn = document.getElementById('themeToggle');
+    if (btn) {
+      btn.textContent = THEME_ICONS[themeMode];
+      btn.title = themeMode === 'auto' ? ('Auto (currently ' + resolveTheme() + ')') : (themeMode.charAt(0).toUpperCase() + themeMode.slice(1));
+    }
+  }
+  function pollIsDay(){
+    fetch('./jsondata/loop.json?_=' + Date.now(), { cache: 'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){ var o = (j && j.observations) || {}; if (o.isDay != null) { lastIsDay = o.isDay; if (themeMode === 'auto') applyTheme(); } })
+      .catch(function(){});
+  }
+  function setStationTitle(){
+    fetch('./jsondata/archive.json?_=' + Date.now(), { cache: 'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        var loc = d && d.meta && d.meta.station_location, el = document.querySelector('.brand-text');
+        if (loc && el) el.textContent = loc;
+      })
+      .catch(function(){});
+  }
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(){ if (themeMode === 'auto') applyTheme(); });
+  window.addEventListener('storage', function(e){
+    if (e.key === 'dashboardThemeMode') { themeMode = e.newValue || 'dark'; applyTheme(); }
+    if (e.key === 'dashboardUnitSystem') { var sel = document.getElementById('unitSystem'); if (sel) sel.value = e.newValue || 'uk'; }
+  });
+  applyTheme();
+  pollIsDay();
+  setInterval(pollIsDay, 5 * 60 * 1000);
+
+  // The map in the frame follows these settings through its own storage
+  // events (theme, units), which reach it as it is another window.
+  includeHTML(function(){
+    if (typeof initSharedHeader === 'function') initSharedHeader();
+    setStationTitle();
+    var unitSelect = document.getElementById('unitSystem');
+    if (unitSelect) {
+      var cur = localStorage.getItem('dashboardUnitSystem');
+      unitSelect.value = (cur && typeof SYSTEMS !== 'undefined' && SYSTEMS[cur]) ? cur : 'uk';
+      unitSelect.addEventListener('change', function(e){ localStorage.setItem('dashboardUnitSystem', e.target.value); });
+    }
+    var themeBtn = document.getElementById('themeToggle');
+    if (themeBtn) themeBtn.addEventListener('click', function(){
+      themeMode = THEME_ORDER[(THEME_ORDER.indexOf(themeMode) + 1) % THEME_ORDER.length];
+      localStorage.setItem('dashboardThemeMode', themeMode);
+      applyTheme();
+    });
+    applyTheme();      // (siteHeader.js hides this page's own link in the menu, as on every page)
+  });
+})();
+</script>
+</body>
+</html>

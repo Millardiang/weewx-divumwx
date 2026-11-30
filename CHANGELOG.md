@@ -18,7 +18,7 @@
 - Updated 30 November 2026 (still 3.0.0β) with the LibreWXR radar,
   minimal-mode sparklines and installer fixes below.
 
-### Radar from LibreWXR (cardsBundleNew.js 1.28.2, cardWindyRadar 2.6.2)
+### Radar from LibreWXR (cardsBundleNew.js 1.29.0, cardWindyRadar 2.7.0)
 - The radar card can use LibreWXR
   (https://github.com/JoshuaKimsey/LibreWXR, by Joshua Kimsey,
   AGPL-3.0-or-later; public server api.librewxr.net, CC BY 4.0) instead of
@@ -70,7 +70,7 @@
   timeline or credits line; the credits are in the card's hover tip).
   The strip adds the timeline and the credits; a click on it opens the
   larger map.
-- New `divumwx/modalLibreRadar.html` 1.6.0, the larger map: layers Radar,
+- New `divumwx/modalLibreRadar.html` 1.7.0, the larger map: layers Radar,
   Satellite, Wind, Motion, Storm cells, Lightning, Warnings and Coverage;
   LibreWXR's 15 colour schemes; a Map brightness slider; a timeline over
   the last two hours and the nowcast. Each layer has its own colours and a
@@ -78,6 +78,17 @@
   the visitor's units, with the model's wind at the station beside the
   station's own). The Colours menu and Map slider are remembered in the
   visitor's browser, and the card follows them.
+- New radar arrives by itself: the card, the larger map and the Radar
+  page check LibreWXR's frame list every 2 minutes while they can be
+  seen, at once when `radar.json` (read every minute) reports a newer
+  frame, and when the page comes back into view; the larger map also
+  refreshes its warnings and follows a new CARTO key or map brightness in
+  `radar.json`.
+- New Radar page in the menu (`divumwx/radar.html` 1.0.0, `navbar.html`
+  1.4.0, after Forecasts): the larger map filling the page under the menu
+  (`modalLibreRadar.html?page=1`), or the Windy map when LibreWXR isn't in
+  use (the card's rule: `radar.json` with a frame under 45 minutes old).
+  The menu's theme and units reach the map.
 - Satellite (NOAA GMGSI via LibreWXR, about 5 km here) is fetched at the
   data's own resolution and enlarged smoothly, so clouds are soft rather
   than blocky.

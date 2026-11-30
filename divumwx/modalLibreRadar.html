@@ -1,13 +1,14 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# modalLibreRadar.html version 1.6.0
+# modalLibreRadar.html version 1.7.0
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
 The larger radar map for the radar card when it uses LibreWXR
 (https://github.com/JoshuaKimsey/LibreWXR, by Joshua Kimsey, AGPL-3.0-or-later;
-public server api.librewxr.net under CC BY 4.0). Opened from the card's strip.
+public server api.librewxr.net under CC BY 4.0). Opened from the card's strip, and filling the menu's Radar page (radar.html,
+with ?page=1).
 Reads jsondata/radar.json (server, colour scheme, CARTO key) and
 jsondata/archive.json (the station's position); the browser then reads
 LibreWXR's frame list and tiles itself. Layers: radar (last 2 hours and the
@@ -262,7 +263,9 @@ body{
   var ARCHIVE_JSON_URL = './jsondata/archive.json';
   var RADAR_JSON_URL = './jsondata/radar.json';
   var MODAL_ZOOM = 8;
-  var FRAME_MS = 500, RADAR_OPACITY = 0.8, SAT_OPACITY = 0.75, REFRESH_MS = 5 * 60 * 1000;
+  // New frames: checked every 2 minutes while the page can be seen, and at
+  // once when radar.json (read every minute) reports a newer frame.
+  var FRAME_MS = 500, RADAR_OPACITY = 0.8, SAT_OPACITY = 0.75, REFRESH_MS = 2 * 60 * 1000, CFG_POLL_MS = 60 * 1000;
   var CARTO_URL = 'https://basemaps.cartocdn.com/rastertiles/{style}/{z}/{x}/{y}.png?key={key}';
   var OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   // Base map in Windy's manner: a slate ground, a muted map over it, and
@@ -900,6 +903,22 @@ body{
   schemeEl.addEventListener('change', function(){ store('radarColourScheme', schemeEl.value); buildRadar(); setRadarKey(); show(idx); });
   brightEl.addEventListener('input', function(){ store('radarMapBrightness', brightEl.value); setBase(); });
 
+  // radar.json: when the service has read a newer frame, fetch the frames
+  // now rather than at the next 2-minute check.
+  function watchRadarJson(){
+    if (document.hidden) return;
+    fetch(RADAR_JSON_URL + '?_=' + Date.now(), { cache: 'no-store' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){
+        if (!j) return;
+        var seen = cfg && cfg.frame_time;
+        if (j.carto_key !== (cfg && cfg.carto_key) || j.map_brightness !== (cfg && cfg.map_brightness)) { cfg = j; baseKind = ''; setBase(); }
+        cfg = j;
+        if (j.frame_time && j.frame_time !== seen) loadFrames();
+      })
+      .catch(function(){});
+  }
+
   // ---- Start: station position + radar.json ----
   Promise.all([
     fetch(ARCHIVE_JSON_URL + '?_=' + Date.now(), { cache: 'no-store' }).then(function(r){ if (!r.ok) throw new Error('archive.json HTTP ' + r.status); return r.json(); }),
@@ -935,7 +954,9 @@ body{
     loadAlerts();
     readOwn();
     map.on('moveend', function(){ if (on.alerts) loadAlerts(); });
-    setInterval(loadFrames, REFRESH_MS);
+    setInterval(function(){ if (!document.hidden) { loadFrames(); if (on.alerts) loadAlerts(); } }, REFRESH_MS);
+    setInterval(watchRadarJson, CFG_POLL_MS);
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden) { loadFrames(); readOwn(); } });
     setInterval(readOwn, 60 * 1000);
     setInterval(function(){ if (on.wind) { wind.at = 0; loadWind(); } }, WIND_REFRESH_MS);
   }).catch(function(e){
@@ -948,8 +969,16 @@ body{
 
   // ---- Fit the map to the dashboard window (as modalWindyRadar.html) ----
   var stage = document.getElementById('wrStage');
+  // ?page=1 (radar.html, the menu's Radar page): fill this window instead.
+  var AS_PAGE = /[?&]page=1(&|$)/.test(location.search);
   function fitStage(){
     try {
+      if (AS_PAGE) {
+        var used = document.body.scrollHeight - stage.offsetHeight;
+        stage.style.height = Math.max(320, window.innerHeight - used - 2) + 'px';
+        if (map) { map.invalidateSize(); if (on.wind) startParticles(); }
+        return;
+      }
       if (window.parent === window) return;
       var pw = window.parent;
       var header = pw.document.querySelector('.chart-modal-header');
@@ -961,14 +990,15 @@ body{
     } catch (e) {}
   }
   fitStage();
+  if (AS_PAGE) window.addEventListener('resize', fitStage);
   try {
-    if (window.parent !== window) {
+    if (window.parent !== window && !AS_PAGE) {
       window.parent.addEventListener('resize', fitStage);
       window.addEventListener('pagehide', function(){ try { window.parent.removeEventListener('resize', fitStage); } catch (e) {} });
     }
   } catch (e) {}
   function reportSize(){
-    if (window.parent === window) return;
+    if (window.parent === window || AS_PAGE) return;
     window.parent.postMessage({ type: 'chartModalContentHeight', height: document.body.scrollHeight }, '*');
   }
   if (window.parent !== window) {

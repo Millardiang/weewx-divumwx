@@ -1,6 +1,6 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.28.2
+# cardsBundleNew.js version 1.29.0
 ##############################################################################################
 */
 
@@ -12825,7 +12825,7 @@ try {
 try {
 /*
 ##############################################################################################
-# cardWindyRadar.js version 2.6.2
+# cardWindyRadar.js version 2.7.0
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -13320,7 +13320,7 @@ try {
   body.appendChild(mmView);
   var mmHero = window.DivumWXMinimal ? DivumWXMinimal.attach(mmView, mmLeft) : null;
 
-  var radar = null, radarTimer = null, radarMissingUntil = 0;
+  var radar = null, radarTimer = null, radarMissingUntil = 0, radarFrameSeen = null;
   function minimalOn(){ return document.body.classList.contains('minimal-mode'); }
   function hhmm(sec){
     var p = stationParts(new Date(sec * 1000));
@@ -13465,7 +13465,9 @@ try {
   var CREDIT_NE = ' · <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>';
   var CREDIT_WIND = ' · Wind <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>';
   var CREDIT_PLACES = ' · <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a>';
-  var FRAME_MS = 550, MAPS_REFRESH_MS = 5 * 60 * 1000, PAST_SHOWN = 7, RADAR_OPACITY = 0.8;
+  // New frames: LibreWXR's frame list is checked every 2 minutes while the
+  // map can be seen, and at once when radar.json reports a newer frame.
+  var FRAME_MS = 550, MAPS_REFRESH_MS = 2 * 60 * 1000, PAST_SHOWN = 7, RADAR_OPACITY = 0.8;
   var lx = { map: null, base: null, layers: [], frames: [], idx: -1, nowIdx: -1, timer: null,
              key: '', shown: false, live: false, refresh: null, leaflet: null };
 
@@ -13879,7 +13881,7 @@ try {
         loadFrames();
         windLoad();
         clearInterval(lx.refresh);
-        lx.refresh = setInterval(loadFrames, MAPS_REFRESH_MS);
+        lx.refresh = setInterval(function(){ if (!document.hidden) loadFrames(); }, MAPS_REFRESH_MS);
       }).catch(function(e){
         // Say so on the card rather than leave it blank: usually the
         // js/leaflet-1.9.4/ folder wasn't copied to the site.
@@ -13971,6 +13973,7 @@ try {
     }).observe(body);
   }
   document.addEventListener('visibilitychange', playWhenSeen);
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden && lx.map && lx.shown) loadFrames(); });
   function playRadar(){
     stopRadar(false);
     var i = 0;
@@ -14010,7 +14013,15 @@ try {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       })
-      .then(function(j){ if (j) radar = j; radarChecked = true; renderRadar(); })
+      .then(function(j){
+        if (j) radar = j;
+        radarChecked = true;
+        renderRadar();
+        // the service has read a newer radar frame: show it now
+        var ft = j && j.frame_time;
+        if (ft && radarFrameSeen && ft !== radarFrameSeen && lx.map && lx.shown) loadFrames();
+        if (ft) radarFrameSeen = ft;
+      })
       .catch(function(e){ console.warn('cardWindyRadar: radar.json read failed --', e.message); radarChecked = true; renderRadar(); });
   }
   window.addEventListener('minimalmodechange', function(){ radarMissingUntil = 0; readRadar(); });
