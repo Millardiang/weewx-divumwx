@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<!--
+##############################################################################################
+# modalLibreRadar.html version 1.6.0
+#  Copyright (C) 2026 Ian Millard, Sean Balfour
+#  GPLv3
+##############################################################################################
+The larger radar map for the radar card when it uses LibreWXR
+(https://github.com/JoshuaKimsey/LibreWXR, by Joshua Kimsey, AGPL-3.0-or-later;
+public server api.librewxr.net under CC BY 4.0). Opened from the card's strip.
+Reads jsondata/radar.json (server, colour scheme, CARTO key) and
+jsondata/archive.json (the station's position); the browser then reads
+LibreWXR's frame list and tiles itself. Layers: radar (last 2 hours and the
+60-minute nowcast), satellite, motion arrows, storm cells, lightning (drawn
+into the radar tiles by LibreWXR), warnings (CAP alerts), radar coverage,
+and wind: animated 10 m wind from Open-Meteo (open-meteo.com, CC BY 4.0;
+LibreWXR has no wind), plus the station's own wind as an arrow at its pin
+(jsondata/loop.json, in the visitor's units from units.js).
+The look follows Windy: a grey map with white coastlines and country
+borders (Natural Earth 1:10m, public domain, js/borders.json from
+tools/build_borders.py) and white place names over the radar; each layer
+in its own colours with a key that has the values written on it (radar:
+LibreWXR's colour table for the chosen scheme; wind: Windy's speed colours
+as a wash under white streaks, on when the map opens). Place names are
+drawn in Arial from jsondata/places.json (GeoNames, CC BY 4.0), CARTO's label
+images being blurry.
+Words are translated with cardI18n.js (skins/DivumWX/lang/*.conf); the
+credits stay in English.
+Map library: Leaflet 1.9.4 (BSD-2), js/leaflet-1.9.4/.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script src="sharedData.js?v=1.1.0"></script>
+<script src="units.js"></script>
+<script src="cardI18n.js?v=1.1.0" data-sync></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="js/leaflet-1.9.4/leaflet.css">
+<title>Radar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+:root, [data-theme="light"]{
+  --bw-accent:#B45309; --bw-good:#5BBB8A; --bw-danger:#E36B57; --bw-amber:#D97706;
+  --bw-radius:14px; --bw-shadow:0 1px 2px rgba(0,0,0,0.12), 0 8px 20px -8px rgba(0,0,0,0.25);
+  --bs-body-bg:#EFECE2; --bs-body-color:#1D2C4E; --bs-secondary-color:#5C6672;
+  --bs-card-bg:#FFFFFF; --bs-tertiary-bg:#F4F1E9; --bs-border-color:#C9CFD8;
+  --wr-panel:rgba(255,255,255,.88); --wr-nowcast:#3b6fc0;
+}
+[data-theme="dark"]{
+  --bw-accent:#D3A94C; --bw-good:#5BBB8A; --bw-danger:#E36B57; --bw-amber:#D97706;
+  --bw-shadow:0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -8px rgba(0,0,0,0.5);
+  --bs-body-bg:#0A0F22; --bs-body-color:#E9E4D4; --bs-secondary-color:#8B93B8;
+  --bs-card-bg:#111834; --bs-tertiary-bg:#161F3C; --bs-border-color:#2A3358;
+  --wr-panel:rgba(10,15,34,.85); --wr-nowcast:#7fb6ff;
+}
+:root[data-season="winter"]{ --bs-body-bg:#e9f2ec; --bs-card-bg:#f4f9f6; }
+:root[data-season="spring"]{ --bs-body-bg:#eef7e3; --bs-card-bg:#f5faef; }
+:root[data-season="summer"]{ --bs-body-bg:#fff6d9; --bs-card-bg:#fffbef; }
+:root[data-season="autumn"]{ --bs-body-bg:#f2e6d8; --bs-card-bg:#f8f0e7; }
+
+*{ box-sizing:border-box; }
+html, body{ margin:0; padding:0; }
+body{
+  background:var(--bs-body-bg); color:var(--bs-body-color);
+  font-family:'Lexend', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size:13.5px; line-height:1.5;
+}
+.wr-page{ padding:12px 14px 14px; max-width:1350px; margin:0 auto; }
+
+.wr-bar{ display:flex; align-items:center; justify-content:space-between; gap:8px 14px; flex-wrap:wrap; margin-bottom:8px; }
+.wr-tabs{ display:flex; gap:6px; flex-wrap:wrap; }
+.wr-tab{
+  font-family:inherit; font-size:11px; font-weight:700; padding:5px 12px; border-radius:999px;
+  border:1px solid var(--bs-border-color); background:var(--bs-tertiary-bg);
+  color:var(--bs-secondary-color); cursor:pointer;
+}
+.wr-tab:hover:not([aria-pressed="true"]){ border-color:var(--bw-accent); color:var(--bw-accent); }
+.wr-tab[aria-pressed="true"]{ background:var(--bw-accent); border-color:var(--bw-accent); color:#fff; }
+.wr-tab:disabled{ opacity:.45; cursor:default; }
+.wr-scheme{ display:flex; align-items:center; gap:6px; font-size:11px; color:var(--bs-secondary-color); }
+.wr-scheme select{
+  font-family:inherit; font-size:11px; padding:4px 8px; border-radius:8px;
+  border:1px solid var(--bs-border-color); background:var(--bs-tertiary-bg); color:var(--bs-body-color);
+}
+
+.wr-stage{
+  position:relative; width:100%; height:750px;   /* see fitStage() */
+  background:var(--bs-tertiary-bg); border-radius:var(--bw-radius);
+  overflow:hidden; box-shadow:var(--bw-shadow);
+}
+@media (max-width:900px){ .wr-stage{ height:500px; } }
+@media (max-width:600px){ .wr-stage{ height:400px; } }
+#wrMap{ position:absolute; inset:0; background:var(--bs-tertiary-bg); }
+.leaflet-container{ font-family:inherit; }
+
+.wr-status{
+  position:absolute; right:12px; top:12px; z-index:1000;
+  display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:999px;
+  background:rgba(0,0,0,.55); color:#fff; font-size:11px; white-space:nowrap; pointer-events:none;
+}
+.wr-status-dot{ width:7px; height:7px; border-radius:50%; background:#999; flex-shrink:0; }
+.wr-status-dot.live{ background:var(--bw-good); }
+.wr-status-dot.error{ background:var(--bw-danger); }
+
+.wr-timeline{
+  position:absolute; left:12px; right:12px; bottom:12px; z-index:1000;
+  display:flex; align-items:center; gap:10px; padding:8px 12px; border-radius:12px;
+  background:var(--wr-panel); border:1px solid var(--bs-border-color);
+}
+.wr-play{
+  flex:0 0 auto; width:34px; height:34px; border-radius:50%;
+  border:1px solid var(--bs-border-color); background:var(--bs-tertiary-bg); color:var(--bs-body-color);
+  cursor:pointer; display:flex; align-items:center; justify-content:center;
+}
+.wr-steps{ flex:1 1 auto; display:flex; align-items:center; gap:2px; height:18px; }
+.wr-step{ flex:1 1 0; height:8px; border:0; padding:0; border-radius:2px; cursor:pointer; background:var(--bs-secondary-color); opacity:.5; }
+.wr-step.nowcast{ background:var(--wr-nowcast); }
+.wr-step.seen{ opacity:.95; }
+.wr-step.on{ height:16px; opacity:1; background:var(--bs-body-color); }
+.wr-when{ flex:0 0 auto; text-align:right; line-height:1.25; min-width:118px; }
+.wr-when b{ display:block; font-size:14px; font-weight:600; }
+.wr-when span{ font-size:10.5px; color:var(--bs-secondary-color); }
+.wr-when.nowcast b{ color:var(--wr-nowcast); }
+
+.wr-alert{
+  position:absolute; left:56px; top:12px; z-index:1000; max-width:300px;   /* right of the zoom buttons */
+  padding:8px 11px; border-radius:10px; background:var(--wr-panel);
+  border:1px solid var(--bw-amber); font-size:12px; line-height:1.4; display:none;
+}
+.wr-alert b{ display:block; font-size:9.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--bw-amber); }
+
+.wr-footer{
+  display:flex; align-items:flex-start; justify-content:space-between; gap:6px 14px;
+  margin-top:8px; flex-wrap:wrap; font-size:10.5px; color:var(--bs-secondary-color);
+}
+.wr-footer a{ color:inherit; }
+.wr-credits{ max-width:900px; }
+.wr-open{
+  display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:700; text-decoration:none;
+  padding:5px 10px; border-radius:8px; border:1px solid var(--bs-border-color);
+  background:var(--bs-tertiary-bg); color:var(--bs-body-color); white-space:nowrap;
+}
+.wr-open:hover{ border-color:var(--bw-accent); color:var(--bw-accent); }
+.wr-station svg{ filter:drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+/* Keys in Windy's manner: the layer's own colours with the values on them */
+.wr-keys{ position:absolute; left:12px; bottom:76px; z-index:1000; display:flex; flex-direction:column; gap:6px; pointer-events:none; }
+.wr-key{
+  display:none; width:270px; padding:5px 8px 6px; border-radius:10px;
+  background:var(--wr-panel); border:1px solid var(--bs-border-color); font-size:10.5px; line-height:1.35;
+}
+.wr-key .row{ display:flex; align-items:center; gap:6px; margin-top:4px; }
+.wr-key .unit{ flex:0 0 34px; font:600 9.5px 'Lexend', sans-serif; color:var(--bs-secondary-color); }
+.wr-key .grad{ position:relative; flex:1 1 auto; height:15px; border-radius:3px; overflow:hidden; }
+.wr-key .grad span{
+  position:absolute; top:0; line-height:15px; transform:translateX(-50%); white-space:nowrap;
+  font:600 9.5px 'Lexend', sans-serif; color:#fff; text-shadow:0 0 2px #000, 0 0 2px #000;
+}
+.leaflet-container .wr-sat img.leaflet-tile{ image-rendering:auto; }   /* smooth enlargement (Leaflet sets Safari to sharp) */
+.wr-place{
+  font:400 12px Arial, Helvetica, sans-serif; color:#fff; white-space:nowrap; text-align:center; pointer-events:none;
+  text-shadow:0 0 2px #000, 0 0 2px #000, 0 0 1px #000;
+}
+.wr-place.big{ font-size:13px; }
+.wr-own svg{ filter:drop-shadow(0 0 1.5px rgba(0,0,0,.95)); }
+.wr-own{ pointer-events:none; }
+.wr-own .lbl{
+  position:absolute; left:50%; top:100%; transform:translate(-50%, 2px); white-space:nowrap;
+  font:600 11px 'Lexend', sans-serif; padding:1px 6px; border-radius:6px;
+  background:var(--wr-panel); color:var(--bs-body-color); border:1px solid var(--bs-border-color);
+}
+</style>
+</head>
+<body>
+
+<div class="wr-page">
+
+  <div class="wr-bar">
+    <div class="wr-tabs" id="wrLayers" role="group" aria-label="Map layers" data-i18n-attr="aria-label:Map layers">
+      <button class="wr-tab" data-layer="radar" aria-pressed="true" data-i18n-text>Radar</button>
+      <button class="wr-tab" data-layer="satellite" aria-pressed="false" data-i18n-text>Satellite</button>
+      <button class="wr-tab" data-layer="wind" aria-pressed="true" data-i18n-text>Wind</button>
+      <button class="wr-tab" data-layer="arrows" aria-pressed="false" data-i18n-text>Motion</button>
+      <button class="wr-tab" data-layer="cells" aria-pressed="false" data-i18n-text>Storm cells</button>
+      <button class="wr-tab" data-layer="lightning" aria-pressed="false" data-i18n-text>Lightning</button>
+      <button class="wr-tab" data-layer="alerts" aria-pressed="true" data-i18n-text>Warnings</button>
+      <button class="wr-tab" data-layer="coverage" aria-pressed="false" data-i18n-text>Coverage</button>
+    </div>
+    <label class="wr-scheme"><span data-i18n-text>Colours</span>
+      <select id="wrScheme">
+        <option value="0">Black and White</option><option value="1">Rainviewer Original</option>
+        <option value="2">Universal Blue</option><option value="3">Titan</option>
+        <option value="4">The Weather Channel</option><option value="5">Meteored</option>
+        <option value="6">NEXRAD Level III</option><option value="7">Rainbow @ Selex SI</option>
+        <option value="8">Dark Sky</option><option value="9">Datameteo Valerio</option>
+        <option value="10">Viper HD</option><option value="11">MRMS CREF</option>
+        <option value="12">33/40 Max Storm</option><option value="13">MetService NZ (Dark)</option>
+        <option value="14">Windy</option>
+      </select>
+    </label>
+    <label class="wr-scheme"><span data-i18n-text>Map</span>
+      <input type="range" id="wrBright" min="0.4" max="2" step="0.05" value="1" aria-label="Map brightness" data-i18n-attr="aria-label:Map brightness">
+    </label>
+  </div>
+
+  <div class="wr-stage" id="wrStage">
+    <div id="wrMap"></div>
+    <div class="wr-status"><span class="wr-status-dot" id="wrStatusDot"></span><span id="wrStatusText" data-i18n-text="Loading…">Loading&hellip;</span></div>
+    <div class="wr-alert" id="wrAlert"></div>
+    <div class="wr-keys"><div class="wr-key" id="wrRadarKey"></div><div class="wr-key" id="wrWindKey"></div></div>
+    <div class="wr-timeline">
+      <button class="wr-play" id="wrPlay" type="button" aria-label="Play the radar"></button>
+      <div class="wr-steps" id="wrSteps"></div>
+      <div class="wr-when" id="wrWhen"><b>&nbsp;</b><span>&nbsp;</span></div>
+    </div>
+  </div>
+
+  <div class="wr-footer">
+    <span class="wr-credits" id="wrCredits"></span>
+    <a class="wr-open" href="https://librewxr.net/" target="_blank" rel="noopener">LibreWXR &#8599;</a>
+  </div>
+
+</div>
+
+<script src="js/leaflet-1.9.4/leaflet.js"></script>
+<script>
+(function(){
+  // Translations (cardI18n.js, read before this runs); the page is redrawn
+  // when the visitor picks another language.
+  var T = window.DivumWXI18N ? DivumWXI18N.t : function(k){ return k; };
+  if (window.DivumWXI18N) DivumWXI18N.reloadOnLanguageChange();
+
+  // ---- Theme (matches the parent dashboard, or stored/OS preference) ----
+  function fromParentTheme(){
+    try {
+      var b = window.parent && window.parent.document && window.parent.document.body;
+      if (b && (b.classList.contains('dark') || b.classList.contains('light'))) return b.classList.contains('dark') ? 'dark' : 'light';
+    } catch (e) {}
+    return null;
+  }
+  var theme = null;
+  function applyTheme(){
+    var resolved = fromParentTheme();
+    if (!resolved) {
+      var mode = 'auto';
+      try { mode = localStorage.getItem('dashboardThemeMode') || 'dark'; } catch (e) {}
+      resolved = mode === 'light' ? 'light' : mode === 'dark' ? 'dark'
+        : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    }
+    document.documentElement.setAttribute('data-theme', resolved);
+    if (resolved !== theme) { theme = resolved; setBase(); }
+  }
+  window.addEventListener('storage', function(e){ if (e.key === 'dashboardThemeMode') applyTheme(); });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+  try {
+    var pb = window.parent && window.parent.document && window.parent.document.body;
+    if (pb) new MutationObserver(applyTheme).observe(pb, { attributes: true, attributeFilter: ['class'] });
+  } catch (e) {}
+
+  // ---- Config ----
+  var ARCHIVE_JSON_URL = './jsondata/archive.json';
+  var RADAR_JSON_URL = './jsondata/radar.json';
+  var MODAL_ZOOM = 8;
+  var FRAME_MS = 500, RADAR_OPACITY = 0.8, SAT_OPACITY = 0.75, REFRESH_MS = 5 * 60 * 1000;
+  var CARTO_URL = 'https://basemaps.cartocdn.com/rastertiles/{style}/{z}/{x}/{y}.png?key={key}';
+  var OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  // Base map in Windy's manner: a slate ground, a muted map over it, and
+  // the place names in a layer above the radar so towns read through rain.
+  // With a CARTO key: CARTO's dark map without labels, lifted onto the
+  // slate, plus its labels-only layer. Without: OpenStreetMap, greyed and
+  // inverted (its labels stay in the map). The map's brightness comes from
+  // the Map slider (localStorage radarMapBrightness), else
+  // map_brightness in radar.json ([DivumWXRadar]), else 1.
+  var MAP_GROUND = '#626a78', labels = null;
+  // Labels: CARTO's grey names on dark halos, lifted to white on a dark
+  // outline as on Windy.
+  var LABEL_FILTER = 'brightness(2) contrast(1.3)';   // no shadow: CARTO's own halo is the outline; a shadow thickened and blurred it
+  var brightEl = document.getElementById('wrBright');
+  function stored(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function store(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }
+  function mapBrightness(){
+    var v = parseFloat(stored('radarMapBrightness'));
+    if (!(v > 0) && cfg && typeof cfg.map_brightness === 'number') v = cfg.map_brightness;
+    return v > 0 ? Math.max(0.3, Math.min(3, v)) : 1;
+  }
+  var PIN = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="34" viewBox="0 0 20 28" aria-hidden="true"><path d="M10 27C10 27 1.5 16.6 1.5 10.2A8.5 8.5 0 0 1 18.5 10.2C18.5 16.6 10 27 10 27Z" fill="#F59E0B" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="10" cy="10" r="3.2" fill="#fff"/></svg>';
+
+  var statusDot = document.getElementById('wrStatusDot');
+  var statusText = document.getElementById('wrStatusText');
+  var stepsEl = document.getElementById('wrSteps');
+  var whenEl = document.getElementById('wrWhen');
+  var playBtn = document.getElementById('wrPlay');
+  var alertEl = document.getElementById('wrAlert');
+  var schemeEl = document.getElementById('wrScheme');
+  var layersEl = document.getElementById('wrLayers');
+
+  var cfg = null, lat = null, lon = null, map = null, base = null, baseKind = '';
+  var host = '', server = '', radarFrames = [], satFrames = [], nowIdx = -1, idx = -1;
+  var radarLayers = [], satLayers = [], coverage = null, alertsLayer = null;
+  var timer = null, mapsKey = '';
+  var on = { radar: true, satellite: false, wind: true, arrows: false, cells: false, lightning: false, alerts: true, coverage: false };
+
+  function setStatus(cls, text){ statusDot.className = 'wr-status-dot' + (cls ? ' ' + cls : ''); statusText.textContent = text; }
+  function pad2(n){ return (n < 10 ? '0' : '') + n; }
+  function hhmm(sec){ var d = new Date(sec * 1000); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+  // ---- Base map: CARTO with carto_key (radar.json), else OpenStreetMap ----
+  function setBase(){
+    if (!map) return;
+    var key = cfg && typeof cfg.carto_key === 'string' ? cfg.carto_key.trim() : '';
+    var b = mapBrightness();
+    var own = !!(places.list && places.list.length);      // our own place names, else CARTO's
+    var kind = (key ? 'carto:' + key : 'osm') + ':' + b + ':' + own;
+    if (kind === baseKind) return;
+    baseKind = kind;
+    if (base) map.removeLayer(base);
+    if (labels) { map.removeLayer(labels); labels = null; }
+    if (!map.getPane('labels')) {
+      var pane = map.createPane('labels');
+      pane.style.zIndex = 450;            // above the radar, below the pin
+      pane.style.pointerEvents = 'none';
+    }
+    document.getElementById('wrMap').style.background = MAP_GROUND;
+    var opts = { maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin' };
+    if (key) {
+      base = L.tileLayer(CARTO_URL, Object.assign({ style: 'dark_nolabels', key: encodeURIComponent(key),
+        // brighter = more of the slate ground through CARTO's near-black map
+        opacity: Math.min(1, 0.45 / b) }, opts));
+      if (!own) labels = L.tileLayer(CARTO_URL, Object.assign({ style: 'dark_only_labels', key: encodeURIComponent(key), pane: 'labels' }, opts));
+    } else {
+      base = L.tileLayer(OSM_URL, opts);
+    }
+    base.addTo(map);
+    if (labels) { labels.addTo(map); labels.getContainer().style.filter = LABEL_FILTER; }
+    base.getContainer().style.filter = key
+      ? 'brightness(1.6)'
+      : 'grayscale(1) invert(1) brightness(' + (0.78 * b).toFixed(2) + ') contrast(0.85)';
+    brightEl.value = String(b);
+    credits();
+    drawPlaces();
+  }
+
+  // ---- Place names in the page's own font (Arial), as on Windy ----
+  // jsondata/places.json (divumwx_librewxr.py: GeoNames towns near the
+  // station, CC BY 4.0). Larger towns show from further out; a name that
+  // would overlap a larger one is left out. Without the file, CARTO's
+  // label images are used as before. Drawn only on CARTO's map:
+  // OpenStreetMap's has its names built in.
+  var PLACES_URL = './jsondata/places.json';
+  var places = { list: null, layer: null, measure: null };
+  // the zoom from which a town of this size is named: about Windy's density
+  function placeZoom(pop){ return pop >= 1e6 ? 4 : pop >= 4e5 ? 5 : pop >= 1.5e5 ? 6 : pop >= 7e4 ? 7 : pop >= 3e4 ? 8 : pop >= 1.2e4 ? 9 : pop >= 5e3 ? 10 : 11; }
+  var PLACE_GAP = 14;     // px kept clear around each name
+  function loadPlaces(){
+    fetch(PLACES_URL)
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){ places.list = (d && d.places) || []; baseKind = ''; setBase(); })
+      .catch(function(){ places.list = []; });
+  }
+  function drawPlaces(){
+    if (!map) return;
+    if (places.layer) { map.removeLayer(places.layer); places.layer = null; }
+    var key = cfg && typeof cfg.carto_key === 'string' ? cfg.carto_key.trim() : '';
+    if (!key || !places.list || !places.list.length) return;
+    var z = map.getZoom(), view = map.getBounds().pad(0.05), taken = [], marks = [];
+    var ctx = places.measure || (places.measure = document.createElement('canvas').getContext('2d'));
+    var home = map.latLngToContainerPoint([lat, lon]);
+    for (var i = 0; i < places.list.length && marks.length < 70; i++) {
+      var p = places.list[i];
+      if (placeZoom(p[3]) > z || !view.contains([p[1], p[2]])) continue;
+      var pt = map.latLngToContainerPoint([p[1], p[2]]);
+      if (Math.abs(pt.x - home.x) < 40 && Math.abs(pt.y - home.y) < 30) continue;   // the pin and its wind label
+      var big = p[3] >= 1e5, size = big ? 13 : 12;
+      ctx.font = size + 'px Arial, Helvetica, sans-serif';
+      var w = Math.ceil(ctx.measureText(p[0]).width) + 8, h = size + 6;
+      var box = [pt.x - w / 2 - PLACE_GAP, pt.y - h / 2 - PLACE_GAP / 2, pt.x + w / 2 + PLACE_GAP, pt.y + h / 2 + PLACE_GAP / 2];
+      if (taken.some(function(t){ return box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]; })) continue;
+      taken.push(box);
+      marks.push(L.marker([p[1], p[2]], { pane: 'labels', interactive: false, keyboard: false,
+        icon: L.divIcon({ className: 'wr-place' + (big ? ' big' : ''), html: esc(p[0]), iconSize: [w, h], iconAnchor: [w / 2, h / 2] }) }));
+    }
+    places.layer = L.layerGroup(marks).addTo(map);
+  }
+
+  // ---- Coastlines and country borders over the radar ----
+  // Natural Earth 1:10m (public domain), simplified by tools/build_borders.py
+  // into js/borders.json; drawn as white lines, like Windy's, in a pane
+  // above the radar and below the place names. Only lines near the view
+  // are drawn, refreshed as the map moves.
+  var BORDERS_URL = 'js/borders.json';
+  var borders = { data: null, busy: false, box: null, group: null, renderer: null };
+  function decodeBorders(d){
+    var q = d.q || 100;
+    function dec(list){
+      return (list || []).map(function(f){
+        var x = f[0], y = f[1], w = x, e = x, so = y, no = y, pts = [[y / q, x / q]];
+        for (var i = 2; i < f.length; i += 2) {
+          x += f[i]; y += f[i + 1];
+          if (x < w) w = x; if (x > e) e = x; if (y < so) so = y; if (y > no) no = y;
+          pts.push([y / q, x / q]);
+        }
+        return { pts: pts, w: w / q, e: e / q, s: so / q, n: no / q };
+      });
+    }
+    return { coast: dec(d.coast), border: dec(d.border), unit: dec(d.unit) };
+  }
+  function drawBorders(){
+    if (!map) return;
+    if (!borders.data) {
+      if (borders.busy) return;
+      borders.busy = true;
+      fetch(BORDERS_URL)
+        .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function(d){ borders.data = decodeBorders(d); drawBorders(); })
+        .catch(function(e){ console.warn('modalLibreRadar: borders --', e.message); });
+      return;
+    }
+    var view = map.getBounds();
+    if (borders.group && borders.box && borders.box.contains(view)) return;
+    var box = view.pad(0.6), S = box.getSouth(), N = box.getNorth(), W = box.getWest(), E = box.getEast();
+    function near(list){ return list.filter(function(l){ return !(l.n < S || l.s > N || l.e < W || l.w > E); }).map(function(l){ return l.pts; }); }
+    if (!borders.renderer) borders.renderer = L.canvas({ pane: 'borders', padding: 0.5 });
+    var o = { pane: 'borders', renderer: borders.renderer, interactive: false, color: '#ffffff', lineCap: 'round', lineJoin: 'round' };
+    if (borders.group) map.removeLayer(borders.group);
+    borders.group = L.layerGroup([
+      L.polyline(near(borders.data.coast), Object.assign({ weight: 1, opacity: 0.6 }, o)),
+      L.polyline(near(borders.data.unit), Object.assign({ weight: 1, opacity: 0.7, dashArray: '4 3' }, o)),
+      L.polyline(near(borders.data.border), Object.assign({ weight: 1.4, opacity: 0.9 }, o))
+    ]).addTo(map);
+    borders.box = box;
+  }
+  function credits(){
+    var key = cfg && cfg.carto_key;
+    var t = 'Radar <a href="https://github.com/JoshuaKimsey/LibreWXR" target="_blank" rel="noopener">LibreWXR</a> by Joshua Kimsey ' +
+      '(AGPL-3.0; public server ' + esc(server.replace(/^https?:\/\//, '')) + ', CC BY 4.0), from national radar services and ' +
+      'NOAA Enterprise Rain Rate (RRQPE) where no radar reaches; nowcast blends radar extrapolation with weather models ' +
+      '(including ECMWF IFS, data provided by Open-Meteo.com, CC BY 4.0).';
+    if (on.satellite) t += ' Satellite NOAA GMGSI.';
+    if (on.wind) t += ' Wind <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0), 10 m, now.';
+    if (on.lightning) t += ' Lightning NOAA GOES GLM (the Americas and Atlantic).';
+    if (on.alerts) t += ' Warnings from national CAP feeds.';
+    t += ' Map &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' +
+      ', coastlines and borders <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>' +
+      (places.list && places.list.length ? ', place names <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0)' : '') +
+      (key ? ' &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>' : '') + '.' +
+      ' ' + esc(T('Drag to pan, scroll or pinch to zoom; the amber pin marks the weather station.'));
+    document.getElementById('wrCredits').innerHTML = t;
+  }
+
+  // ---- Radar and satellite frames ----
+  function radarUrl(path){
+    var q = [];
+    if (on.arrows) q.push('arrows=' + (theme === 'light' ? 'dark' : 'light'));
+    if (on.cells) q.push('cells=' + (theme === 'light' ? 'dark' : 'light'));
+    if (on.lightning) q.push('lightning=bolts');
+    return host + path + '/256/{z}/{x}/{y}/' + schemeEl.value + '/1_1.png' + (q.length ? '?' + q.join('&') : '');
+  }
+  function buildRadar(){
+    radarLayers.forEach(function(l){ map.removeLayer(l); });
+    radarLayers = on.radar ? radarFrames.map(function(f, i){
+      return L.tileLayer(radarUrl(f.path), { pane: 'radar', opacity: 0, maxNativeZoom: 10, maxZoom: 14, zIndex: 20 + i }).addTo(map);
+    }) : [];
+  }
+  // LibreWXR's satellite is NOAA GMGSI, a world composite on a 0.072 degree
+  // grid (about 5 km here), sampled nearest-neighbour into the tiles: at
+  // zoom 8 each of its pixels is a 13-pixel block. Tiles are asked for at
+  // SAT_NATIVE_ZOOM, where one GMGSI pixel is about one tile pixel, and
+  // the browser enlarges them smoothly, so the clouds come out soft rather
+  // than blocky (and far fewer tiles are fetched). No finer detail exists
+  // in the data.
+  var SAT_NATIVE_ZOOM = 5;
+  function buildSatellite(){
+    satLayers.forEach(function(l){ map.removeLayer(l); });
+    satLayers = on.satellite ? satFrames.map(function(f, i){
+      var l = L.tileLayer(host + f.path + '/256/{z}/{x}/{y}/0/0_0.png',
+        { pane: 'radar', opacity: 0, maxNativeZoom: SAT_NATIVE_ZOOM, maxZoom: 14, zIndex: 5 + i, className: 'wr-sat' }).addTo(map);
+      return l;
+    }) : [];
+  }
+  function buildCoverage(){
+    if (coverage) { map.removeLayer(coverage); coverage = null; }
+    if (on.coverage) coverage = L.tileLayer(host + '/v2/coverage/0/256/{z}/{x}/{y}/0/0_0.png',
+      { pane: 'radar', opacity: 0.6, maxNativeZoom: 8, maxZoom: 14, zIndex: 15 }).addTo(map);
+  }
+
+  function loadFrames(){
+    fetch(server + '/public/weather-maps.json', { cache: 'no-store' })
+      .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function(m){
+        host = String(m.host || server).replace(/\/+$/, '');
+        var rd = m.radar || {};
+        var past = rd.past || [], ahead = rd.nowcast || [];
+        if (!past.length) throw new Error('no radar frames');
+        var key = past.concat(ahead).map(function(f){ return f.time; }).join(',');
+        satFrames = ((m.satellite || {}).infrared || []).slice();
+        if (key === mapsKey) return;
+        mapsKey = key;
+        radarFrames = past.map(function(f){ return { time: f.time, path: f.path, kind: 'past' }; })
+          .concat(ahead.map(function(f){ return { time: f.time, path: f.path, kind: 'nowcast' }; }));
+        nowIdx = past.length - 1;
+        buildRadar(); buildSatellite(); buildCoverage();
+        drawSteps();
+        setStatus('live', T('Radar') + ' ' + hhmm(radarFrames[nowIdx].time));
+        play();
+      })
+      .catch(function(e){ setStatus('error', T('LibreWXR isn’t responding')); console.warn('modalLibreRadar:', e.message); });
+  }
+  function drawSteps(){
+    stepsEl.innerHTML = '';
+    radarFrames.forEach(function(f, i){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'wr-step' + (f.kind === 'nowcast' ? ' nowcast' : '');
+      b.setAttribute('aria-label', label(i).join(', '));
+      b.addEventListener('click', function(){ stop(); show(i); });
+      stepsEl.appendChild(b);
+    });
+  }
+  function label(i){
+    var f = radarFrames[i], now = radarFrames[nowIdx];
+    var mins = Math.round((f.time - now.time) / 60);
+    return [hhmm(f.time), mins === 0 ? T('Latest radar') : mins < 0 ? mins + ' ' + T('min, radar') : '+' + mins + ' ' + T('min, nowcast')];
+  }
+  function show(i){
+    if (!radarFrames.length) return;
+    idx = Math.max(0, Math.min(radarFrames.length - 1, i));
+    radarLayers.forEach(function(l, k){ l.setOpacity(k === idx ? RADAR_OPACITY : 0); });
+    // the satellite image at or before this time
+    var t = radarFrames[idx].time, s = -1;
+    satFrames.forEach(function(f, k){ if (f.time <= t) s = k; });
+    if (s < 0 && satFrames.length) s = 0;
+    satLayers.forEach(function(l, k){ l.setOpacity(k === s ? SAT_OPACITY : 0); });
+    Array.prototype.forEach.call(stepsEl.children, function(b, k){
+      b.classList.toggle('on', k === idx);
+      b.classList.toggle('seen', k <= idx);
+    });
+    var lb = label(idx);
+    whenEl.innerHTML = '<b>' + lb[0] + '</b><span>' + lb[1] + '</span>';
+    whenEl.classList.toggle('nowcast', radarFrames[idx].kind === 'nowcast');
+  }
+  function play(){
+    stop();
+    var i = 0;
+    show(i);
+    timer = setInterval(function(){
+      i++;
+      if (i >= radarFrames.length) { stop(); setTimeout(function(){ if (!timer) show(nowIdx); }, 1200); return; }
+      show(i);
+    }, FRAME_MS);
+    playIcon();
+  }
+  function stop(){ clearInterval(timer); timer = null; playIcon(); }
+  function playIcon(){
+    playBtn.innerHTML = timer
+      ? '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" fill="currentColor"/><rect x="7" y="1" width="3" height="10" fill="currentColor"/></svg>'
+      : '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1 L11 6 L2.5 11 Z" fill="currentColor"/></svg>';
+    playBtn.setAttribute('aria-label', timer ? T('Pause the radar') : T('Play the radar'));
+  }
+  playBtn.addEventListener('click', function(){ if (timer) stop(); else play(); });
+
+  // ---- Warnings (CAP alerts in view) ----
+  // Warning colours: the warning's own level where it names one (Met Office
+  // and MeteoAlarm warnings are yellow / amber or orange / red; MeteoAlarm
+  // also sends awareness_level "2; yellow; Moderate"), else from the CAP
+  // severity as MeteoAlarm maps it: Moderate yellow, Severe orange,
+  // Extreme red, Minor green.
+  var LEVEL = { red: '#d8342b', amber: '#f39c12', orange: '#f08a24', yellow: '#f2d22e', green: '#5bbb6a' };
+  var SEV = { extreme: LEVEL.red, severe: LEVEL.orange, moderate: LEVEL.yellow, minor: LEVEL.green };
+  function alertColour(p){
+    var text = [p.awareness_level, p.awarenessLevel, p.level, p.colour, p.color, p.event, p.headline, p.title, p.name]
+      .filter(function(v){ return typeof v === 'string'; }).join(' ').toLowerCase();
+    var m = /\b(red|amber|orange|yellow|green)\b/.exec(text);
+    if (m) return LEVEL[m[1]];
+    return SEV[String(p.severity || '').toLowerCase()] || LEVEL.yellow;
+  }
+  function alertTitle(p){ return p.event || p.headline || p.title || p.name || 'Warning'; }
+  function loadAlerts(){
+    if (alertsLayer) { map.removeLayer(alertsLayer); alertsLayer = null; }
+    alertEl.style.display = 'none';
+    if (!on.alerts || !map) return;
+    var b = map.getBounds();
+    var bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map(function(v){ return v.toFixed(3); }).join(',');
+    fetch(server + '/v2/alerts?bbox=' + bbox, { cache: 'no-store' })
+      .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function(gj){
+        if (!on.alerts || !gj || !gj.features) return;
+        alertsLayer = L.geoJSON(gj, {
+          style: function(f){ var c = alertColour(f.properties || {}); return { color: c, weight: 2, dashArray: '6 4', fillColor: c, fillOpacity: 0.12 }; },
+          onEachFeature: function(f, l){
+            var p = f.properties || {};
+            var until = p.expires || p.ends || p.end;
+            l.bindPopup('<b>' + esc(alertTitle(p)) + '</b>' + (p.headline && p.headline !== alertTitle(p) ? '<br>' + esc(p.headline) : '') +
+              (until ? '<br>Until ' + esc(String(until).replace('T', ' ').slice(0, 16)) : '') +
+              (p.senderName || p.sender ? '<br><small>' + esc(p.senderName || p.sender) + '</small>' : ''));
+          }
+        }).addTo(map);
+        // the warnings covering the station, if any
+        var here = gj.features.filter(function(f){
+          var hit = false;
+          try { L.geoJSON(f).eachLayer(function(l){ if (l.getBounds && l.getBounds().contains([lat, lon])) hit = true; }); } catch (e) {}
+          return hit;
+        });
+        if (here.length) {
+          var p = here[0].properties || {};
+          alertEl.innerHTML = '<b>' + esc(T('Warning at the station')) + '</b>' + esc(alertTitle(p)) + (here.length > 1 ? ' (+' + (here.length - 1) + ' ' + esc(T('more')) + ')' : '');
+          alertEl.style.borderColor = alertColour(p);
+          alertEl.style.display = 'block';
+        }
+      })
+      .catch(function(e){ console.warn('modalLibreRadar: alerts --', e.message); });
+  }
+
+
+  // ---- Wind: units, the station's own wind, and the Open-Meteo layer ----
+  // Wind speeds are m/s inside; shown in the dashboard's units (units.js).
+  // Windy's wind colours: m/s, then red, green, blue; blended between.
+  var WIND_PAL = [[0,98,113,183],[1,57,97,159],[3,74,148,169],[5,77,141,123],[7,83,165,83],[9,53,159,53],
+                  [11,167,157,81],[13,159,127,58],[15,161,108,92],[17,129,58,78],[19,175,80,136],[21,117,74,147],
+                  [24,109,97,163],[27,68,105,141],[29,92,144,152],[36,125,68,165],[46,231,215,215],[51,219,212,135],
+                  [77,205,202,112],[104,128,128,128]];
+  function windRgb(ms){
+    var P = WIND_PAL;
+    if (!(ms > 0)) return [P[0][1], P[0][2], P[0][3]];
+    for (var i = 1; i < P.length; i++) if (ms <= P[i][0]) {
+      var a = P[i - 1], b = P[i], t = (ms - a[0]) / (b[0] - a[0]);
+      return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t];
+    }
+    var z = P[P.length - 1]; return [z[1], z[2], z[3]];
+  }
+  function windColour(ms){ var c = windRgb(ms); return 'rgb(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ')'; }
+  function unitWind(){
+    try { var k = localStorage.getItem('dashboardUnitSystem') || 'uk'; if (typeof SYSTEMS !== 'undefined' && SYSTEMS[k]) return SYSTEMS[k].wind; } catch (e) {}
+    return 'mph';
+  }
+  function windText(ms){
+    var u = unitWind();
+    if (u === 'bf') { var f = [0.3,1.5,3.3,5.4,7.9,10.7,13.8,17.1,20.7,24.4,28.4,32.6], b = 0; while (b < f.length && ms >= f[b]) b++; return b + ' Bft'; }
+    var v = u === 'kmh' ? ms * 3.6 : u === 'kt' ? ms * 1.943844 : u === 'ms' ? ms : ms * 2.236936;
+    return Math.round(v) + ' ' + ({ kmh: 'km/h', kt: 'kt', ms: 'm/s' }[u] || 'mph');
+  }
+
+  // The station's wind: an arrow through the pin, pointing where the wind blows.
+  var own = null, ownData = null;
+  function ownHtml(d){
+    var to = (d.dir + 180) % 360, c = windColour(d.speed);
+    var calm = !(d.speed > 0.2);
+    return '<svg width="64" height="64" viewBox="-32 -32 64 64" aria-hidden="true" style="position:absolute;left:0;top:0;overflow:visible">' +
+      (calm ? '' : '<g transform="rotate(' + to + ')"><line x1="0" y1="24" x2="0" y2="-20" stroke="' + c + '" stroke-width="4" stroke-linecap="round"/>' +
+      '<path d="M0 -29 L-8 -15 L8 -15 Z" fill="' + c + '"/></g>') + '</svg>' +
+      '<span class="lbl">' + (calm ? T('Calm') : windText(d.speed) + (d.gust > d.speed + 0.5 ? ' · G ' + windText(d.gust) : '')) + '</span>';
+  }
+  function readOwn(){
+    fetch('./jsondata/loop.json?_=' + Date.now(), { cache: 'no-store' })
+      .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function(j){
+        var o = (j && j.observations) || {};
+        var sp = parseFloat(o.windSpeed), dir = parseFloat(o.windDir), g = parseFloat(o.windGust);
+        if (!isFinite(sp)) return;
+        ownData = { speed: sp, dir: isFinite(dir) ? dir : 0, gust: isFinite(g) ? g : sp };
+        var icon = L.divIcon({ className: 'wr-own', html: ownHtml(ownData), iconSize: [64, 64], iconAnchor: [32, 32] });
+        if (!own) own = L.marker([lat, lon], { icon: icon, interactive: false, keyboard: false, zIndexOffset: 900 }).addTo(map);
+        else own.setIcon(icon);
+      })
+      .catch(function(e){ console.warn('modalLibreRadar: loop.json --', e.message); });
+  }
+
+  // Open-Meteo wind on a grid over the view, drawn as moving particles.
+  var OM_URL = 'https://api.open-meteo.com/v1/forecast';
+  var GRID_N = 9, WIND_REFRESH_MS = 15 * 60 * 1000;
+  var wind = { grid: null, box: null, at: 0, canvas: null, ctx: null, field: null, parts: [], raf: 0, busy: false };
+  var windKey = document.getElementById('wrWindKey');
+  // The model's wind at the station, to set beside the sensor's: Open-Meteo
+  // is the wind over open ground at 10 m, which a sheltered or low mast
+  // reads lower.
+  function modelHere(){
+    if (!wind.grid) return '';
+    var uv = uvAt(lat, lon);
+    if (!uv) return '';
+    var s = Math.sqrt(uv[0] * uv[0] + uv[1] * uv[1]);
+    return '<div style="margin-top:3px">' + esc(T('Model at the station')) + ' ' + windText(s) +
+      (ownData ? ' \u00B7 ' + esc(T('station')) + ' ' + windText(ownData.speed) : '') + '</div>';
+  }
+  // A colour bar with the values written on it, in the visitor's units.
+  var WIND_KEY_MAX = 30;   // m/s across the bar
+  var WIND_TICKS = { mph: [10, 20, 30, 40, 50, 60], kmh: [20, 40, 60, 80, 100], kt: [10, 20, 30, 40, 50],
+                     ms: [5, 10, 15, 20, 25], bf: [2, 4, 6, 8, 10] };
+  var WIND_PER_MS = { mph: 2.236936, kmh: 3.6, kt: 1.943844, ms: 1 };
+  var BFT = [0.3,1.5,3.3,5.4,7.9,10.7,13.8,17.1,20.7,24.4,28.4,32.6];
+  function windKeyHtml(){
+    var u = unitWind(), stops = [];
+    for (var v = 0; v <= WIND_KEY_MAX; v += 1) stops.push(windColour(v) + ' ' + (v / WIND_KEY_MAX * 100).toFixed(1) + '%');
+    var ticks = (WIND_TICKS[u] || WIND_TICKS.mph).map(function(t){
+      var ms = u === 'bf' ? BFT[t - 1] : t / (WIND_PER_MS[u] || WIND_PER_MS.mph);
+      return ms < WIND_KEY_MAX * 0.97 ? '<span style="left:' + (ms / WIND_KEY_MAX * 100).toFixed(1) + '%">' + t + '</span>' : '';
+    }).join('');
+    var name = u === 'bf' ? 'Bft' : ({ kmh: 'km/h', kt: 'kt', ms: 'm/s' }[u] || 'mph');
+    return esc(T('Wind 10 m')) + ' \u00B7 ' + esc(T('now')) + ' \u00B7 Open-Meteo<div class="row"><span class="unit">' + name + '</span><div class="grad" style="background:linear-gradient(to right,' + stops.join(',') + ')">' +
+      ticks + '</div></div>' + modelHere();
+  }
+
+  // ---- Radar key: the chosen colours (LibreWXR's built-in colour table,
+  // dBZ 4 to 74 in steps of 2, one row per scheme), with rain rates on it
+  // (Marshall-Palmer, Z = 200 R^1.6). A server with its own colour table
+  // may differ.
+  var RADAR_KEY = ["242424,262626,282828,2a2a2a,2c2c2c,2e2e2e,303030,323232,343434,363636,383838,3a3a3a,3c3c3c,3e3e3e,404040,424242,444444,464646,484848,4a4a4a,4c4c4c,4e4e4e,505050,525252,545454,565656,585858,5a5a5a,5c5c5c,5e5e5e,606060,626262,646464,666666,686868",",,,dfdfdf,dfdfdf,dfdfdf,9bea8f,9bea8f,58ff42,58ff42,58ff42,47c278,47c278,4793f9,4793f9,4793f9,0c59ff,0c59ff,6153c1,6153c1,6153c1,ff93a3,ff93a3,ff3f35,ff3f35,ff3f35,c20511,c20511,ffeb0a,ffeb0a,ffeb0a,ff9811,ff9811,a84c06,a84c06","928871,cec087,cec087,88ddee,88ddee,88ddee,0099cc,0099cc,0077aa,0077aa,0077aa,005588,005588,ffee00,ffee00,ffee00,ffaa00,ffaa00,ff7700,ff7700,ff7700,ff4400,ff4400,ee0000,ee0000,ee0000,990000,990000,ffaaff,ffaaff,ffaaff,ff77ff,ff77ff,ff44ff,ff44ff","005a00,007e00,007e00,087fdb,087fdb,087fdb,1c47e8,1c47e8,6e0dc6,6e0dc6,6e0dc6,c80f86,c80f86,c06487,c06487,c06487,d2883b,d2883b,fac431,fac431,fac431,fefb02,fefb02,fe9a58,fe9a58,fe9a58,fe5f05,fe5f05,fd341c,fd341c,fd341c,bebebe,bebebe,d3d3d3,d3d3d3",",,,01b714,01b414,049f14,088815,098116,11651a,106218,0b5310,074407,3b6707,ffee07,feea07,fbd307,f7ba08,f6b008,f38b08,f28908,f17d08,ef7008,ee6c08,ea5e09,e95b09,e44a09,de360a,dc2e0a,d3100c,d10f0b,c90e0a,bf0c08,be0c08,b80c08,b80c08",",,,3ffefc,3ffefc,3ffefc,1790f9,1790f9,0000f3,0000f3,0000f3,41ff50,41ff50,32c23d,32c23d,32c23d,4b8339,4b8339,ffff50,ffff50,ffff50,fdbb3c,fdbb3c,df5e0b,df5e0b,df5e0b,fd8788,fd8788,e90000,e90000,e90000,a80000,a80000,ef5bee,ef5bee","04e9e7,00efe7,00efe7,009cf7,009cf7,009cf7,0000f7,0000f7,00ff00,00ff00,00ff00,03b703,03b703,087305,087305,087305,ffff00,ffff00,ecce00,ecce00,ecce00,fe9300,fe9300,ff0000,ff0000,ff0000,bd0000,bd0000,bd0000,bd0000,bd0000,fe00fe,fe00fe,9c52c6,9c52c6",",,,009f9f,009d99,009573,008c4a,009b40,00d319,02d519,10e81d,22fd21,50fd20,fffd1b,fffa19,ffe80d,ffd300,ffcb00,ffab00,ffa700,ff8b00,fe6d00,fb5900,f01002,ed0f04,df0a12,d00424,d40341,e400b1,e503b5,f11ad8,ff33ff,ff3eff,ff66ff,ff69ff","005eb6,005eb6,005eb6,005eb6,005eb6,005eb6,005eb6,005eb6,005eb6,0e5bb3,1c59b0,3955ab,6350a3,8e4b9b,ba4e89,e65178,fc676f,fd8f6e,ffb76e,ffd344,ffef19,fffd05,fffd05,fffd05,fffd05,fffd05,fffd05,fffd05,fffd05,fffd05,fffd05,fffd05,fffd05,fffd05,fffd05",",,,23ded8,23ded8,23ded8,1cb5b0,1cb5b0,5b42b3,5b42b3,5b42b3,402f7d,402f7d,008080,008080,008080,00a000,00a000,00ff00,00ff00,00ff00,ffff00,ffff00,ff8100,ff8100,ff8100,ff0000,ff0000,ad2a10,ad2a10,ad2a10,ffc0b6,ffc0b6,ff7fff,ff7fff","1193b7,1572a3,117eb6,0c89c9,0895dc,15bfb4,22d673,1ec866,1abb5a,17ae4d,13a041,0f9335,0c8528,08781b,046b0f,80af13,ffe712,ffc700,ff9d00,ff5700,ff1100,ef0000,d90000,c30000,af0000,9a0000,c61dc3,df44d8,f76ced,c05db8,6f3d6b,1d1e1d,2d2e2d,3d3e3d,4d4e4d","a9a77f,777777,777777,3aeeec,3aeeec,3aeeec,1ea3f3,1ea3f3,0021f2,0021f2,0021f2,45ff39,45ff39,34c82b,34c82b,34c82b,23901c,23901c,fffd39,fffd39,fffd39,e6be28,e6be28,fb8c1b,fb8c1b,fb8c1b,f90000,f90000,d70000,d70000,d70000,bc0000,bc0000,f800fa,f800fa",",,,45b742,45b742,45b742,389b3e,389b3e,1f6f24,1f6f24,1f6f24,0f560c,0f560c,013600,013600,013600,fff802,fff802,ff8a02,ff8a02,ff8a02,ff1d03,ff1d03,7c0303,7c0303,7c0303,a4049c,a4049c,ff5aff,ff5aff,ff5aff,ff52ff,ff52ff,ff7aff,ff7aff",",,,78a028,b4c81e,f0e600,ffbe00,ff8214,1e46be,1e46be,2878f0,2878f0,3cb4fa,3cb4fa,14d2d2,14d2d2,e6281e,e6281e,ff500a,ff500a,ff500a,aa32dc,f5f5ff,f5f5ff,64eb46,64eb46,ff46dc,ff46dc,ff46dc,ff46dc,ff46dc,ff46dc,ff46dc,ff46dc,ff46dc","757185,696389,5e558d,4b5d8f,386591,266d93,1f7892,188391,128e90,0e9989,0aa483,07b07d,2bba71,50c565,75d059,a8d63b,dcdc1e,e8d313,f4ca08,f4b910,f5a818,f0952b,ec823f,dc6645,cd4b4b,c13c57,b62d64,a91e68,9c106d,8c086c,7d006c,6c0068,5c0064,5b0063,5a0163"];
+  var radarKey = document.getElementById('wrRadarKey');
+  function dbzOf(mmh){ return 10 * Math.log10(200 * Math.pow(mmh, 1.6)); }
+  function radarKeyHtml(){
+    var row = RADAR_KEY[+schemeEl.value];
+    if (!row) return '';
+    var cols = row.split(','), stops = [], n = cols.length;
+    cols.forEach(function(c, i){
+      var col = c ? '#' + c : 'transparent';
+      stops.push(col + ' ' + (i / n * 100).toFixed(2) + '%', col + ' ' + ((i + 1) / n * 100).toFixed(2) + '%');
+    });
+    var us = false;
+    try { var k = localStorage.getItem('dashboardUnitSystem') || 'uk'; us = typeof SYSTEMS !== 'undefined' && SYSTEMS[k] && SYSTEMS[k].rain === 'in'; } catch (e) {}
+    var rates = us ? [[0.01, '.01'], [0.05, '.05'], [0.2, '.2'], [1, '1'], [4, '4']] : [[0.2, '0.2'], [1, '1'], [5, '5'], [25, '25'], [100, '100']];
+    var ticks = rates.map(function(r){
+      var d = dbzOf(us ? r[0] * 25.4 : r[0]);
+      var at = (d - 4) / 70 * 100;
+      return at > 4 && at < 96 ? '<span style="left:' + at.toFixed(1) + '%">' + r[1] + '</span>' : '';
+    }).join('');
+    return esc(T('Rain rate')) + ' \u00B7 ' + esc(schemeEl.options[schemeEl.selectedIndex] ? schemeEl.options[schemeEl.selectedIndex].text : '') +
+      '<div class="row"><span class="unit">' + (us ? 'in/h' : 'mm/h') + '</span>' +
+      '<div class="grad" style="background:#3a404a linear-gradient(to right,' + stops.join(',') + ')">' + ticks + '</div></div>';
+  }
+  function setRadarKey(){
+    radarKey.style.display = on.radar ? 'block' : 'none';
+    if (on.radar) radarKey.innerHTML = radarKeyHtml();
+  }
+  function setWind(v){
+    windKey.style.display = v ? 'block' : 'none';
+    if (v) { windKey.innerHTML = windKeyHtml(); ensureCanvas(); loadWind(); }
+    else {
+      cancelAnimationFrame(wind.raf); wind.raf = 0;
+      if (wind.ctx) wind.ctx.clearRect(0, 0, wind.canvas.width, wind.canvas.height);
+      if (wind.fill) wind.fill.style.display = 'none';
+    }
+  }
+  // The wind's speed as a colour wash over the map, as Windy shows its wind
+  // layer: drawn at a quarter of the size and smoothed up, in a pane under
+  // the radar so rain still shows on top.
+  var FILL_STEP = 4, FILL_ALPHA = 0.72;
+  function drawFill(){
+    if (!on.wind || !wind.grid) return;
+    if (!wind.fill) {
+      wind.fill = document.createElement('canvas');
+      wind.fill.style.position = 'absolute';
+      wind.fill.style.pointerEvents = 'none';
+      map.getPane('windfill').appendChild(wind.fill);
+    }
+    var size = map.getSize(), w = Math.ceil(size.x / FILL_STEP), h = Math.ceil(size.y / FILL_STEP);
+    var cv = wind.fill, ctx = cv.getContext('2d');
+    cv.width = w; cv.height = h; cv.style.width = w * FILL_STEP + 'px'; cv.style.height = h * FILL_STEP + 'px';
+    var img = ctx.createImageData(w, h), px = img.data;
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var ll = map.containerPointToLatLng([x * FILL_STEP + FILL_STEP / 2, y * FILL_STEP + FILL_STEP / 2]);
+      var uv = uvAt(ll.lat, ll.lng), o = (y * w + x) * 4;
+      if (!uv) { px[o + 3] = 0; continue; }
+      var c = windRgb(Math.sqrt(uv[0] * uv[0] + uv[1] * uv[1]));
+      px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = 255 * FILL_ALPHA;
+    }
+    ctx.putImageData(img, 0, 0);
+    L.DomUtil.setPosition(cv, map.containerPointToLayerPoint([0, 0]));
+    cv.style.display = 'block';
+  }
+  function ensureCanvas(){
+    if (wind.canvas) return;
+    // over the map, under its controls; redrawn after each move or zoom
+    wind.canvas = document.createElement('canvas');
+    wind.canvas.style.position = 'absolute';
+    wind.canvas.style.pointerEvents = 'none';
+    map.getPane('windlines').appendChild(wind.canvas);      // above the radar, under borders and names
+    wind.ctx = wind.canvas.getContext('2d');
+    map.on('movestart zoomstart', function(){ if (on.wind) { cancelAnimationFrame(wind.raf); wind.raf = 0; wind.ctx.clearRect(0, 0, wind.canvas.width, wind.canvas.height); } });
+    map.on('zoomstart', function(){ if (wind.fill) wind.fill.style.display = 'none'; });
+    map.on('moveend zoomend', function(){ if (on.wind) loadWind(); });
+  }
+  function loadWind(){
+    var b = map.getBounds(), fresh = Date.now() - wind.at < WIND_REFRESH_MS;
+    if (wind.grid && fresh && wind.box && wind.box.contains(b)) { startParticles(); return; }
+    if (wind.busy) return;
+    var box = b.pad(0.3), S = box.getSouth(), N = box.getNorth(), W = box.getWest(), E = box.getEast();
+    var lats = [], lons = [];
+    for (var j = 0; j < GRID_N; j++) for (var i = 0; i < GRID_N; i++) {
+      lats.push((S + (N - S) * j / (GRID_N - 1)).toFixed(3));
+      lons.push((W + (E - W) * i / (GRID_N - 1)).toFixed(3));
+    }
+    wind.busy = true;
+    fetch(OM_URL + '?latitude=' + lats.join(',') + '&longitude=' + lons.join(',') +
+          '&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms', { cache: 'no-store' })
+      .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function(j){
+        var arr = Array.isArray(j) ? j : [j];
+        if (arr.length !== GRID_N * GRID_N) throw new Error('expected ' + GRID_N * GRID_N + ' points, got ' + arr.length);
+        // u east, v north: the direction is where the wind comes from
+        wind.grid = arr.map(function(p){
+          var c = p.current || {}, s = +c.wind_speed_10m || 0, d = (+c.wind_direction_10m || 0) * Math.PI / 180;
+          return [-s * Math.sin(d), -s * Math.cos(d)];
+        });
+        wind.box = box; wind.at = Date.now();
+        wind.S = S; wind.N = N; wind.W = W; wind.E = E;
+        windKey.innerHTML = windKeyHtml();
+        startParticles();
+      })
+      .catch(function(e){ console.warn('modalLibreRadar: Open-Meteo wind --', e.message); windKey.textContent = T('Wind unavailable (Open-Meteo)'); })
+      .then(function(){ wind.busy = false; });
+  }
+  // The grid's (u, v) at a lat/lon, bilinear.
+  function uvAt(la, lo){
+    var fx = (lo - wind.W) / (wind.E - wind.W) * (GRID_N - 1), fy = (la - wind.S) / (wind.N - wind.S) * (GRID_N - 1);
+    if (fx < 0 || fy < 0 || fx > GRID_N - 1 || fy > GRID_N - 1) return null;
+    var x0 = Math.min(GRID_N - 2, Math.floor(fx)), y0 = Math.min(GRID_N - 2, Math.floor(fy)), ax = fx - x0, ay = fy - y0;
+    function g(x, y){ return wind.grid[y * GRID_N + x]; }
+    var a = g(x0, y0), b = g(x0 + 1, y0), c = g(x0, y0 + 1), d = g(x0 + 1, y0 + 1);
+    return [a[0] * (1 - ax) * (1 - ay) + b[0] * ax * (1 - ay) + c[0] * (1 - ax) * ay + d[0] * ax * ay,
+            a[1] * (1 - ax) * (1 - ay) + b[1] * ax * (1 - ay) + c[1] * (1 - ax) * ay + d[1] * ax * ay];
+  }
+  function startParticles(){
+    if (!on.wind || !wind.grid) return;
+    drawFill();
+    cancelAnimationFrame(wind.raf);
+    var size = map.getSize(), cv = wind.canvas, dpr = window.devicePixelRatio || 1;
+    cv.width = size.x * dpr; cv.height = size.y * dpr; cv.style.width = size.x + 'px'; cv.style.height = size.y + 'px';
+    L.DomUtil.setPosition(cv, map.containerPointToLayerPoint([0, 0]));
+    wind.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // the field in screen space, every CELL px (cheap per-particle lookups)
+    var CELL = 16, cols = Math.ceil(size.x / CELL) + 1, rows = Math.ceil(size.y / CELL) + 1, field = new Array(cols * rows);
+    for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) {
+      var ll = map.containerPointToLatLng([c * CELL, r * CELL]);
+      field[r * cols + c] = uvAt(ll.lat, ll.lng);
+    }
+    function at(x, y){
+      var c = Math.round(x / CELL), r = Math.round(y / CELL);
+      return c < 0 || r < 0 || c >= cols || r >= rows ? null : field[r * cols + c];
+    }
+    var n = Math.min(1800, Math.round(size.x * size.y / 420)), parts = [];
+    function spawn(p){ p.x = Math.random() * size.x; p.y = Math.random() * size.y; p.age = Math.floor(Math.random() * 90); return p; }
+    for (var k = 0; k < n; k++) parts.push(spawn({}));
+    // Particle speed is for show only: a calm drift for light winds, a
+    // stream for gales (about 6 px/s per m/s at 60 frames a second).
+    var ctx = wind.ctx, SPEED = 0.1;   // px per frame per m/s
+    // white streaks over the colour wash, as on Windy
+    ctx.lineWidth = 1.3; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    function frame(){
+      // fade the trails
+      ctx.globalCompositeOperation = 'destination-in';
+      ctx.fillStyle = 'rgba(0,0,0,0.9)';
+      ctx.fillRect(0, 0, size.x, size.y);
+      ctx.globalCompositeOperation = 'source-over';
+      for (var k = 0; k < parts.length; k++) {
+        var p = parts[k], uv = at(p.x, p.y);
+        if (!uv || ++p.age > 100) { spawn(p); p.age = 0; continue; }
+        var s = Math.sqrt(uv[0] * uv[0] + uv[1] * uv[1]);
+        var nx = p.x + uv[0] * SPEED, ny = p.y - uv[1] * SPEED;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(nx, ny); ctx.stroke();
+        p.x = nx; p.y = ny;
+      }
+      wind.raf = requestAnimationFrame(frame);
+    }
+    ctx.clearRect(0, 0, size.x, size.y);
+    wind.raf = requestAnimationFrame(frame);
+  }
+  window.addEventListener('storage', function(e){
+    if (e.key !== 'dashboardUnitSystem') return;
+    if (ownData && own) own.setIcon(L.divIcon({ className: 'wr-own', html: ownHtml(ownData), iconSize: [64, 64], iconAnchor: [32, 32] }));
+    if (on.wind) windKey.innerHTML = windKeyHtml();
+    setRadarKey();
+  });
+
+  // ---- Layer switches ----
+  layersEl.addEventListener('click', function(e){
+    var btn = e.target.closest('.wr-tab');
+    if (!btn) return;
+    var k = btn.getAttribute('data-layer');
+    on[k] = !on[k];
+    btn.setAttribute('aria-pressed', on[k] ? 'true' : 'false');
+    syncDisabled();
+    if (k === 'satellite') buildSatellite();
+    else if (k === 'wind') setWind(on.wind);
+    else if (k === 'coverage') buildCoverage();
+    else if (k === 'alerts') loadAlerts();
+    else buildRadar();        // radar, arrows, cells, lightning are all in the radar tiles
+    setRadarKey();
+    credits();
+    show(idx < 0 ? nowIdx : idx);
+  });
+  function syncDisabled(){
+    ['arrows', 'cells', 'lightning'].forEach(function(k){
+      var b = layersEl.querySelector('[data-layer="' + k + '"]');
+      b.disabled = !on.radar;
+      b.title = on.radar ? '' : T('Drawn on the radar: turn Radar on');
+    });
+  }
+  // Colours and Map are remembered (localStorage) and the card on the
+  // dashboard follows them.
+  schemeEl.addEventListener('change', function(){ store('radarColourScheme', schemeEl.value); buildRadar(); setRadarKey(); show(idx); });
+  brightEl.addEventListener('input', function(){ store('radarMapBrightness', brightEl.value); setBase(); });
+
+  // ---- Start: station position + radar.json ----
+  Promise.all([
+    fetch(ARCHIVE_JSON_URL + '?_=' + Date.now(), { cache: 'no-store' }).then(function(r){ if (!r.ok) throw new Error('archive.json HTTP ' + r.status); return r.json(); }),
+    fetch(RADAR_JSON_URL + '?_=' + Date.now(), { cache: 'no-store' }).then(function(r){ if (!r.ok) throw new Error('radar.json HTTP ' + r.status); return r.json(); })
+  ]).then(function(res){
+    var m = (res[0] && res[0].meta) || {};
+    lat = parseFloat(m.latitude); lon = parseFloat(m.longitude);
+    if (!isFinite(lat) || !isFinite(lon)) throw new Error('no station latitude/longitude in archive.json');
+    cfg = res[1] || {};
+    server = String(cfg.server || 'https://api.librewxr.net').replace(/\/+$/, '');
+    var sc = parseInt(stored('radarColourScheme'), 10);
+    schemeEl.value = String(sc >= 0 && sc <= 255 ? sc : typeof cfg.colour_scheme === 'number' ? cfg.colour_scheme : 2);
+    map = L.map('wrMap', { zoomControl: true, attributionControl: false, zoomSnap: 0.5, minZoom: 3, maxZoom: 14 })
+      .setView([lat, lon], MODAL_ZOOM);
+    // Stacking: base map (tiles) < wind colour wash < radar and satellite
+    // < coastlines and borders < place names < markers.
+    [['windfill', 250], ['radar', 300], ['windlines', 420], ['borders', 440]].forEach(function(p){
+      map.createPane(p[0]).style.zIndex = p[1];
+      map.getPane(p[0]).style.pointerEvents = 'none';
+    });
+    L.marker([lat, lon], { interactive: false, keyboard: false, zIndexOffset: 1000,
+      icon: L.divIcon({ className: 'wr-station', html: PIN, iconSize: [24, 34], iconAnchor: [12, 33] }) }).addTo(map);
+    applyTheme();
+    setBase();
+    syncDisabled();
+    setRadarKey();
+    drawBorders();
+    map.on('moveend', drawBorders);
+    map.on('zoomend moveend', drawPlaces);
+    loadPlaces();
+    setWind(true);
+    loadFrames();
+    loadAlerts();
+    readOwn();
+    map.on('moveend', function(){ if (on.alerts) loadAlerts(); });
+    setInterval(loadFrames, REFRESH_MS);
+    setInterval(readOwn, 60 * 1000);
+    setInterval(function(){ if (on.wind) { wind.at = 0; loadWind(); } }, WIND_REFRESH_MS);
+  }).catch(function(e){
+    // Most often the map library wasn't copied to the site: name it.
+    setStatus('error', T('Radar unavailable') + (window.L ? '' : ' (js/leaflet-1.9.4/leaflet.js)'));
+    console.warn('modalLibreRadar:', e.message);
+  });
+  applyTheme();
+  playIcon();
+
+  // ---- Fit the map to the dashboard window (as modalWindyRadar.html) ----
+  var stage = document.getElementById('wrStage');
+  function fitStage(){
+    try {
+      if (window.parent === window) return;
+      var pw = window.parent;
+      var header = pw.document.querySelector('.chart-modal-header');
+      var headerH = header ? header.offsetHeight : 50;
+      var nonMap = document.body.scrollHeight - stage.offsetHeight;
+      var room = Math.floor(pw.innerHeight * 0.92) - headerH - nonMap;
+      stage.style.height = room < 750 ? Math.max(260, room) + 'px' : '';
+      if (map) { map.invalidateSize(); if (on.wind) startParticles(); }
+    } catch (e) {}
+  }
+  fitStage();
+  try {
+    if (window.parent !== window) {
+      window.parent.addEventListener('resize', fitStage);
+      window.addEventListener('pagehide', function(){ try { window.parent.removeEventListener('resize', fitStage); } catch (e) {} });
+    }
+  } catch (e) {}
+  function reportSize(){
+    if (window.parent === window) return;
+    window.parent.postMessage({ type: 'chartModalContentHeight', height: document.body.scrollHeight }, '*');
+  }
+  if (window.parent !== window) {
+    new ResizeObserver(reportSize).observe(document.body);
+    window.addEventListener('load', reportSize);
+    setTimeout(reportSize, 500);
+  }
+})();
+</script>
+<script>
+(function applySeasonFromParent(){
+  function apply(){
+    try {
+      var b = window.parent && window.parent.document && window.parent.document.body;
+      var m = b && /season-(winter|spring|summer|autumn)/.exec(b.className);
+      if (m) document.documentElement.setAttribute('data-season', m[1]);
+      else document.documentElement.removeAttribute('data-season');
+    } catch (e) {}
+  }
+  apply();
+  try {
+    var pb = window.parent && window.parent.document && window.parent.document.body;
+    if (pb) new MutationObserver(apply).observe(pb, { attributes: true, attributeFilter: ['class'] });
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

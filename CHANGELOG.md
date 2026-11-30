@@ -1,0 +1,719 @@
+## 3.0.0β — 30 November 2026
+
+### Version 3.0.0β
+- Beta of the first DivumWX-3 release. `DIVUMWX_VERSION` is now
+  `3.0.0-beta`, which is the release tag (`ver.3.0.0-beta`), what
+  `weectl extension list` shows and what update packages are named by.
+- Where people read it, a beta is shown with the Greek letter: 3.0.0β.
+  New `version_label()` and `DIVUMWX_VERSION_LABEL` in
+  `bin/user/divumwx_version.py` give that form (-alpha becomes α, -beta
+  becomes β); `archive.json` publishes it as `meta.divumwx_version`, so
+  the dashboard footer shows it. The `index.html` footer fallback, the
+  `divumwf.html` badge (1.0.11), the README title, the install guide and
+  this heading say 3.0.0β; the `index.html` header banner and the
+  guide's download links use `3.0.0-beta`. `tools/check_version.py`
+  knows both forms.
+- Moving from 2.x needs the full installer once (not an update package),
+  for the On This Day template in `weewx.conf`; see the install guide.
+- Updated 30 November 2026 (still 3.0.0β) with the LibreWXR radar,
+  minimal-mode sparklines and installer fixes below.
+
+### Radar from LibreWXR (cardsBundleNew.js 1.28.2, cardWindyRadar 2.6.2)
+- The radar card can use LibreWXR
+  (https://github.com/JoshuaKimsey/LibreWXR, by Joshua Kimsey,
+  AGPL-3.0-or-later; public server api.librewxr.net, CC BY 4.0) instead of
+  Windy: radar from national weather services, a 60-minute nowcast,
+  satellite, wind and warnings. Only LibreWXR's API is called; no LibreWXR
+  code is included. Without a fresh `radar.json` the card is the Windy
+  card as before; with one, Windy isn't loaded at all.
+- The installer asks "Radar card: windy or librewxr?" (Enter keeps the
+  current choice; windy on a fresh install) and, for LibreWXR, an optional
+  CARTO basemaps key (a stored key is never shown; Enter keeps it). It
+  warns when Pillow is missing and sets `[DivumWXRadar] enable`.
+  New `tests/test_install_radar.py`.
+- New `bin/user/divumwx_librewxr.py` 1.5.0 (`LibreWXRService`, registered
+  by the installer): on its own thread it reads LibreWXR's radar and
+  nowcast at the station (colour scheme 0: dBZ = (red & 127) - 32, the top
+  bit marking snow; rain rate by Marshall-Palmer, Z = 200 R^1.6) and writes
+  `jsondata/radar.json`: rain or snow now, minutes to rain or to dry, the
+  peak, the nearest rain, and the map settings. Each new frame is read
+  once; the last good reading is kept for 30 minutes if LibreWXR can't be
+  reached. Needs Pillow. New `tests/test_librewxr.py`.
+- `[DivumWXRadar]` settings: `enable`, `server` (the public server or your
+  own LibreWXR), `poll_interval` (300 s), `rain_dbz` (15), `colour_scheme`
+  (LibreWXR's 0-14, 2 Universal Blue), `carto_key`, `map_brightness` (1),
+  `timeout`, `site_root`, `json_file`. Written by a full install, keeping
+  any value already set; update packages leave `weewx.conf` alone.
+- The map looks like Windy's, in both themes: a grey ground with CARTO's
+  dark map over it (with `carto_key`: CARTO's raster tiles need a key
+  since 25 September 2026), else OpenStreetMap greyed and inverted; white
+  coastlines and country borders from Natural Earth (new
+  `divumwx/js/borders.json`, 1:10m, public domain, built by new
+  `tools/build_borders.py`); place names in Arial (below).
+- Place names in the page's own font (Arial, not bold) instead of CARTO's
+  blurry label images: the service writes `jsondata/places.json` once a
+  day, the towns within 700 km of the station (all within 150 km, 5000+
+  people to 350 km, 15000+ beyond), from new
+  `bin/user/divumwx_places.tsv.gz` (GeoNames, CC BY 4.0, places of 2000+
+  people; built by new `tools/build_places.py`). Larger towns are named
+  from further out, about as densely as Windy, and a name that would crowd
+  a larger one is left out. Without the file, CARTO's labels as before.
+  New `tests/test_places.py`.
+- Wind from Open-Meteo (open-meteo.com, CC BY 4.0; LibreWXR has no wind):
+  10 m wind on a grid over the view, shown as Windy shows it -- a wash of
+  Windy's speed colours under the radar, with white streaks moving with
+  the wind, under the borders and names. On by default on the card, the
+  strip and the larger map; animated only while shown.
+- The station's own wind: an arrow through the pin in Windy's colours,
+  with speed and gust in the visitor's units.
+- The card: the radar and nowcast play once, with the map only (no
+  timeline or credits line; the credits are in the card's hover tip).
+  The strip adds the timeline and the credits; a click on it opens the
+  larger map.
+- New `divumwx/modalLibreRadar.html` 1.6.0, the larger map: layers Radar,
+  Satellite, Wind, Motion, Storm cells, Lightning, Warnings and Coverage;
+  LibreWXR's 15 colour schemes; a Map brightness slider; a timeline over
+  the last two hours and the nowcast. Each layer has its own colours and a
+  key with the values written on it (rain rate in mm/h or in/h; wind in
+  the visitor's units, with the model's wind at the station beside the
+  station's own). The Colours menu and Map slider are remembered in the
+  visitor's browser, and the card follows them.
+- Satellite (NOAA GMGSI via LibreWXR, about 5 km here) is fetched at the
+  data's own resolution and enlarged smoothly, so clouds are soft rather
+  than blocky.
+- Warnings are coloured by their own level (yellow, amber or orange, red,
+  or MeteoAlarm's awareness level), else by CAP severity as MeteoAlarm
+  maps it (Moderate yellow, Severe orange, Extreme red); a warning at the
+  station is shown in a box on the map.
+- Minimal mode: the radar card shows the rain at the station (minutes to
+  rain or to dry, the last and next hour as bars, the nearest rain) and
+  stays shown, with its strip (`index.html`: `mm-radar-ready`).
+- If the map library is missing from the site (`js/leaflet-1.9.4/` not
+  copied), the card and the larger map say "Radar unavailable
+  (js/leaflet-1.9.4/leaflet.js)" instead of staying blank.
+- Translations: the radar card's and the larger map's words (layers,
+  keys, timeline, warnings, status) in all 32 language files; the larger
+  map loads `cardI18n.js` and follows the dashboard's language. Credits
+  stay in English.
+- Map library: Leaflet 1.9.4 (BSD-2), `divumwx/js/leaflet-1.9.4/`.
+
+### Installer: the dashboard copy
+- The copy of the dashboard files no longer stops at the first file or
+  folder it can't write (which could leave new folders such as
+  `js/leaflet-1.9.4/` missing while the pages that need them were
+  updated): it copies everything else, then lists what failed, with the
+  fix. It always says how many files it copied and where.
+- Copied files get the install time instead of the release's dates, so
+  WeeWX's FTP upload to a separate web host sends them (it sends only
+  files changed since its last run).
+- New `tests/test_install_frontend.py`.
+
+### Minimal mode sparklines (minimalHero 1.5.0)
+- A 24-hour sparkline under the range bar on the minimal cards, coloured
+  like the bar: temperature, indoor temperature, anemometer (wind speed of
+  every record; the bar is now today's wind speed range), wind direction
+  (a scatter of every record's direction coloured by speed), barometer,
+  rain (hourly bars; piezo rain from the extras database), solar, UV,
+  humidity, lightning, greenhouse gases, VPD, evapotranspiration.
+  `charts.json` is read only while minimal mode is on.
+- `minimalHero.js`: spark kinds line / bars / scatter, `bar2` (a second
+  range line), label and divider options; the hero figure is 40px (was
+  54px), wrapped words 30px, units 14px.
+- `divumwx.py`: `charts.json` gains `piezoHourly` (piezo rain per hour from
+  the extras database) and `windDirScatter` / `windSpeedScatter` (every
+  archive record); `almanac.json` gains `almanac.moon.risings` /
+  `almanac.moon.settings` (yesterday to tomorrow).
+- Solar Dial: a moon line under the sun's (rise to set while up, set to
+  rise while down).
+- New `tests/test_piezo_hourly.py`, `tests/test_wind_scatter.py`.
+
+### Cloud history: saved, and drawn as a sky section
+- DivumWX's extras database (`divumwx_extras.sdb`) now saves the cloud base
+  and visibility beside cloud cover, every archive interval: `cloudbase`
+  (above sea level; WeeWX's own value when the record has one, otherwise
+  WeeWX's formula from outTemp and outHumidity) and `visibility` (from the
+  nearest airport's METAR, `[WeatherAPI][[Metar]]`, while the report is
+  under 2 hours old). Both columns are added to an existing extras
+  database when WeeWX starts; history builds up from then on.
+- `charts.json` gains cloud series from that database: the last 24 hours
+  every 15 minutes, the last 7 days hourly, and every day.
+- The Cloud & Visibility chart (`charts-d3.html` 1.5.0) is a sky section:
+  time across, height up, cloud drawn at the cloud base as a soft mass,
+  darker and deeper the more overcast, with the cloud base line; below it
+  a strip of visibility in its categories. Every timeframe (24 hours,
+  week, month, year, past years) and the visitor's units (m or ft; km,
+  miles or NM). Its records show real visibility.
+- Fixed: the chart and its records plotted lightning distance
+  (`lightDist`) as "visibility".
+- New `tests/test_cloud_history.py` (needs WeeWX).
+
+### VPD and evapotranspiration card pictures
+- The Vapour Pressure Deficit card's picture is a leaf giving off water
+  vapour, drawn in D3: more and longer vapour trails as the air dries, and
+  the leaf yellows above 1.2 kPa (`cardVapourPressureDeficit.js` 1.2.0).
+  It replaces the 316 KB traced tree, so `cardsBundleNew.js` (1.15.3) is
+  about 30% smaller (1,031 KB to 718 KB; 199 KB to 154 KB compressed).
+- The Evapotranspiration card's picture is sun, plant and soil, with water
+  rising from the soil and the leaves; more streams, and longer, the more
+  ET in the last 24 hours (`cardEvapoTranspiration.js` 1.2.0). The value
+  under it is still the current ET.
+- The Evapotranspiration card's sun is the Meteocons sun, and between
+  sunset and sunrise the Meteocons moon in its current phase (from
+  almanac.json's sun altitude and moon phase; with no almanac, loop.json's
+  isDay and a plain moon) (`cardEvapoTranspiration.js` 1.3.0,
+  `cardsBundleNew.js` 1.15.4).
+
+### WH51 batteries on the Sensor Batteries card
+- WH51 soil moisture sensors that arrive as `soilMoistBatt<n>s` (battery
+  level 0-5) and `soilMoistBatt<n>` (volts), as from the Ecowitt
+  custom-server upload, now appear on the Sensor Batteries card and its
+  expanded page (`cardEcowittBatteries.js` 1.2.0, `batteries.html` 1.1.0)
+  as WH51 #n, showing the level and the voltage. Before, only the gateway
+  driver's own names (`wh51_ch<n>_batt`) were recognised.
+- The installer's sensor detection finds them too, in loop.json and in
+  the database, so they go into `[DivumWXCards] battery_sensors`.
+- A station that sends only the voltage isn't shown: Ecowitt gives no
+  low-battery voltage for the WH51 to judge it by.
+- New `tests/test_install_batteries.py` (needs WeeWX).
+
+### Sunshine duration: accurate sun position
+- `SunshineDuration` (in `divumwx.py`) works out the sun's height from
+  the station's latitude and longitude with NOAA's solar position
+  algorithm, within about 0.015° of a full ephemeris. The old formula was
+  out by up to 0.66°: it put the winter sun too low and the summer sun too
+  high, so the sunshine threshold was up to 12% wrong when the sun is low
+  (too much sunshine counted in winter, too little in summer). It also
+  dropped the seconds from the time, and ran `asin()` on a declination
+  that was already an angle.
+- The sunshine rule is unchanged: Olivieri's threshold, no sunshine with
+  the sun 3° or less above the horizon. Its K coefficient (0.73) can now
+  be set as `[SunshineDuration] coefficient` in `weewx.conf`, to tune it
+  to a site against a sunshine recorder; most stations leave it out.
+- The station position is read once at start-up instead of on every
+  LOOP packet, and the deprecated `datetime.utcfromtimestamp()` is gone.
+- New `tests/test_sunshine.py` (needs WeeWX).
+
+### Boltek lightning only with a Boltek
+- Saying no to "Is your lightning detector a Boltek?" (or not choosing a
+  lightning card) no longer sets up Boltek lightning. Before, the
+  installer always added `[BoltekLightning]`, the `boltek_binding` data
+  binding and the `boltek_sqlite` database, and the service created
+  `divumwx_boltek.sdb` and saved a row of empty readings every 5 minutes.
+- `divumwx_boltek.py` 1.4.0: the service runs only when the dashboard
+  shows the Boltek Lightning card (`[DivumWXCards] enabled_cards`), or
+  with `[BoltekLightning] enable = true`; `enable = false` turns it off.
+  Otherwise it logs that it isn't used, opens no database and writes no
+  `boltek.json`. It saves no rows until it has read the detector's file,
+  so a missing file leaves a gap instead of empty rows.
+- On a station without a Boltek, the installer removes the
+  `boltek_binding` and `boltek_sqlite` entries an earlier install added
+  (only when unchanged), keeps `[BoltekLightning]` for later, and says
+  where `divumwx_boltek.sdb` is if it exists, so it can be deleted.
+- New `tests/test_install_boltek.py` (needs WeeWX) and more checks in
+  `tests/test_boltek.py`.
+
+### DivumWX-3
+- The 3.x releases are branded DivumWX-3. The repository, the extension
+  name (`divumwx`) and all file names stay the same.
+
+### Expanding cards (experiment: Temperature card)
+- On the dashboard (`index.html`), clicking the Temperature card no longer
+  opens the modal. It expands into a full-width row of the grid as a
+  single card: the Temperature card on the left at 1.5 times its size
+  (scaled as a whole, so it keeps its proportions; `--card-expand-scale`
+  in `index.html`), its chart on the right, one title bar right across
+  (the card's title and live dot, then "Temperature Chart & Records" and
+  a ×), one background and one outline, with no line between them. The
+  cards after it close up the gap it leaves in its row.
+- The chart side is the charts page in a new compact mode
+  (`charts-d3.html?type=temperature&embed=1&compact=1`): the chart and its
+  period buttons (smaller, so they are not clipped at the top) plus a
+  Records button -- no notes or footer -- sized to fill the row's height,
+  on the card's background in both themes.
+- Records shows the 24hr, Week, Month, Year and All-time highs, lows and
+  averages in the same space as the chart; any period button or the year
+  list goes back to the chart.
+- An expanded card stays expanded until it is closed, also after the page
+  is refreshed (the open cards are kept in the browser's local storage,
+  `divumwxExpandedCards`). Any number of cards can be expanded at once,
+  and cards can still be dragged while rows are open.
+- Clicking the card again or its × puts it back where it was, at its
+  normal size; Escape closes the most recently expanded one. On phones
+  the chart opens under the card at the card's normal size.
+- The 24hr chart now angles its time labels when they would run into each
+  other (narrow screens), as the other periods already did.
+- Only the Temperature card does this for now (its link has
+  `data-open="expand"` and `data-expand-url`); every other card, and the
+  Temperature card on pages other than `index.html`, still opens the
+  modal with the full charts page.
+- Changed: `divumwx/index.html` (styles and code for expanding cards),
+  `divumwx/cardsBundleNew.js` 1.5.0 (`cardTemperature.js` 1.3.0: the two
+  link attributes), `divumwx/charts-d3.html` 1.2.0 (`compact=1`, Records view, angled 24hr
+  labels, meteogram.js cache-buster `?v=1.1.0`).
+
+### New: debug.html, the administrator's variable inspector
+- `divumwx/debug.html` lists every value DivumWX reads, from every file in
+  jsondata/ (with status, size, age and missing values), plus the map
+  files, this browser's DivumWX settings and the page's environment. Filter
+  by name or value (or `/regex/`), "Missing only", live loop.json, and
+  "Download bundle" for a bug report. `debug.html?q=outTemp` and
+  `?missing=1` open with that filter.
+- Not linked from any page and marked noindex. It shows only on the machine
+  itself or the local network; elsewhere it says "Nothing to see here"
+  unless the browser has opted in with
+  `localStorage.setItem('divumwxDebug', '1')` in the console.
+- Follows the dashboard's theme (Dark when none is chosen), and lists the
+  3.0.0 settings: expanded cards, soil sensor, forecast view and celestial
+  sections. debug.html 1.0.1.
+
+### Expanded Solar Power Flow card: no second flow diagram
+- The Solar Power Flow card is itself the flow diagram, so expanded it now
+  opens straight on the Solar chart, with the period buttons and Records,
+  and no Flow Diagram button. The modal (on other pages) and the Solar
+  Energy card keep the diagram. New charts-d3.html option `flow=0`
+  (charts-d3.html 1.4.2, cardSolarEnergyFlow.js 1.1.1, cardsBundleNew.js
+  1.15.1).
+
+### Dark by default; one moon in the expanded Moon card; cyan rain charts
+- Dark is now the default theme: a visitor who hasn't chosen one (in the
+  menu's theme button) gets Dark rather than Auto, on the dashboard and on
+  every page and modal. A choice already made is kept.
+- The Moon card, expanded, no longer shows a second moon: the expanded
+  section's Current Phase panel is left out when it is opened from the Moon
+  card (it stays when the section is reached from the Solar Dial card, and
+  in the full modal). modalCelestial.html 1.2.0.
+- Tipping and Piezo Rain charts are drawn in cyan, not gold: the rain
+  columns and totals in cyan, the hourly rate line in a paler cyan (a deeper
+  one in Light). charts-d3.html 1.4.1.
+
+### Windy strip opens the larger map; Soil card switches between sensors
+- A second click on the Windy strip opens the larger, live Windy map in the
+  modal (with its Radar / Satellite / Rain & thunder / Wind / Temperature
+  buttons). The strip itself is now look-only, and its pin stays put; the
+  strip's x, Escape or "Collapse all" put the card back in the grid.
+  cardWindyRadar.js 1.2.0.
+- The Soil card takes any number of WH52s (up to 8). Set
+  `[DivumWXCards] soil_channels = 1, 2` (and, if you like,
+  `soil_names = Vegetable bed, Lawn`) in weewx.conf; with more than one,
+  their channel numbers sit in the card's title bar -- click one to show that
+  sensor. The choice is remembered in the browser, the title shows the
+  sensor's name (or its channel), and an expanded Soil card's chart and
+  Records follow the sensor chosen. `soil_channel = n` still works for one.
+  Until any sensor reports, each shows its own sample data; after that a
+  sensor with nothing to show says No Data.
+- archive.json: `meta.soil` is now `{"sensors": [...]}` and `soil` is keyed
+  by channel; charts.json names the soil series `<name>_ch<channel>`, and
+  charts-d3.html (1.4.0) reads the one asked for with `?ch=N`.
+- cardSoil.js 1.2.0, cardsBundleNew.js 1.15.0; new string "Channel" in all
+  32 languages.
+
+### Windy card stretches into a strip
+- Clicking the Windy Radar card on the dashboard no longer opens the modal:
+  the card itself stretches right across the grid into a strip, at the
+  expanded rows' height (300 px on phones), under one title bar with a
+  close button. In the strip the map is live -- it can be dragged, zoomed
+  and played again with Windy's own controls. The radar plays through once,
+  as on the card, then stops on a still map; the amber pin marks the
+  station for a few seconds and then fades, as the map may be moved. The map is reloaded at the strip's size (and when the strip
+  is resized), so Windy centres it on the station.
+- The strip behaves like the other expanded cards: it stays open after a
+  refresh until it is closed (its x, Escape or Collapse all), and sits with
+  them at the top of the grid. Closing it gives the card back, look-only,
+  in its place. Other pages still open the Windy modal.
+- `index.html`: a card link with `data-expand-mode="strip"` is stretched
+  into the row itself rather than shown beside a page, and is told so by a
+  `divumwx:cardexpand` event.
+- Changed: `divumwx/cardsBundleNew.js` 1.14.1 (`cardWindyRadar.js` 1.1.1),
+  `divumwx/index.html`.
+
+### New card: Soil (Ecowitt WH52)
+- A new optional card for the Ecowitt WH52 3-in-1 soil sensor: soil
+  moisture, soil temperature and electrical conductivity (EC).
+  - Left: a cross-section of soil with the sensor in it. The soil is drawn
+    darker the wetter it is, with water drops to match; the moisture is
+    shown large and on a gauge, with a general guide (Very dry under 15%,
+    Dry, Moist from 30%, Wet from 60%, Saturated from 80%), and the soil
+    temperature at the probe's tip.
+  - Right: moisture with its guide, today's highest and lowest moisture,
+    soil temperature and today's highs and lows, EC (uS/cm) and today's
+    highs and lows. The title takes the spot's name when one is set.
+  - It expands like the other cards into a soil chart (new chart type
+    `charts-d3.html?type=soil`: daily wettest and driest, and over 24 hours
+    the moisture with the soil temperature) with Records (wettest, driest,
+    warmest, coldest). On other pages the chart opens in the modal.
+- Which fields it reads: by default `soilMoist1`, `soilTemp1` and
+  `soilEC1`. In weewx.conf `[DivumWXCards]`:
+  `soil_channel = 2` uses `soilMoist2` / `soilTemp2` / `soilEC2`;
+  `soil_moisture_field`, `soil_temp_field` and `soil_ec_field` name the
+  fields outright when the driver's field map uses others; `soil_name`
+  names the spot ("Vegetable bed"). Published as archive.json
+  `meta.soil`, with today's figures in a new `soil` section; charts.json
+  gains `soilMoistMax`, `soilMoistMin`, `soilMoistHourly`, `soilTempMax`,
+  `soilTempMin`, `soilTempHourly`, `soilECMax` and `soilECHourly`. A field
+  that is not in its database is simply left empty.
+- Where the figures are kept: WeeWX's main archive is never changed. The
+  columns it lacks go in DivumWX's extras database (`divumwx_extras.sdb`,
+  `user.divumwx.schema`): `soilEC1`-`soilEC8` (EC, uS/cm, new unit group
+  `group_conductivity`), and `soilMoist5`-`soilMoist8` and
+  `soilTemp5`-`soilTemp8` for channels 5 to 8. The extras service adds them
+  to an existing extras database when WeeWX starts, and saves them from
+  the loop packets from then on. The card reads each field from the
+  database that has it: these from the extras database, `soilMoist1`-`4`
+  and `soilTemp1`-`4` (and any other named field) from the main archive.
+- The installer offers it with the other optional cards (and once on an
+  upgrade); the Sensor Batteries card and page know the WH52.
+- Sample data: until there are any soil figures at all (no WH52 yet, or
+  its fields not found), the card shows sample figures, titled
+  "Soil · Sample data" with an amber status dot, the moisture changing
+  through the day so the drawing can be seen at different moistures; its
+  chart and Records likewise use two years of sample figures, marked
+  "Sample data". Real figures replace them as soon as there are any.
+- New: `cardSoil.js` 1.0.0 in `divumwx/cardsBundleNew.js` 1.13.0. Changed:
+  `divumwx/index.html` (the card, `soilCard33`), `divumwx/charts-d3.html`,
+  `divumwx/heatmaps.js`, `divumwx/records.html`, `divumwx/batteries.html`,
+  `bin/user/divumwx.py` (the extras schema), `bin/user/divumwx_cards.py`,
+  `install.py`,
+  `skins/DivumWX/jsondata/archive.json.tmpl` and `charts.json.tmpl`, and
+  all 32 `lang/*.conf` files (13 new strings).
+
+### Indoor Temperature card: room for three figures
+- The thermometer's scale now starts a little below the top of the tube,
+  so its top label stays clear of the roof, also with three figures (°F in
+  a hot summer).
+- The scale's labels are whole numbers (they could show 36.0, 38.0, ...),
+  and the reading in the bulb drops its decimal from 100 up, so it fits.
+- Changed: `divumwx/cardsBundleNew.js` 1.12.1 (`cardIndoorTemp.js` 1.2.1),
+  `divumwx/index.html`.
+
+### Lightning card laid out as the Boltek card
+- The expanded Lightning card now has the Boltek card's layout: Chart,
+  Records and Live Network along the top, with the period buttons (24hr,
+  Week, Month, Year, past years) under Chart only. Live Network is the live
+  strike map that was the Live Map button.
+- Changed: `divumwx/charts-d3.html`, and all 32 `lang/*.conf` files
+  (Chart, Live Network).
+
+### "Collapse all" in the menu
+- While any card is expanded, the dashboard's menu has a "Collapse all"
+  item (after Kiosk, and in the narrow-screen menu) that closes every
+  expanded card at once and scrolls back to the top. It is hidden when no
+  card is expanded, and on every other page.
+- Changed: `divumwx/navbar.html` 1.2.0, `divumwx/header.css` 1.1.0,
+  `divumwx/index.html`, and all 32 `lang/*.conf` files (2 new strings).
+
+### Expanded cards together at the top of the grid
+- Expanded cards now always come first in the grid, one after another in
+  the order they were opened, with all the closed cards after them, so
+  there is never a closed card between two expanded ones. A closed card
+  goes back to its own place among the closed cards (a hidden slot keeps
+  it). The order survives a page refresh.
+- Dragging a closed card can no longer drop it among the expanded rows.
+- The charts and forecast pages follow the dashboard's light or dark theme
+  when shown in its modal or an expanded row (they could differ when no
+  theme had been chosen yet), and set their colour scheme themselves.
+- Changed: `divumwx/index.html`, `divumwx/charts-d3.html`,
+  `divumwx/stationforecast.html`.
+
+### Boltek Lightning card expands
+- The Boltek Lightning card now expands too (it still opened the modal):
+  `modalBoltekLightning.html?compact=1`, one view at a time with Strike Map,
+  Chart, Records and Live Network buttons, each filling the row; the map's
+  range buttons and Replay, and the chart's period buttons, sit above it.
+  The live readings strip and notes are left out (the card shows them).
+  The view chosen is remembered, as in the modal (`boltekModalView`).
+- The live strike map's buttons are smaller in an expanded row
+  (`js/lightningLive.js` 1.0.6).
+- Changed: `divumwx/cardsBundleNew.js` 1.12.0 (`cardBoltekLightning.js`
+  1.2.0), `divumwx/index.html`, `divumwx/modalBoltekLightning.html` 1.4.0,
+  `divumwx/js/lightningLive.js` 1.0.6, `divumwx/charts-d3.html` (its
+  reference).
+
+### Twelve more cards expand
+- Chart cards, each with its chart, period buttons and Records: Pollen,
+  Greenhouse Gas, Air Quality, and Lightning, which also has a Live Map
+  button (the live strike map, fitted to the row; the view chosen is
+  remembered as in the modal).
+- Vapour Pressure Deficit and Evapotranspiration now have charts of their
+  own (they opened the general Records page): new chart types
+  `charts-d3.html?type=vpd` (daily high, low and average, hourly VPD, in
+  kPa) and `?type=et` (daily and hourly totals), with Records. Their modals
+  are unchanged.
+  - `charts.json`: the VPD series are now in kPa to 2 places
+    (`.kPa.round(2)`); they were in the report's pressure unit rounded to
+    whole numbers (so hPa, or inHg on US stations), which also put wrong
+    figures on the Records page, where they are labelled kPa. New
+    `etDay` and `etHour` series (daily and hourly ET totals).
+- Earth Daylight: the world daylight map at the row's height, with its
+  controls and readings beside it (`modalDaylightMap.html?compact=1`).
+- Current Moonphase and Solar Dial: the celestial page one section at a
+  time, with The Moon / Geomagnetic Activity & Aurora / Meteor Showers
+  buttons (`modalCelestial.html?compact=1&section=...`); the Moon card
+  opens on the Moon, the Solar Dial on Geomagnetic Activity & Aurora, and
+  each remembers its last section. The guide and credit cards are left out.
+- Geocentric: the Meeus page with Chart (the Sun and Moon tracks) and
+  Calculations (the figures) buttons, each scaled to fit
+  (`modalMeeusLive.html?compact=1`).
+- Earthquakes: the map at the row's height with the recent earthquakes
+  beside it, scrolling (`modalEarthquakeMap.html?compact=1`).
+- Batteries: the card can now be clicked. It opens a new page,
+  `batteries.html`, with a tile per Ecowitt sensor: its battery drawn to
+  its level (and voltage where reported), state, signal strength and name,
+  low ones outlined in red, and a count of sensors, low ones and any not
+  heard. On other pages it opens in the modal.
+- Pages shown in an expanded row now set a colour scheme that matches the
+  dashboard's theme (otherwise the browser draws an opaque backdrop
+  behind them in dark mode).
+- New: `divumwx/batteries.html` 1.0.0. Changed:
+  `divumwx/cardsBundleNew.js` 1.11.0 (the twelve cards, minor version
+  bumps), `divumwx/index.html`, `divumwx/charts-d3.html` (vpd and et types,
+  Live Map button), `divumwx/js/lightningLive.js` 1.0.5,
+  `divumwx/modalDaylightMap.html` 2.1.0, `divumwx/modalCelestial.html`
+  1.1.0, `divumwx/modalMeeusLive.html` 1.1.0,
+  `divumwx/modalEarthquakeMap.html` 1.2.0,
+  `skins/DivumWX/jsondata/charts.json.tmpl`, and all 32 `lang/*.conf`
+  files (5 new strings).
+
+### Solar Radiation, Solar Energy, Solar Power Flow, UV Index and Humidity cards expand
+- Solar Radiation and UV Index expand with the Solar & UV chart, its
+  period buttons and Records.
+- Solar Energy and Solar Power Flow expand with the power flow diagram,
+  fitted to the row: a Flow Diagram button leads the period buttons, which
+  (and Records) switch to the Solar & UV chart. The view last chosen is
+  remembered, as in the modal (`solarModalView`).
+- Humidity expands with a new humidity chart (`charts-d3.html?type=humidity`):
+  daily highest and lowest humidity, and over 24 hours the humidity with
+  the dew point on the right axis; Records give the highest and lowest
+  humidity and the highest dew point. Its modal (temperature and humidity)
+  is unchanged.
+- Changed: `divumwx/cardsBundleNew.js` 1.10.0 (`cardSolarRadiation.js`,
+  `cardUvIndex.js`, `cardHumidity.js` 1.2.0, `cardSolarEnergy.js` 1.1.0,
+  `cardSolarEnergyFlow.js` 1.1.0), `divumwx/index.html`,
+  `divumwx/charts-d3.html` (compact flow view, humidity type), and all 32
+  `lang/*.conf` files (1 new string).
+
+### Anemometer, Direction, Barometer, Piezo Rain and Tipping Rain cards expand
+- These five cards now expand on the dashboard like the Temperature card,
+  each with its chart, the period buttons and a Records button:
+  Anemometer (wind and gust), Barometer, Tipping Rain (rain and rain rate)
+  and Piezo Rain. On other pages they still open the modal.
+- Direction | Windspeed expands into the wind rose instead (titled Wind
+  Rose): the wind speed and wind gust roses side by side at the row's
+  height, each with its speed bands beside it, and the highest speed, gust
+  and prevailing direction for the day, week, month, year and all time.
+  Week, Month and Year choose the roses' period. Its modal is unchanged.
+- The Piezo Rain card's charts now show the piezo gauge: a new chart type
+  `charts-d3.html?type=piezo` from the `prain`, `prainHourly` and
+  `prainRateHourly` series, with its own Records. Where charts.json has no
+  piezo figures it shows the main gauge's rain, as the card does (right on
+  a piezo-only station). Before, it always showed the tipping gauge.
+- Changed: `divumwx/cardsBundleNew.js` 1.9.0 (`cardAnemometer.js`,
+  `cardWindCompass.js`, `cardBarometer.js`, `cardPiezoRain.js`,
+  `cardTippingRain.js` 1.2.0), `divumwx/index.html` (an expanded row can
+  have its own title: `data-expand-title-key`), `divumwx/charts-d3.html`
+  (piezo type, compact wind rose).
+
+### Forecast and Indoor Temperature cards expand; battery card last
+- The Forecast card now expands into a full-width row
+  (`stationforecast.html?embed=1&compact=1`) with three buttons:
+  - Daily: the seven day cards, each with its icon, conditions, high and
+    low, chance of rain and strongest wind. Clicking a day opens its hours.
+  - Hourly: the chosen day's hours (weather and temperature track, rain,
+    gust badges), with a list to pick the day.
+  - Meteogram: the meteogram, with its forecast model and 3 / 5 / 7 day
+    choices on one line, fitted to the row's height (its key is left out;
+    the tooltip names everything).
+  The view last chosen is remembered (`divumwxForecastView`). On other
+  pages the card still opens the full forecast page in the modal.
+- The Indoor Temperature card can now be clicked. On the dashboard it
+  expands like the Temperature card, with an indoor temperature and
+  humidity chart (24hr, Week, Month, Year, past years) and a Records
+  button; on other pages the same chart opens in the modal. New chart type
+  `charts-d3.html?type=indoor`, from new `charts.json` series `inTempMax`,
+  `inTempMin`, `inTempAvg`, `inTempHourly` and `inHumidHourly` (empty when
+  the station has no indoor sensor).
+- The Ecowitt battery card is now the last card on the dashboard.
+- The meteogram scales its spacing to the height it is given (unchanged
+  at full size), and an expanded card's page no longer resizes the
+  dashboard's modal.
+- Changed: `divumwx/cardsBundleNew.js` 1.8.0 (`cardForecast.js` 1.1.0,
+  `cardIndoorTemp.js` 1.2.0), `divumwx/index.html`,
+  `divumwx/stationforecast.html` 1.2.0, `divumwx/meteogram.js` 1.2.0,
+  `divumwx/charts-d3.html` 1.3.0, `skins/DivumWX/jsondata/charts.json.tmpl`,
+  and all 32 `lang/*.conf` files (3 new strings).
+
+### Nearby METAR (Current Conditions card)
+- The Current Conditions card now expands into a full-width row
+  (`nearbymetar.html?embed=1&compact=1`) instead of opening the Nearby
+  METAR modal. On pages other than `index.html` it still opens
+  `modalMetar.html` in the modal, unchanged.
+- Three panels:
+  - Airport: ICAO code with its flight category (VFR, MVFR, IFR, LIFR in
+    the usual colours), name, distance and direction from the station, an
+    icon and description of the weather (present weather first, then
+    cloud cover; day or night icon by the sun there), and the report time
+    with its age (shown in a warm colour once it is over two hours old).
+  - Airport beside your station: temperature, dew point, humidity, wind
+    (with an arrow and compass point, or Variable / Calm), gust and
+    pressure, with the station's difference from the airport (warmer,
+    windier, higher in a warm colour, lower in a cool one).
+  - Cloud layers: a small D3 chart of each reported layer at its base,
+    as wide as the sky it covers (FEW, SCT, BKN, OVC), in feet for ICAO
+    and US units and metres otherwise; the visibility; and the raw METAR.
+- All values follow the dashboard's unit choice, and the page refreshes
+  every minute. The station's figures come from `jsondata/archive.json`,
+  converted from its own units; the airport's from `jsondata/me.txt`.
+- New: `divumwx/nearbymetar.html` 1.0.0. Changed: `divumwx/cardsBundleNew.js`
+  1.7.0 (`cardCurrent.js` 1.2.0), `divumwx/index.html`, and all 32
+  `lang/*.conf` files (new strings; existing translations are reused
+  where they already existed).
+
+### Site Information (Clock & Outlook card)
+- The Clock & Outlook card now expands, like the Temperature card, into a
+  full-width row with the station's site information
+  (`stationinfo.html?embed=1&compact=1`) instead of opening the Climate
+  Summary in a modal. On pages other than `index.html` it opens the same
+  page in the modal. The Climate Summary itself is unchanged.
+- The row shows a globe turned to the station (drag to turn it,
+  double-click to put the station back in front) with today's night side
+  shaded and updated every minute, and three panels:
+  - Location: place, latitude and longitude (degrees, minutes and seconds
+    and decimal), elevation in metres and feet, time zone and its UTC
+    offset, and the Maidenhead grid locator.
+  - Station: hardware, recording since, record length, how often the live
+    data updates, the forecast model, station uptime (ticking) and the
+    station's website when `station_url` is set.
+  - Software: DivumWX, WeeWX, Python, operating system, server uptime
+    (ticking) and the dashboard's language.
+- Everything comes from `jsondata/archive.json` (from weewx.conf); the
+  globe uses the bundled `jsondata/countries-110m.json`. It follows the
+  dashboard's light or dark theme.
+- The clock stays a fixed card (not draggable) after it has been expanded
+  and closed. Expanding cards now say "Click to expand …" / "Click to
+  close …" in their hover tip.
+- New: `divumwx/stationinfo.html` 1.0.0. Changed: `divumwx/cardsBundleNew.js`
+  1.6.0 (`cardClockOutlook.js` 1.1.0), `divumwx/index.html`, and all 32
+  `lang/*.conf` files (19 new strings).
+
+### Seasonal background: meteorological or astronomical seasons
+- When the page background is seasonal, the installer now asks
+  "Seasons": **meteorological** (whole months, Dec-Feb winter and so on;
+  the default, as before) or **astronomical** (spring from the March
+  equinox, summer from the June solstice, autumn from the September
+  equinox, winter from the December solstice). Stored as `[DivumWXCards]
+  season_type`; on an upgrade Enter keeps the current answer, and with a
+  solid background it isn't asked.
+- `seasonalBackground.js` 1.1.0 works out the moment of each equinox and
+  solstice for the year (Meeus, *Astronomical Algorithms* ch. 27, within
+  a minute of the published times) and changes the photo then. Seasons
+  are still swapped for the southern hemisphere.
+- `archive.json` publishes the answer as `meta.season_type`
+  (`bin/user/divumwx_cards.py`, `archive.json.tmpl`). Because it's read
+  at each report run, `season_type` can be set in `weewx.conf` by hand
+  too, and works with an update package.
+- Changed: `divumwx/seasonalBackground.js` 1.1.0, `install.py`,
+  `bin/user/divumwx_cards.py`, `skins/DivumWX/jsondata/archive.json.tmpl`,
+  `INSTALLATION_GUIDE.md` (new section "Seasonal background:
+  meteorological or astronomical seasons").
+
+### Meteogram (rebuilt)
+- The meteogram (Charts → Meteogram, and on the Station Forecast page) is
+  one D3 chart: the meteogram as before -- the temperature line (left
+  axis), precipitation bars, the dashed pressure line on a dark casing so
+  it stands out on the pale parts of the background (right axis) and the
+  weather icons riding above the temperature -- drawn over the
+  **temperature and wind at altitudes**, from the ground to 6,000 m:
+  - a cold/warm field with its inflection point at 0 °C, isotherms every
+    2 °C and the 0 °C line;
+  - an arrow per pressure level showing the wind's heading and strength;
+  - altitude labels just inside the left edge (ft under ICAO units).
+  The old wind barbs under the chart are gone; the hover tooltip still
+  gives the wind at 10 m (speed, Beaufort force, direction, gusts), with
+  the weather, temperature, precipitation, pressure and the 0 °C level.
+- A **forecast model** picker (the Open-Meteo models the installer
+  offers) that opens on the station's own model, marked "station
+  default", and **3 / 5 / 7 days** buttons. A visitor's choices are
+  remembered. The line under them gives the model's ground elevation and
+  when the data was fetched.
+- The 0 °C level is the model's own where it gives one (the Met Office
+  gives it only from its 2 km UK model, for 2 days); after that it is
+  worked out from the temperature profile, so the line is continuous. A
+  model without pressure-level data shows the meteogram alone, with a
+  note.
+- Follows the unit selector, the theme and the language selector; the new
+  phrases are translated in all 32 language files. On phones the chart
+  scrolls sideways.
+- The data comes straight from Open-Meteo in the visitor's browser (11
+  pressure levels from 1000 to 400 hPa), as the location forecasts
+  already do, fetched once per model and refreshed every 30 minutes.
+  `jsondata/forecastcard.txt` is still used by the forecast cards.
+- New: `divumwx/meteogram.js` 1.1.0 (D3, bundled `js/d3.7.9.0.min.js`).
+- Changed: `divumwx/charts-d3.html` 1.1.0 (meteogram tab uses
+  `meteogram.js`; the old meteogram code is removed),
+  `divumwx/stationforecast.html` 1.1.0 (title "Meteogram"; the frame
+  takes the meteogram's full height), `bin/user/divumwx_cards.py` and
+  `skins/DivumWX/jsondata/archive.json.tmpl` (`meta.forecast_model`: the
+  station's Open-Meteo model, so the meteogram can open on it).
+
+### On This Day page (new)
+- New page `onthisday.html`, linked from the menu between Records and
+  Astronomy. Two cards: today's date (e.g. "21 November: extremes") and the
+  current month ("November: extremes"), each covering every year since the
+  station's first record.
+  - **Today's date:** warmest and coldest (by daily mean), highest and
+    lowest temperature and pressure with the time they were set, wettest,
+    windiest (mean wind, with that day's max gust) and strongest gust.
+  - **This month:** warmest and coldest month (mean), highest and lowest
+    temperature and pressure with date and time, warmest and coldest single
+    day, wettest and driest month, and strongest gust.
+  - Today's and this month's figures beside each record, with their rank
+    among all years ("#3 of 22", shown when in the top half), or a
+    "Provisional record" badge and a highlighted row when they beat it.
+    "Driest" is never flagged for a month in progress.
+  - The average for the date and for the month over the past years.
+  - Charts: each year's temperature range coloured by its mean, in the
+    same bands as the dashboard's temperature cards
+    (`_calculate_temperature_color` in `bin/user/divumwx.py`: purple to
+    -10 °C, blue to 0, teal to 5, green to 10, orange to 20, then reds),
+    with the mean marked and a key of the bands in the unit shown; each
+    year's rainfall with the average dashed; the current year is outlined
+    in the accent colour. Hover for the figures; on phones the charts
+    scroll and open on the current year. Drawn with DivumWX's bundled D3
+    (`js/d3.7.9.0.min.js`), as the site's other charts.
+  - Monthly mean-temperature and rainfall records only count months with
+    at least 90% of their days recorded, so a station's first partial
+    month doesn't take a record.
+  - Follows the unit selector (all seven unit sets), the theme (light,
+    dark, auto) and the language selector; every phrase is translated in
+    all 32 language files. Refreshes every 5 minutes.
+- **Any date:** a date picker at the top right (with previous/next-day
+  buttons and Today) shows any day from the station's first record to
+  today. The Menu link still opens on today. A picked date compares that
+  year with every other year: the Record column includes it, and it gets a
+  "Record" badge (or "Joint record" for a tie) when it holds one; today's
+  figures keep the "Provisional record" badge. The date is kept in the
+  address (`onthisday.html?date=2017-11-22`), so it can be bookmarked or
+  shared, and Back and Forward step through the dates looked at.
+- New data file `jsondata/onthisday.json` (about 13 KB for 22 years), made
+  by the new template `skins/DivumWX/jsondata/onthisday.json.tmpl` through
+  a new `$divumwx_onthisday` tag. The figures come from WeeWX's daily
+  summaries (one small query per observation per year; under half a second
+  for 22 years), in °C, hPa, mm and m/s whatever the database's unit
+  system. Times are kept, so records say when they were set. The tag only
+  runs for this template.
+- For the date picker, the same run keeps one file per calendar month,
+  `jsondata/onthisday/01.json` .. `12.json`: every day of that month and the
+  month as a whole, in every year (about 170 KB for a month over 22 years,
+  around 30 KB gzipped). The page only fetches the month it needs. The
+  current month's file is rewritten on every run; the others about once a
+  day, so the extra work is one pass over the daily summaries a day.
+- `install.py` adds the template to `weewx.conf` as
+  `[[[[DVMDATA]]]] [[[[[OnThisDay]]]]]`. An update package can't change
+  `weewx.conf`, so the first move to 3.x needs the full installer (or the
+  two lines in `INSTALLATION_GUIDE.md`, "DivumWX-3: the On This Day page
+  needs one full install").
+- New: `divumwx/onthisday.html` 1.0.0, `bin/user/divumwx_onthisday.py`,
+  `skins/DivumWX/jsondata/onthisday.json.tmpl`.
+- Changed: `divumwx/navbar.html` 1.1.0 (menu link),
+  `bin/user/divumwx_cards.py` (`$divumwx_onthisday`), `install.py`
+  (template stanza, files list), all `skins/DivumWX/lang/*.conf` (42
+  phrases each for On This Day), `README.md`, `INSTALLATION_GUIDE.md`.

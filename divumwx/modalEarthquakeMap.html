@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<!--
+##############################################################################################
+# modalEarthquakeMap.html version 1.2.0
+#  Combines the former modalEarthquake.html (recent-earthquakes card grid) and
+#  modalEarthquakeMap.html (live D3 world map) into one modal, map at top.
+#  1.1.0: the map is drawn in the Equal Earth projection (was Mercator), in
+#  the colours of DivumWX's Equal Earth map, with the station marked.
+#  Copyright (C) 2026 Ian Millard, Sean Balfour
+#  GPLv3
+##############################################################################################
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script src="sharedData.js?v=1.1.0"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<title>Recent Worldwide Earthquakes</title>
+<link rel="stylesheet" href="css/reset.min.css">
+<link rel="stylesheet" href="css/equalEarthMap.css?v=1.1.2">
+<meta name="viewport" content="width = device-width, initial-scale = 1, shrink-to-fit = yes">
+<script src="stationTime.js"></script>
+<script src="units.js?v=1.0.2"></script>
+<style>
+:root {
+  --bg-color: #0A0F22;
+  --card-bg: #111834;
+  --text-color: #E9E4D4;
+  --muted-text: #8B93B8;
+  --border-color: #2A3358;
+  --time-color: #3498db;
+  --bg-color-dark: #111834;
+  --bg-color-light: #FFFFFF;
+}
+[data-theme="light"] {
+  --bg-color: #EFECE2;
+  --card-bg: #FFFFFF;
+  --text-color: #1D2C4E;
+  --muted-text: #5C6672;
+  --border-color: #C9CFD8;
+  --time-color: #2980b9;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Lexend', Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+  background-color: var(--bg-color);
+  color: var(--text-color);
+  transition: all 0.3s ease;
+}
+
+.earthquake-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 10px;
+}
+
+/* ---- Map: Equal Earth projection ---- */
+/* Colours come straight from css/equalEarthMap.css (--map-*), the same file the
+   Equal Earth map uses, so the two always match. That file keys off body.dark /
+   body.light, which the theme script below sets. */
+:root { --eq-quake: #E74C3C; --eq-pulse: #FFFFFF; }
+[data-theme="light"] { --eq-quake: #D62C1A; --eq-pulse: #D62C1A; }
+.map-wrap {
+  background: var(--card-bg);
+  border-radius: 10px;
+  padding: 8px 8px 4px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.map {
+  position: relative;
+  margin: 8px auto 0;
+  width: 860px;
+  max-width: 100%;
+}
+.map svg {
+  margin: 0 auto;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.eq-grid { fill: none; stroke: var(--map-grid); stroke-width: 0.5px; }
+.eq-borders { fill: none; stroke: var(--map-coast); stroke-width: 0.5px; stroke-linejoin: round; }
+.eq-night.n1 { fill: rgba(var(--map-night), var(--map-night-a1)); }
+.eq-night.n2 { fill: rgba(var(--map-night), var(--map-night-a2)); }
+.eq-night.n3 { fill: rgba(var(--map-night), var(--map-night-a3)); }
+.eq-night.n4 { fill: rgba(var(--map-night), var(--map-night-a4)); }
+.eq-rim { fill: none; stroke: var(--map-rim); stroke-width: 1.2px; }
+.quake-circle { fill: var(--eq-quake); opacity: 0.75; stroke: rgba(0,0,0,0.35); stroke-width: 0.5px; }
+.pulse-circle { fill: none; stroke: var(--eq-pulse); stroke-width: 1.5px; }
+.eq-station { fill: var(--map-station); stroke: var(--card-bg); stroke-width: 1.5px; }
+.eq-station-label { fill: var(--map-station); paint-order: stroke; stroke: var(--card-bg); stroke-width: 3px; stroke-linejoin: round; font-size: 11px; font-weight: 600; font-family: 'Lexend', sans-serif; }
+.eq-axis line, .eq-axis path { stroke: var(--muted-text); }
+.eq-axis text { fill: var(--muted-text); font-size: 10px; font-family: 'Lexend', sans-serif; }
+.eq-now { fill: var(--eq-quake); }
+.eq-credit { fill: var(--muted-text); font-size: 10.5px; font-family: 'Lexend', sans-serif; }
+.mapLoadError {
+  color: #e74c3c;
+  text-align: center;
+  padding: 40px;
+  font-family: 'Lexend', Helvetica, Arial, sans-serif;
+  font-size: 13px;
+}
+
+/* ---- compact (the dashboard's expanded Earthquakes card): the map at the
+   frame's height, the recent earthquakes beside it, scrolling ---- */
+html[data-compact="1"], html[data-compact="1"] body{ height:100%; margin:0; overflow:hidden; background:transparent; }
+html[data-compact="1"] .earthquake-container{ max-width:none; height:100%; box-sizing:border-box; padding:8px 10px;
+  display:flex; gap:10px; align-items:stretch; }
+html[data-compact="1"] .map-wrap{ flex:0 0 auto; height:100%; box-sizing:border-box; padding:4px 6px; overflow:hidden; }
+html[data-compact="1"] .map{ margin:0; width:auto; height:100%; max-width:none; }
+html[data-compact="1"] .map svg{ width:auto; height:100%; }
+html[data-compact="1"] .earthquake-grid{ flex:1 1 auto; min-width:0; margin:0; overflow-y:auto; align-content:start;
+  grid-template-columns:repeat(auto-fill, minmax(124px, 1fr)); grid-auto-rows:max-content; gap:6px; }
+html[data-compact="1"] .quake-card{ min-height:0; padding:7px 8px; }
+html[data-compact="1"] .footer{ display:none; }
+@media (max-width:760px){
+  html[data-compact="1"], html[data-compact="1"] body{ overflow-y:auto; height:auto; }
+  html[data-compact="1"] .earthquake-container{ flex-direction:column; height:auto; }
+  html[data-compact="1"] .map-wrap, html[data-compact="1"] .map{ height:auto; }
+  html[data-compact="1"] .map svg{ width:100%; height:auto; }
+}
+
+/* ---- Recent-earthquakes card grid (was modalEarthquake.html's own page) ---- */
+.earthquake-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  margin-top: 20px;
+}
+
+.quake-card {
+  background: var(--card-bg);
+  border-radius: 4px;
+  padding: 10px;
+  color: var(--text-color);
+  border: 1px solid var(--border-color);
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  position: relative;
+}
+
+.quake-card:hover {
+  box-shadow: 0 2px 5px rgba(0,0,0,0.15);
+}
+
+.quake-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.magnitude-circle {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 14px;
+  color: white;
+  flex-shrink: 0;
+}
+
+.mag-1-3 { background: #27ae60; }
+.mag-4-5 { background: #f39c12; }
+.mag-6-8 { background: #e74c3c; }
+.mag-9-10 { background: #c0392b; }
+
+.intensity-label {
+  font-size: 10px;
+  color: var(--muted-text);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.quake-details {
+  flex-grow: 1;
+  overflow: hidden;
+}
+
+.datetime-container {
+  margin-bottom: 6px;
+  line-height: 1.3;
+}
+
+.full-date {
+  font-size: 10px;
+  color: var(--muted-text);
+  margin-bottom: 2px;
+}
+
+.time {
+  color: var(--time-color);
+  font-weight: bold;
+  font-size: 12px;
+}
+
+.location {
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 1.3;
+  margin-bottom: 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  min-height: 2.4em;
+}
+
+.depth {
+  font-size: 10px;
+  color: var(--muted-text);
+  margin-bottom: 3px;
+}
+
+.distance {
+  font-size: 10px;
+  color: var(--text-color);
+  margin-top: auto;
+  opacity: 0.9;
+}
+
+.regional-warning {
+  color: #e67e22;
+  font-weight: bold;
+  font-size: 9px;
+  display: inline-block;
+  background: rgba(230, 126, 34, 0.1);
+  padding: 1px 3px;
+  border-radius: 2px;
+  margin-left: 4px;
+}
+
+.footer {
+  grid-column: 1 / -1;
+  background: var(--card-bg);
+  padding: 10px;
+  border-radius: 4px;
+  text-align: center;
+  font-size: 10px;
+  color: var(--muted-text);
+  margin-top: 10px;
+}
+
+.footer a {
+  color: var(--time-color);
+  text-decoration: none;
+}
+
+.footer a:hover {
+  text-decoration: underline;
+}
+
+.datetime-tooltip {
+  position: relative;
+  display: inline-block;
+  cursor: help;
+}
+
+.datetime-tooltip:hover::after {
+  content: attr(data-datetime);
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0,0,0,0.8);
+  color: white;
+  padding: 5px 8px;
+  border-radius: 3px;
+  font-size: 11px;
+  white-space: nowrap;
+  z-index: 1000;
+  margin-bottom: 5px;
+}
+
+.loadError {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 30px;
+  color: var(--muted-text);
+}
+
+@media (max-width: 1200px) {
+  .earthquake-grid { grid-template-columns: repeat(5, 1fr); }
+}
+@media (max-width: 992px) {
+  .earthquake-grid { grid-template-columns: repeat(4, 1fr); }
+}
+@media (max-width: 768px) {
+  .earthquake-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .quake-card { padding: 8px; min-height: 140px; }
+}
+@media (max-width: 576px) {
+  .earthquake-grid { grid-template-columns: repeat(2, 1fr); }
+  body { font-size: 12px; }
+  .magnitude-circle { width: 32px; height: 32px; font-size: 13px; }
+}
+@media (max-width: 400px) {
+  .earthquake-grid { grid-template-columns: 1fr; }
+  .quake-card { min-height: 135px; }
+}
+
+/* the frame's colour scheme must match, or the browser paints an opaque backdrop behind a transparent page */
+:root[data-theme="dark"]{ color-scheme:dark; }
+:root[data-theme="light"]{ color-scheme:light; }
+</style>
+<style>
+
+[data-season="winter"] {
+  --card-bg: #e9f2ec; --card-bg-dark: #e9f2ec; --card-bg-light: #e9f2ec;
+  --bg-color: #e9f2ec; --bg-color-dark: #e9f2ec; --bg-color-light: #e9f2ec;
+  --bs-body-bg: #e9f2ec; --bs-card-bg: #e9f2ec; --bg: #e9f2ec;
+}
+[data-season="spring"] {
+  --card-bg: #eef7e3; --card-bg-dark: #eef7e3; --card-bg-light: #eef7e3;
+  --bg-color: #eef7e3; --bg-color-dark: #eef7e3; --bg-color-light: #eef7e3;
+  --bs-body-bg: #eef7e3; --bs-card-bg: #eef7e3; --bg: #eef7e3;
+}
+[data-season="summer"] {
+  --card-bg: #fff6d9; --card-bg-dark: #fff6d9; --card-bg-light: #fff6d9;
+  --bg-color: #fff6d9; --bg-color-dark: #fff6d9; --bg-color-light: #fff6d9;
+  --bs-body-bg: #fff6d9; --bs-card-bg: #fff6d9; --bg: #fff6d9;
+}
+[data-season="autumn"] {
+  --card-bg: #f2e6d8; --card-bg-dark: #f2e6d8; --card-bg-light: #f2e6d8;
+  --bg-color: #f2e6d8; --bg-color-dark: #f2e6d8; --bg-color-light: #f2e6d8;
+  --bs-body-bg: #f2e6d8; --bs-card-bg: #f2e6d8; --bg: #f2e6d8;
+}
+html[data-season="winter"] body, html[data-season="spring"] body,
+html[data-season="summer"] body, html[data-season="autumn"] body {
+  background-color: var(--bg-color, var(--card-bg));
+}
+</style>
+</head>
+<body>
+<script>
+  // compact=1: the dashboard's expanded Earthquakes card
+  document.documentElement.dataset.compact = new URL(location.href).searchParams.get('compact') === '1' ? '1' : '0';
+</script>
+
+<script>
+(function applyTheme(){
+
+  function fromParent(){
+    try {
+      var b = window.parent && window.parent.document && window.parent.document.body;
+      if (b && (b.classList.contains('dark') || b.classList.contains('light'))) {
+        return b.classList.contains('dark') ? 'dark' : 'light';
+      }
+    } catch (e) {}
+    return null;
+  }
+  function fromLocal(){
+    var mode = localStorage.getItem('dashboardThemeMode') || 'dark';
+    return mode === 'light' ? 'light' : mode === 'dark' ? 'dark'
+      : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  }
+  function apply(){
+    var t = fromParent() || fromLocal();
+    document.documentElement.setAttribute('data-theme', t);
+    document.body.classList.toggle('dark', t === 'dark');
+    document.body.classList.toggle('light', t !== 'dark');
+  }
+  apply();
+
+  try {
+    var pb = window.parent && window.parent.document && window.parent.document.body;
+    if (pb) new MutationObserver(apply).observe(pb, { attributes: true, attributeFilter: ['class'] });
+  } catch (e) {}
+})();
+</script>
+
+<div class="earthquake-container">
+  <div class="map-wrap"><div class="map"></div></div>
+  <div class="earthquake-grid" id="earthquakeGrid"></div>
+</div>
+
+<script src="js/d3.7.9.0.min.js"></script>
+<script src="js/topojson.3.0.2.min.js"></script>
+<script src="js/mapShading.js?v=1.0.1"></script>
+
+<script>
+// ==== Live world map: Equal Earth projection ====
+// The last 24 hours of USGS earthquakes replay in time order along the
+// timeline at the top (about 17 seconds for the day), each one pulsing as
+// it appears and sized by magnitude. Map colours come from CSS variables,
+// so it follows the dashboard's light/dark theme without redrawing.
+(function(){
+  var W = 860, AXIS_H = 34, PAD = 6;
+  var MAP_W = W - 2 * PAD;
+  var sphere = { type: 'Sphere' };
+  // Equal Earth is about 2.05 : 1; fit the whole world to the width.
+  var projection = d3.geoEqualEarth().fitWidth(MAP_W, sphere);
+  var mapH = Math.ceil(d3.geoPath(projection).bounds(sphere)[1][1]);
+  var H = AXIS_H + mapH + PAD + 18;
+  projection.translate([projection.translate()[0] + PAD, projection.translate()[1] + AXIS_H]);
+  var path = d3.geoPath(projection);
+
+  var svg = d3.select('.map').append('svg')
+      .attr('viewBox', '0 0 ' + W + ' ' + H)
+      .attr('role', 'img')
+      .attr('aria-label', 'World map of the last 24 hours of earthquakes, Equal Earth projection');
+
+  // The point under the Sun now (Astronomical Almanac low-precision formulae)
+  var sun = (function(){
+    var RAD = Math.PI / 180, n = Date.now() / 864e5 + 2440587.5 - 2451545.0;
+    var L = (280.460 + 0.9856474 * n) % 360, g = ((357.528 + 0.9856003 * n) % 360) * RAD;
+    var lam = (L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * RAD;
+    var eps = (23.439 - 0.0000004 * n) * RAD;
+    var ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)) / RAD;
+    var dec = Math.asin(Math.sin(eps) * Math.sin(lam)) / RAD;
+    var gmst = (280.46061837 + 360.98564736629 * n) % 360;
+    return [((ra - gmst) % 360 + 540) % 360 - 180, dec];
+  })();
+  var COL = DivumMapShading.tokens(document.body);
+
+  var gMap = svg.append('g').attr('id', 'world-map');
+  // Ocean and land graded from light under the Sun to dark on the far side,
+  // in the Earth Daylight card's colours
+  DivumMapShading.fillSvg(gMap, path, sphere, COL.ocean, COL.oceanFar, sun, 'eqOceanClip');
+  gMap.append('path').datum(d3.geoGraticule10()).attr('class', 'eq-grid').attr('d', path);
+  var gLand = gMap.append('g');
+  var gNight = gMap.append('g');
+  gMap.append('path').datum(sphere).attr('class', 'eq-rim').attr('d', path);
+  var gStation = svg.append('g');
+  var gQuakes = svg.append('g').attr('id', 'all-quakes');
+
+  svg.append('text').attr('class', 'eq-credit')
+     .attr('x', W / 2).attr('y', H - 4).attr('text-anchor', 'middle')
+     .text('Equal Earth projection \u00b7 rendered using D3.js \u00b7 data: USGS');
+
+  // Timeline: the last 24 hours
+  var end = new Date(), start = new Date(end.getTime() - 86400000);
+  var x = d3.scaleTime().domain([start, end]).range([PAD + 14, W - PAD - 14]);
+  var tz = (window.StationTime ? StationTime.getTZ() : undefined);
+  var hhmm = function(d){ return new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d); };
+  var xAxis = svg.append('g').attr('class', 'eq-axis').attr('transform', 'translate(0,' + (AXIS_H - 10) + ')')
+      .call(d3.axisTop(x).ticks(d3.timeHour.every(3)).tickFormat(hhmm));
+
+  function xy(lon, lat){ return projection([lon, lat]); }
+
+  function drawLand(world){
+    DivumMapShading.fillSvg(gLand, path, topojson.feature(world, world.objects.countries),
+       COL.land, COL.landFar, sun, 'eqLandClip');
+    gLand.append('path')
+       .datum(topojson.mesh(world, world.objects.countries, function(a, b){ return a !== b; }))
+       .attr('class', 'eq-borders').attr('d', path);
+  }
+
+  function drawStation(meta){
+    var lat = parseFloat(meta && meta.latitude), lon = parseFloat(meta && meta.longitude);
+    if (!isFinite(lat) || !isFinite(lon)) return;
+    var p = xy(lon, lat);
+    gStation.append('circle').attr('class', 'eq-station').attr('cx', p[0]).attr('cy', p[1]).attr('r', 4.5)
+      .append('title').text((meta.station_location || 'Weather station') + ' (' + lat.toFixed(2) + ', ' + lon.toFixed(2) + ')');
+    gStation.append('text').attr('class', 'eq-station-label')
+      .attr('x', p[0] + (p[0] > W - 140 ? -8 : 8)).attr('y', p[1] - 6)
+      .attr('text-anchor', p[0] > W - 140 ? 'end' : 'start')
+      .text(meta.station_location || 'Station');
+  }
+
+  function drawQuakes(data){
+    var quake = (data.features || []).filter(function(f){
+      return f.geometry && f.geometry.coordinates && isFinite(f.geometry.coordinates[0]);
+    }).sort(function(a, b){ return a.properties.time - b.properties.time; });
+    if (!quake.length) return;
+    quake.forEach(function(q){ q.delay = Math.max(0, (q.properties.time - start.getTime()) / 5000); });
+    var radius = function(d){ return Math.max(0.6, d.properties.mag || 0) * 1.1; };
+
+    var groups = gQuakes.selectAll('g').data(quake).enter().append('g')
+       .attr('id', function(d){ return d.id; }).attr('class', 'quake-group')
+       .attr('transform', function(d){ var p = xy(d.geometry.coordinates[0], d.geometry.coordinates[1]); return 'translate(' + p[0] + ',' + p[1] + ')'; });
+
+    groups.append('circle').attr('class', 'pulse-circle').attr('r', 0).style('opacity', 0.9)
+      .transition().delay(function(d){ return d.delay; }).duration(2000)
+      .attr('r', function(d){ return radius(d) * 7; }).style('opacity', 0).remove();
+
+    groups.append('circle').attr('class', 'quake-circle').attr('r', 0)
+      .call(function(c){
+        c.append('title').text(function(d){
+          return 'Magnitude ' + d.properties.mag + ' \u2014 ' + d.properties.place + ' \u2014 ' + hhmm(new Date(d.properties.time));
+        });
+      })
+      .transition().delay(function(d){ return d.delay; }).duration(1000)
+      .attr('r', radius);
+
+    var last = quake[quake.length - 1].delay;
+    xAxis.append('circle').attr('class', 'eq-now').attr('cx', x.range()[0]).attr('cy', 0).attr('r', 3.5)
+      .transition().ease(d3.easeLinear).duration(last + 1000).attr('cx', x(new Date(quake[quake.length - 1].properties.time)));
+  }
+
+  function fail(msg, e){
+    console.warn('modalEarthquake (map): ' + msg + ' \u2014', e && (e.message || e));
+    d3.select('.map').append('div').attr('class', 'mapLoadError').text(msg);
+  }
+
+  // Night side, shaded as the Earth Daylight card does: four nested circles
+  // round the antisolar point (Sun 0, 6, 12 and 18 degrees below the
+  // horizon), each darker than the last.
+  function drawNight(){
+    DivumMapShading.night([sun[0] + 180, -sun[1]]).forEach(function(c, i){
+      gNight.append('path').datum(c).attr('class', 'eq-night n' + (i + 1)).attr('d', path);
+    });
+  }
+  drawNight();
+
+  d3.json('./jsondata/countries-110m.json').then(drawLand).catch(function(e){ fail('Map data failed to load.', e); });
+  fetch('./jsondata/archive.json?_=' + Date.now(), { cache: 'no-store' })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(a){ if (a) drawStation(a.meta); }).catch(function(){});
+  d3.json('https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson')
+    .then(drawQuakes).catch(function(e){ fail('Live earthquake feed unavailable.', e); });
+})();
+</script>
+
+<script>
+// ==== Recent-earthquakes card grid (was modalEarthquake.html) ====
+function haversineKm(lat1, lon1, lat2, lon2){
+  var R = 6371;
+  var toRad = function(d){ return d * Math.PI / 180; };
+  var dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+  var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+function num(x, fallback){ return (typeof x === 'number' && !isNaN(x)) ? x : (fallback || 0); }
+
+// Distances follow the dashboard's unit system (km / mi / NM); depth is in
+// mi for 'mi', otherwise km. The feed and the maths are in km.
+function distUnit(){
+  try {
+    var key = localStorage.getItem('dashboardUnitSystem') || 'uk';
+    if (typeof SYSTEMS !== 'undefined' && SYSTEMS[key] && SYSTEMS[key].dist) return SYSTEMS[key].dist;
+  } catch (e) {}
+  return 'km';
+}
+function fmtDistKm(km){
+  var u = distUnit();
+  var v = u === 'mi' ? km * 0.621371 : u === 'nm' ? km * 0.539957 : km;
+  return Math.round(v).toLocaleString() + ' ' + (u === 'nm' ? 'NM' : u === 'mi' ? 'mi' : 'km');
+}
+function fmtDepthKm(km){
+  return distUnit() === 'mi' ? Math.round(km * 0.621371) + ' mi' : Math.round(km) + ' km';
+}
+
+function stationParts(date, tz){
+  var parts = {};
+  new Intl.DateTimeFormat('en-GB', {
+    timeZone: tz, hourCycle: 'h23',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit'
+  }).formatToParts(date).forEach(function(p){ parts[p.type] = p.value; });
+  return parts;
+}
+function dmy(p){ return p.day + '-' + p.month + '-' + p.year; }
+function hm(p){ return p.hour + ':' + p.minute; }
+function hms(p){ return p.hour + ':' + p.minute + ':' + p.second; }
+
+var tz = (window.StationTime && StationTime.getTZ) ? StationTime.getTZ() : undefined;
+
+function magClassFor(mag){
+  if (mag >= 9) return 'mag-9-10';
+  if (mag >= 6) return 'mag-6-8';
+  if (mag >= 4) return 'mag-4-5';
+  return 'mag-1-3';
+}
+function intensityFor(mag){
+  if (mag >= 7) return 'Major';
+  if (mag >= 6) return 'Strong';
+  if (mag >= 5) return 'Moderate';
+  return 'Minor';
+}
+
+function buildCard(f, stationLat, stationLon, stationLocation){
+  var props = f.properties || {};
+  var mag = props.mag;
+  var title = props.flynn_region;
+  if (!mag && mag !== 0) return null;
+  if (mag === 0) return null;
+  if (!title) return null;
+
+  var lat = num(props.lat, 0), lon = num(props.lon, 0);
+  var depthKm = num(props.depth, 0);
+  var eqDistKm = haversineKm(stationLat, stationLon, lat, lon);
+  var isRegional = eqDistKm < 2100;
+  var formattedDistance = fmtDistKm(eqDistKm) + (stationLocation ? ' from ' + stationLocation : '');
+
+  var d = props.time ? new Date(props.time) : null;
+  var validDate = d && !isNaN(d.getTime());
+  var p = validDate ? stationParts(d, tz) : null;
+  var eventDate = validDate ? dmy(p) : '\u2014';
+  var eventTime = validDate ? hm(p) : '\u2014';
+  var fullDateTime = validDate ? (hms(p) + ' ' + dmy(p)) : '\u2014';
+
+  var card = document.createElement('div');
+  card.className = 'quake-card';
+
+  var header = document.createElement('div');
+  header.className = 'quake-header';
+  var magCircle = document.createElement('div');
+  magCircle.className = 'magnitude-circle ' + magClassFor(mag);
+  magCircle.textContent = mag.toFixed(1);
+  var intensity = document.createElement('div');
+  intensity.className = 'intensity-label';
+  intensity.textContent = intensityFor(mag);
+  header.appendChild(magCircle);
+  header.appendChild(intensity);
+
+  var details = document.createElement('div');
+  details.className = 'quake-details';
+
+  var dtContainer = document.createElement('div');
+  dtContainer.className = 'datetime-container';
+  var fullDateEl = document.createElement('div');
+  fullDateEl.className = 'full-date';
+  fullDateEl.textContent = eventDate;
+  var tooltip = document.createElement('div');
+  tooltip.className = 'datetime-tooltip';
+  tooltip.setAttribute('data-datetime', fullDateTime);
+  var timeSpan = document.createElement('span');
+  timeSpan.className = 'time';
+  timeSpan.textContent = eventTime;
+  if (isRegional){
+    var badge = document.createElement('span');
+    badge.className = 'regional-warning';
+    badge.textContent = '*Regional';
+    timeSpan.appendChild(badge);
+  }
+  tooltip.appendChild(timeSpan);
+  dtContainer.appendChild(fullDateEl);
+  dtContainer.appendChild(tooltip);
+
+  var locationEl = document.createElement('div');
+  locationEl.className = 'location';
+  locationEl.textContent = title;
+
+  var depthEl = document.createElement('div');
+  depthEl.className = 'depth';
+  depthEl.textContent = 'Depth ' + fmtDepthKm(depthKm);
+
+  var distanceEl = document.createElement('div');
+  distanceEl.className = 'distance';
+  distanceEl.textContent = formattedDistance;
+
+  details.appendChild(dtContainer);
+  details.appendChild(locationEl);
+  details.appendChild(depthEl);
+  details.appendChild(distanceEl);
+
+  card.appendChild(header);
+  card.appendChild(details);
+  return card;
+}
+
+function render(eq, arch){
+  var grid = document.getElementById('earthquakeGrid');
+  grid.innerHTML = '';
+
+  var meta = arch.meta || {};
+  var stationLat = num(meta.latitude, 51.94);
+  var stationLon = num(meta.longitude, -0.987);
+  var stationLocation = meta.station_location || '';
+
+  var features = (eq.features || []);
+  var maxEarthquakes = 48;
+  var displayed = 0;
+  for (var j = 0; j < features.length && displayed < maxEarthquakes; j++){
+    var card = buildCard(features[j], stationLat, stationLon, stationLocation);
+    if (!card) continue;
+    grid.appendChild(card);
+    displayed++;
+  }
+
+  var footer = document.createElement('div');
+  footer.className = 'footer';
+  footer.innerHTML = 'Data \u00A9 ' + new Date().getFullYear() + ' EMSC-CSEM | <a href="http://www.emsc-csem.org" target="_blank" rel="noopener">www.emsc-csem.org</a>';
+  grid.appendChild(footer);
+}
+
+function showError(msg){
+  var grid = document.getElementById('earthquakeGrid');
+  grid.innerHTML = '';
+  var err = document.createElement('div');
+  err.className = 'loadError';
+  err.textContent = msg;
+  grid.appendChild(err);
+}
+
+Promise.allSettled([
+  fetch('./jsondata/eq.txt?_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }),
+  fetch('./jsondata/archive.json?_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+]).then(function(results){
+  var eqResult = results[0], archResult = results[1];
+  if (eqResult.status === 'rejected'){
+    console.warn('modalEarthquake: eq.txt fetch failed \u2014', eqResult.reason.message);
+    showError('Earthquake data failed to load.');
+    return;
+  }
+  if (archResult.status === 'rejected'){
+    console.warn('modalEarthquake: archive.json fetch failed \u2014', archResult.reason.message);
+  }
+  var arch = archResult.status === 'fulfilled' ? archResult.value : {};
+  render(eqResult.value, arch);
+  // Redraw if the unit system is changed while the modal is open.
+  window.addEventListener('storage', function(e){
+    if (e.key === 'dashboardUnitSystem') render(eqResult.value, arch);
+  });
+});
+</script>
+
+<script>
+(function applySeasonFromParent(){
+  function apply(){
+    try {
+      var b = window.parent && window.parent.document && window.parent.document.body;
+      var m = b && /season-(winter|spring|summer|autumn)/.exec(b.className);
+      if (m) document.documentElement.setAttribute('data-season', m[1]);
+      else document.documentElement.removeAttribute('data-season');
+    } catch (e) {}
+  }
+  apply();
+  try {
+    var pb = window.parent && window.parent.document && window.parent.document.body;
+    if (pb) new MutationObserver(apply).observe(pb, { attributes: true, attributeFilter: ['class'] });
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<!--
+##############################################################################################
+# onthisday.html version 1.0.1
+#  Copyright (C) 2026 Ian Millard, Sean Balfour
+#  GPLv3
+#
+#  DivumWX-3 On This Day: today's date and the current month in every year
+#  of the station's records -- the extremes, whether today or this month is
+#  on course for a new one, and each year's temperatures and rainfall.
+#  Data: jsondata/onthisday.json (skins/DivumWX/jsondata/onthisday.json.tmpl,
+#  bin/user/divumwx_onthisday.py), in degC / hPa / mm / m/s, converted here
+#  to the visitor's unit set (units.js).
+##############################################################################################
+-->
+<html lang="en" data-bs-theme="light">
+<head>
+<meta charset="UTF-8">
+<script src="sharedData.js?v=1.1.0"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>On This Day — DivumWX-3</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.8/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="header.css?v=1.1.0">
+<script src="seasonalBackground.js?v=1.0.3"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+  document.documentElement.dataset.embed = (new URL(location.href).searchParams.get('embed') === '1') ? '1' : '0';
+</script>
+<style>
+[data-embed="1"] .site-navbar-include{ display:none; }
+
+:root,
+[data-bs-theme="light"]{
+  --bw-accent:#B45309;
+  --bw-sky:#4A90D9;
+  --bw-good:#39A239;
+  --bw-danger:#C2412D;
+  --bw-radius-sm:10px;
+  --bw-shadow:0 1px 2px rgba(0,0,0,0.08), 0 8px 24px -12px rgba(0,0,0,0.25);
+
+  --bs-body-bg: #EFECE2;
+  --bs-body-color: #1D2C4E;
+  --bs-secondary-color: #5C6672;
+  --bs-tertiary-bg: #FFFFFF;
+  --bs-secondary-bg: #FFFFFF;
+  --bs-border-color: #C9CFD8;
+  --bs-card-bg: #FFFFFF;
+  --bs-font-sans-serif:'Lexend', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+
+  --otd-grid: rgba(29,44,78,0.10);
+  --otd-mean: #1D2C4E;
+  --otd-mean-halo: rgba(255,255,255,0.9);
+}
+[data-bs-theme="dark"]{
+  --bw-accent:#D3A94C;
+  --bw-sky:#6FB6DD;
+  --bw-good:#5BBB8A;
+  --bw-danger:#E36B57;
+  --bw-shadow:0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -8px rgba(0,0,0,0.5);
+
+  --bs-body-bg: #0A0F22;
+  --bs-body-color: #E9E4D4;
+  --bs-secondary-color: #8B93B8;
+  --bs-tertiary-bg: #111834;
+  --bs-secondary-bg: #111834;
+  --bs-border-color: #2A3358;
+  --bs-card-bg: #111834;
+
+  --otd-grid: rgba(233,228,212,0.10);
+  --otd-mean: #0A0F22;
+  --otd-mean-halo: rgba(233,228,212,0.85);
+}
+
+body.season-winter { --bs-card-bg: #e9f2ec; }
+[data-bs-theme="dark"] body.season-winter { --bs-card-bg: #24312a; }
+body.season-spring { --bs-card-bg: #eef7e3; }
+[data-bs-theme="dark"] body.season-spring { --bs-card-bg: #26301f; }
+body.season-summer { --bs-card-bg: #fff6d9; }
+[data-bs-theme="dark"] body.season-summer { --bs-card-bg: #332c16; }
+body.season-autumn { --bs-card-bg: #f2e6d8; }
+[data-bs-theme="dark"] body.season-autumn { --bs-card-bg: #2c2118; }
+
+body{
+  font-family:var(--bs-font-sans-serif);
+  padding-bottom:48px;
+  transition:background-color .25s ease, color .25s ease;
+}
+
+/* ---------- Page heading ---------- */
+.otd-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:4px 0 18px;}
+.otd-title{font-size:32px;font-weight:700;margin:0;line-height:1.1;}
+.otd-title .otd-date{color:var(--bw-accent);}
+.otd-sub{color:var(--bs-secondary-color);font-size:15px;margin:6px 0 0;}
+.otd-updated{color:var(--bs-secondary-color);font-size:12px;white-space:nowrap;text-align:right;margin-top:6px;}
+.otd-pick{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;}
+.otd-pick label{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--bs-secondary-color);margin-right:2px;}
+.otd-pick input[type=date], .otd-pick button{font-family:inherit;font-size:14px;height:36px;border-radius:8px;
+  border:1px solid var(--bs-border-color);background:var(--bs-card-bg);color:var(--bs-body-color);box-shadow:var(--bw-shadow);}
+.otd-pick input[type=date]{padding:0 10px;min-width:150px;color-scheme:light;}
+[data-bs-theme="dark"] .otd-pick input[type=date]{color-scheme:dark;}
+.otd-pick button{padding:0 12px;cursor:pointer;font-weight:500;}
+.otd-pick button.otd-step{width:36px;padding:0;font-size:16px;line-height:1;}
+.otd-pick button:hover:not(:disabled){border-color:var(--bw-accent);color:var(--bw-accent);}
+.otd-pick button:disabled{opacity:.4;cursor:default;}
+.otd-pick button.otd-today[aria-pressed="true"]{background:var(--bw-accent);border-color:var(--bw-accent);color:#fff;}
+[data-bs-theme="dark"] .otd-pick button.otd-today[aria-pressed="true"]{color:#0A0F22;}
+
+/* ---------- Cards ---------- */
+.otd-grid{display:grid;grid-template-columns:repeat(2, minmax(0,1fr));gap:20px;}
+@media(max-width:991px){ .otd-grid{grid-template-columns:1fr;} }
+.otd-card{background:var(--bs-card-bg);border-radius:var(--bw-radius-sm);box-shadow:var(--bw-shadow);
+  padding:20px 22px 18px;min-width:0;transition:background-color .25s ease;}
+.otd-card-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  border-bottom:2px solid var(--bw-accent);padding-bottom:8px;margin-bottom:4px;}
+.otd-card-title{font-size:20px;font-weight:700;margin:0;}
+.otd-since{font-size:12px;color:var(--bs-secondary-color);}
+
+/* ---------- Records table ---------- */
+.otd-table{width:100%;border-collapse:collapse;font-size:14px;}
+.otd-table th{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--bs-secondary-color);padding:10px 6px 4px;text-align:left;}
+.otd-table th.otd-now-h{text-align:right;}
+.otd-table td{padding:7px 6px;border-top:1px solid var(--bs-border-color);vertical-align:top;}
+.otd-table tr.otd-group td{border-top:none;padding:14px 6px 2px;font-size:11px;font-weight:700;
+  letter-spacing:.08em;text-transform:uppercase;color:var(--bw-accent);}
+.otd-label{font-weight:500;}
+.otd-rec{white-space:nowrap;}
+.otd-val{font-weight:700;font-variant-numeric:tabular-nums;}
+.otd-when{display:block;font-size:12px;color:var(--bs-secondary-color);white-space:normal;}
+.otd-now{text-align:right;white-space:nowrap;}
+.otd-now .otd-val{font-weight:600;}
+.otd-rank{display:block;font-size:11px;color:var(--bs-secondary-color);}
+.otd-none{color:var(--bs-secondary-color);}
+tr.otd-is-record td{background:color-mix(in srgb, var(--bw-accent) 12%, transparent);}
+tr.otd-is-record td:first-child{box-shadow:inset 3px 0 0 var(--bw-accent);}
+.otd-badge{display:inline-block;margin-top:3px;padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;
+  letter-spacing:.06em;text-transform:uppercase;color:#fff;background:var(--bw-accent);}
+[data-bs-theme="dark"] .otd-badge{color:#0A0F22;}
+.otd-avg{font-size:12px;color:var(--bs-secondary-color);margin:8px 6px 0;}
+
+/* ---------- Charts ---------- */
+.otd-chart-title{font-size:15px;font-weight:700;margin:22px 0 6px;}
+.otd-chart{position:relative;width:100%;}
+@media(max-width:575px){ .otd-chart{overflow-x:auto;-webkit-overflow-scrolling:touch;} .otd-chart svg{min-width:540px;} }
+.otd-chart svg{display:block;width:100%;height:auto;overflow:visible;font-family:var(--bs-font-sans-serif);}
+.otd-chart .ax{font-size:10px;fill:var(--bs-secondary-color);}
+.otd-chart .grid{stroke:var(--otd-grid);stroke-width:1;}
+.otd-chart .zero{stroke:var(--bs-secondary-color);stroke-opacity:.45;stroke-width:1;}
+.otd-chart .lbl{font-size:9px;fill:var(--bs-secondary-color);font-variant-numeric:tabular-nums;}
+.otd-chart .lbl.now{fill:var(--bw-accent);font-weight:700;}
+.otd-chart .yr.now{fill:var(--bw-accent);font-weight:700;}
+.otd-chart .bar{transition:opacity .15s;}
+.otd-chart .col:hover .bar{opacity:.75;}
+.otd-chart .hit{fill:transparent;cursor:default;}
+.otd-chart .now-ring{fill:none;stroke:var(--bw-accent);stroke-width:2;}
+.otd-chart .mean{stroke:var(--otd-mean);stroke-width:2;stroke-linecap:round;}
+.otd-chart .mean-halo{stroke:var(--otd-mean-halo);stroke-width:4;stroke-linecap:round;}
+.otd-chart .rain{fill:var(--bw-sky);}
+.otd-chart .rain.now{fill:var(--bw-accent);}
+.otd-chart .avgline{stroke:var(--bs-body-color);stroke-opacity:.55;stroke-width:1;stroke-dasharray:4 3;}
+.otd-chart .avgtxt{font-size:9px;fill:var(--bs-secondary-color);}
+.otd-tip{position:absolute;pointer-events:none;z-index:5;min-width:120px;padding:7px 10px;border-radius:8px;
+  font-size:12px;line-height:1.45;background:var(--bs-body-color);color:var(--bs-body-bg);
+  box-shadow:0 6px 18px -6px rgba(0,0,0,.45);opacity:0;transition:opacity .12s;white-space:nowrap;}
+.otd-tip b{font-size:13px;}
+.otd-legend{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;font-size:11px;color:var(--bs-secondary-color);margin:6px 0 0;}
+.otd-legend .sw{display:inline-block;vertical-align:middle;margin-right:5px;}
+.otd-legend .sw-bar{width:9px;height:16px;border-radius:3px;background:linear-gradient(180deg,#eba141 0 33%,#9aba2f 33% 66%,#369cac 66%);}
+.otd-legend .sw-mean{width:14px;height:2px;background:var(--bs-body-color);}
+.otd-legend .sw-now{width:12px;height:12px;border:2px solid var(--bw-accent);border-radius:3px;}
+.otd-legend .sw-avg{width:16px;border-top:1px dashed var(--bs-body-color);opacity:.7;}
+.otd-scale{display:inline-flex;align-items:center;gap:6px;}
+.otd-scale-wrap{width:190px;margin:0 6px;}
+.otd-scale-bar{display:flex;height:8px;border-radius:4px;overflow:hidden;}
+.otd-scale-bar span{flex:1;}
+.otd-scale-ticks{position:relative;height:12px;font-size:9px;}
+.otd-scale-ticks span{position:absolute;transform:translateX(-50%);}
+
+.otd-msg{background:var(--bs-card-bg);border-radius:var(--bw-radius-sm);box-shadow:var(--bw-shadow);
+  padding:16px 20px;margin-bottom:20px;font-size:14px;}
+.otd-msg.err{border-left:4px solid var(--bw-danger);}
+.otd-notes{color:var(--bs-secondary-color);font-size:12.5px;font-style:italic;margin-top:18px;}
+.otd-notes p{margin:2px 0;}
+footer{font-size:12px;color:var(--bs-secondary-color);}
+@media(max-width:575px){
+  .otd-pick{justify-content:flex-start;}
+  .otd-updated{text-align:left;}
+  .otd-title{font-size:26px;}
+  .otd-card{padding:16px 14px;}
+  .otd-table{font-size:13px;}
+}
+</style>
+</head>
+<body>
+
+<div class="container-xl">
+  <div class="site-navbar-include" w3-include-html="navbar.html"></div>
+
+  <div class="otd-head">
+    <div>
+      <h1 class="otd-title"><span id="otdTitle">On This Day</span> &middot; <span class="otd-date" id="otdDate"></span></h1>
+      <p class="otd-sub" id="otdSub">Today's date and this month in every year of the station's records.</p>
+    </div>
+    <div>
+      <div class="otd-pick">
+        <label for="otdDatePick" id="otdPickLabel">Show date</label>
+        <button type="button" class="otd-step" id="otdPrev" aria-label="Previous day">&#8249;</button>
+        <input type="date" id="otdDatePick">
+        <button type="button" class="otd-step" id="otdNext" aria-label="Next day">&#8250;</button>
+        <button type="button" class="otd-today" id="otdToday" aria-pressed="true">Today</button>
+      </div>
+      <div class="otd-updated" id="otdUpdated"></div>
+    </div>
+  </div>
+
+  <div id="otdMsg" class="otd-msg" hidden></div>
+
+  <div class="otd-grid" id="otdGrid" hidden>
+    <section class="otd-card" aria-labelledby="dayTitle">
+      <div class="otd-card-head">
+        <h2 class="otd-card-title" id="dayTitle"></h2>
+        <span class="otd-since" id="daySince"></span>
+      </div>
+      <div class="table-responsive"><table class="otd-table" id="dayTable"></table></div>
+      <div class="otd-avg" id="dayAvg"></div>
+      <h3 class="otd-chart-title" id="dayTempTitle"></h3>
+      <div class="otd-chart" id="dayTempChart"></div>
+      <h3 class="otd-chart-title" id="dayRainTitle"></h3>
+      <div class="otd-chart" id="dayRainChart"></div>
+    </section>
+
+    <section class="otd-card" aria-labelledby="monthTitle">
+      <div class="otd-card-head">
+        <h2 class="otd-card-title" id="monthTitle"></h2>
+        <span class="otd-since" id="monthSince"></span>
+      </div>
+      <div class="table-responsive"><table class="otd-table" id="monthTable"></table></div>
+      <div class="otd-avg" id="monthAvg"></div>
+      <h3 class="otd-chart-title" id="monthTempTitle"></h3>
+      <div class="otd-chart" id="monthTempChart"></div>
+      <h3 class="otd-chart-title" id="monthRainTitle"></h3>
+      <div class="otd-chart" id="monthRainChart"></div>
+    </section>
+  </div>
+
+  <div class="otd-notes" id="otdNotes">
+    <p id="otdNote1">Today's and this month's figures are provisional until the day or month ends.</p>
+    <p id="otdNote2">Monthly mean temperature and rainfall records only count complete months.</p>
+  </div>
+
+  <footer class="text-center py-3" id="otdFooter">DivumWX-3 — On This Day</footer>
+</div>
+
+<script src="js/d3.7.9.0.min.js"></script>
+<script src="units.js?v=1.0.2"></script>
+<script src="cardI18n.js?v=1.1.0"></script>
+<script src="siteHeader.js?v=1.2.1"></script>
+<script src="stationTime.js"></script>
+<script>
+// ===================== Data =====================
+const OTD_JSON_URL = './jsondata/onthisday.json';
+const OTD_REFRESH_MS = 5 * 60 * 1000;
+let OTD_TODAY = null;    // the last onthisday.json (today's date)
+let OTD = null;          // what's shown: OTD_TODAY, or a picked date built from a month file
+let SEL = null;          // the picked date {y, m, d}, or null for today
+const MONTH_CACHE = {};  // month number -> jsondata/onthisday/MM.json
+let otdError = null;
+
+const T = s => (window.DivumWXI18N ? DivumWXI18N.t(s) : s);
+// T() with {placeholders} filled in, so translations can reorder them.
+const TF = (s, vars) => T(s).replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars) ? vars[k] : m);
+
+const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const monthName = m => T(MONTH_NAMES[m - 1]);
+function lang(){ try { return (window.DivumWXI18N && DivumWXI18N.getLanguage()) || 'en'; } catch(e){ return 'en'; } }
+// "21 November", or "November 21" for US English
+function dayMonth(d, m){ return lang() === 'en_US' ? `${monthName(m)} ${d}` : `${d} ${monthName(m)}`; }
+
+// ---- station-time formatting (stationTime.js) ----
+function stationParts(epochSec){
+  const parts = {};
+  new Intl.DateTimeFormat('en-GB', {
+    timeZone: (window.StationTime ? window.StationTime.getTZ() : undefined), hourCycle: 'h23',
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+  }).formatToParts(new Date(epochSec * 1000)).forEach(p => { parts[p.type] = p.value; });
+  return parts;
+}
+const fmtTime = e => { const p = stationParts(e); return `${p.hour}:${p.minute}`; };
+const fmtDate = e => { const p = stationParts(e); return `${dayMonth(+p.day, +p.month)} ${p.year}`; };
+const fmtMonthYear = e => { const p = stationParts(e); return `${monthName(+p.month)} ${p.year}`; };
+
+// ===================== Units =====================
+let currentSystem = (function(){
+  const stored = localStorage.getItem('dashboardUnitSystem');
+  return (stored && typeof SYSTEMS !== 'undefined' && SYSTEMS[stored]) ? stored : 'uk';
+})();
+const sys = () => (typeof SYSTEMS !== 'undefined' && SYSTEMS[currentSystem]) || { temp:'C', wind:'mph', pressure:'hpa', rain:'mm' };
+
+const U = {
+  temp: {
+    conv: c => sys().temp === 'F' ? C2F(c) : c,
+    unit: () => sys().temp === 'F' ? '°F' : '°C', dp: () => 1,
+  },
+  pressure: {
+    conv: h => ({ inhg: hpa2inhg, kpa: hpa2kpa, mmhg: hpa2mmhg }[sys().pressure] || (x => x))(h),
+    unit: () => ({ inhg: 'inHg', kpa: 'kPa', mmhg: 'mmHg' }[sys().pressure] || 'hPa'),
+    dp: () => ({ inhg: 2, kpa: 2, mmhg: 0 }[sys().pressure] ?? 1),
+  },
+  rain: {
+    conv: mm => sys().rain === 'in' ? mm2in(mm) : mm,
+    unit: () => sys().rain === 'in' ? 'in' : 'mm', dp: () => sys().rain === 'in' ? 2 : 1,
+  },
+  wind: {
+    conv: ms => ({ mph: ms2mph, kmh: ms2kmh, kt: ms2kt, bf: x => beaufort(x).force }[sys().wind] || (x => x))(ms),
+    unit: () => ({ mph: 'mph', kmh: 'km/h', kt: 'kt', ms: 'm/s', bf: 'Bft' }[sys().wind] || sys().wind),
+    dp: () => ({ bf: 0, ms: 1 }[sys().wind] ?? 0),
+  },
+};
+const num = (kind, v) => v == null ? null : U[kind].conv(v);
+const fmt = (kind, v) => v == null ? '—' : num(kind, v).toFixed(U[kind].dp()).replace(/^-(0\.?0*)$/, '$1');
+const fmtU = (kind, v) => v == null ? '—' : `${fmt(kind, v)} ${U[kind].unit()}`;
+
+// ---- temperature colours: the temperature cards' bands ----
+// The same bands as the dashboard's temperature cards
+// (bin/user/divumwx.py, _calculate_temperature_color): each colour covers
+// temperatures up to and including its limit, in degC whatever unit is
+// shown.
+const TEMP_BANDS = [
+  [-10, '#8781bd'], [0, '#487ea9'], [5, '#369cac'], [10, '#9aba2f'], [20, '#eba141'],
+  [25, '#ec5a34'], [30, '#d05f2d'], [35, '#d65b4a'], [40, '#dc4953'], [Infinity, '#e26870'],
+];
+// d3.scaleThreshold puts a value equal to a limit in the band above it;
+// the cards' limits are inclusive, so nudge each limit up a hair.
+const tempScale = d3.scaleThreshold()
+  .domain(TEMP_BANDS.slice(0, -1).map(b => b[0] + 1e-6))
+  .range(TEMP_BANDS.map(b => b[1]));
+const tempColor = c => (c == null || isNaN(c)) ? '#d3d3d3' : tempScale(c);
+// The key under the temperature charts: one block per band, its limits
+// between the blocks in the unit shown.
+function tempScaleHTML(){
+  const F = sys().temp === 'F';
+  const lim = c => F ? Math.round(C2F(c)) : c;
+  const blocks = TEMP_BANDS.map(b => `<span style="background:${b[1]}"></span>`).join('');
+  const ticks = TEMP_BANDS.slice(0, -1).map((b, i) =>
+    `<span style="left:${((i + 1) / TEMP_BANDS.length * 100).toFixed(2)}%">${lim(b[0])}</span>`).join('');
+  return `<span class="otd-scale"><span class="otd-scale-wrap"><div class="otd-scale-bar">${blocks}</div>` +
+    `<div class="otd-scale-ticks">${ticks}</div></span>${esc(T('colour: daily mean'))}</span>`;
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+
+// ===================== Records =====================
+// A record: the best of the other years for a field (highest or lowest),
+// how the shown year compares, and where it ranks among all years. The
+// shown year is today's (its figures still in progress: a "provisional
+// record" when it beats the record) or a date picked on the page (a
+// finished day or month: "record" when it holds it, ties included).
+function record(rows, cur, field, dir, opts){
+  opts = opts || {};
+  const eligible = r => r[field] != null && (!opts.complete || isComplete(r));
+  const past = rows.filter(eligible);
+  const better = (a, b) => dir === 'max' ? a > b : a < b;
+  let best = null;
+  past.forEach(r => { if (!best || better(r[field], best[field])) best = r; });
+  const live = !!(cur && cur.live);
+  // a finished month with too few days recorded isn't compared
+  const comparable = cur && cur[field] != null && (live || !opts.complete || isComplete(cur));
+  const now = cur && cur[field] != null ? cur[field] : null;
+  let rank = null, of = null, isRecord = false, joint = false;
+  if (comparable && best){
+    of = past.length + 1;
+    rank = 1 + past.filter(r => better(r[field], now)).length;
+    if (live){
+      isRecord = better(now, best[field]) && !opts.noLive;
+    } else if (!better(best[field], now)){
+      // a finished day or month that holds the record: it is the record
+      isRecord = true;
+      joint = best[field] === now;
+      best = cur;
+    }
+  } else if (comparable){
+    of = 1; rank = 1;
+  }
+  return { best, now, rank, of, isRecord, joint, live };
+}
+const isComplete = r => r.days_in_month ? r.days >= Math.ceil(r.days_in_month * 0.9) : true;
+
+// The station's date when the data was made, as [y, m, d].
+const todayYMD = () => (OTD_TODAY && OTD_TODAY.today) || (OTD_TODAY ? [OTD_TODAY.year, OTD_TODAY.month, OTD_TODAY.day] : null);
+// Today's row (kind 'day') or this month's row (kind 'month') is still in progress.
+function inProgress(r, kind){
+  const t = todayYMD();
+  return !!t && r.year === t[0] && OTD.month === t[1] && (kind === 'month' || OTD.day === t[2]);
+}
+// cur: the shown year's row (flagged live when in progress); past: every
+// other finished year, the ones records are taken from.
+function splitYears(rows, kind){
+  const year = OTD.year;
+  const c = rows.find(r => r.year === year) || null;
+  return {
+    past: rows.filter(r => r.year !== year && !inProgress(r, kind)),
+    cur: c ? Object.assign({ live: inProgress(c, kind) }, c) : null,
+  };
+}
+
+// One table row: the label, the record (value and when), and today's value
+// with its rank, or a "provisional record" badge when it beats the record.
+function recordRow(label, kind, rec, whenFn){
+  const best = rec.best;
+  const recCell = best
+    ? `<span class="otd-val">${fmtU(kind, rec.bestVal)}</span><span class="otd-when">${esc(whenFn(best))}</span>`
+    : `<span class="otd-none">—</span>`;
+  let nowCell = '<span class="otd-none">—</span>';
+  if (rec.now != null){
+    nowCell = `<span class="otd-val">${fmtU(kind, rec.now)}</span>`;
+    if (rec.isRecord) nowCell += `<br><span class="otd-badge">${esc(T(rec.live ? 'Provisional record' : rec.joint ? 'Joint record' : 'Record'))}</span>`;
+    else if (rec.rank && rec.rank <= Math.ceil(rec.of / 2)) nowCell += `<span class="otd-rank">${esc(TF('#{rank} of {n}', { rank: rec.rank, n: rec.of }))}</span>`;
+  }
+  return `<tr class="${rec.isRecord ? 'otd-is-record' : ''}"><td class="otd-label">${esc(T(label))}</td>` +
+    `<td class="otd-rec">${recCell}</td><td class="otd-now">${nowCell}</td></tr>`;
+}
+const group = name => `<tr class="otd-group"><td colspan="3">${esc(T(name))}</td></tr>`;
+
+function buildTable(el, nowHeader, rows){
+  el.innerHTML = `<thead><tr><th></th><th>${esc(T('Record'))}</th><th class="otd-now-h">${esc(nowHeader)}</th></tr></thead>` +
+    `<tbody>${rows.join('')}</tbody>`;
+}
+
+// value-of-record helper: fill rec.bestVal from the record's own field
+function R(rows, cur, field, dir, opts){ const r = record(rows, cur, field, dir, opts); r.bestVal = r.best ? r.best[field] : null; return r; }
+
+function renderDay(){
+  const { past, cur } = splitYears(OTD.day_stats, 'day');
+  const yearWhen = r => String(r.year);
+  const atWhen = timeField => r => `${r.year} ${T('at')} ${r[timeField] ? fmtTime(r[timeField]) : '—'}`;
+
+  const warm = R(past, cur, 't_avg', 'max'), cold = R(past, cur, 't_avg', 'min');
+  const hi = R(past, cur, 't_max', 'max'), lo = R(past, cur, 't_min', 'min');
+  const phi = R(past, cur, 'p_max', 'max'), plo = R(past, cur, 'p_min', 'min');
+  const wet = R(past, cur, 'rain', 'max');
+  const windy = R(past, cur, 'wind_avg', 'max'), gust = R(past, cur, 'gust_max', 'max');
+
+  const head = cur && cur.live ? T('Today') : `${dayMonth(OTD.day, OTD.month)} ${OTD.year}`;
+  buildTable(document.getElementById('dayTable'), head, [
+    group('Temperature'),
+    recordRow('Warmest (mean)', 'temp', warm, yearWhen),
+    recordRow('Coldest (mean)', 'temp', cold, yearWhen),
+    recordRow('Highest temperature', 'temp', hi, atWhen('t_max_time')),
+    recordRow('Lowest temperature', 'temp', lo, atWhen('t_min_time')),
+    group('Pressure'),
+    recordRow('Highest pressure', 'pressure', phi, atWhen('p_max_time')),
+    recordRow('Lowest pressure', 'pressure', plo, atWhen('p_min_time')),
+    group('Rain'),
+    recordRow('Wettest', 'rain', wet, yearWhen),
+    group('Wind'),
+    recordRow('Windiest (mean)', 'wind', windy, r => `${r.year} · ${T('max gust')} ${fmtU('wind', r.gust_max)}`),
+    recordRow('Strongest gust', 'wind', gust, atWhen('gust_max_time')),
+  ]);
+  document.getElementById('dayAvg').textContent = averageLine(past, 'day');
+
+  chartTemps(document.getElementById('dayTempChart'), OTD.day_stats);
+  chartRain(document.getElementById('dayRainChart'), OTD.day_stats);
+}
+
+function renderMonth(){
+  const { past, cur } = splitYears(OTD.month_stats, 'month');
+  const yearWhen = r => String(r.year);
+  const dateWhen = timeField => r => r[timeField] ? `${fmtDate(r[timeField])}, ${fmtTime(r[timeField])}` : String(r.year);
+  const C = { complete: true };
+
+  const warm = R(past, cur, 't_avg', 'max', C), cold = R(past, cur, 't_avg', 'min', C);
+  const hi = R(past, cur, 't_max', 'max'), lo = R(past, cur, 't_min', 'min');
+  // warmest / coldest single day: from each month's warm_day / cold_day
+  const dayRec = (key, dir) => {
+    const rows = past.filter(r => r[key]).map(r => ({ year: r.year, v: r[key][1], t: r[key][0] }));
+    const c = cur && cur[key] ? { year: cur.year, v: cur[key][1], t: cur[key][0], live: cur.live } : null;
+    const rec = record(rows, c, 'v', dir); rec.bestVal = rec.best ? rec.best.v : null; return rec;
+  };
+  const wday = dayRec('warm_day', 'max'), cday = dayRec('cold_day', 'min');
+  const phi = R(past, cur, 'p_max', 'max'), plo = R(past, cur, 'p_min', 'min');
+  const wet = R(past, cur, 'rain', 'max', C);
+  // a month in progress can't be judged driest until it ends
+  const dry = R(past, cur, 'rain', 'min', Object.assign({ noLive: true }, C)); if (dry.live) dry.rank = null;
+  const gust = R(past, cur, 'gust_max', 'max');
+
+  const head = cur && cur.live ? T('This month') : `${monthName(OTD.month)} ${OTD.year}`;
+  buildTable(document.getElementById('monthTable'), head, [
+    group('Temperature'),
+    recordRow('Warmest (mean)', 'temp', warm, yearWhen),
+    recordRow('Coldest (mean)', 'temp', cold, yearWhen),
+    recordRow('Highest temperature', 'temp', hi, dateWhen('t_max_time')),
+    recordRow('Lowest temperature', 'temp', lo, dateWhen('t_min_time')),
+    recordRow('Warmest day (mean)', 'temp', wday, r => fmtDate(r.t)),
+    recordRow('Coldest day (mean)', 'temp', cday, r => fmtDate(r.t)),
+    group('Pressure'),
+    recordRow('Highest pressure', 'pressure', phi, dateWhen('p_max_time')),
+    recordRow('Lowest pressure', 'pressure', plo, dateWhen('p_min_time')),
+    group('Rain'),
+    recordRow('Wettest', 'rain', wet, yearWhen),
+    recordRow('Driest', 'rain', dry, yearWhen),
+    group('Wind'),
+    recordRow('Strongest gust', 'wind', gust, dateWhen('gust_max_time')),
+  ]);
+  document.getElementById('monthAvg').textContent = averageLine(past.filter(isComplete), 'month');
+
+  chartTemps(document.getElementById('monthTempChart'), OTD.month_stats);
+  chartRain(document.getElementById('monthRainChart'), OTD.month_stats);
+}
+
+function averageLine(past, kind){
+  const vals = f => past.map(r => r[f]).filter(v => v != null);
+  const mean = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
+  const t = vals('t_avg'), r = vals('rain');
+  if (!t.length) return '';
+  const years = past.map(r => r.year);
+  return TF(kind === 'day' ? 'Average for this date ({from}–{to}): mean {temp}, rain {rain}.' : 'Average for this month ({from}–{to}): mean {temp}, rain {rain}.', {
+    from: Math.min(...years), to: Math.max(...years), temp: fmtU('temp', mean(t)), rain: fmtU('rain', mean(r)),
+  });
+}
+
+// ===================== Charts (D3) =====================
+// Drawn with DivumWX's bundled D3 (js/d3.7.9.0.min.js), as the site's other
+// charts. Each chart is a fixed 620-wide viewBox that scales to its card.
+const W = 620, M = { l: 34, r: 8 };
+
+// Shared frame: a band scale of years, a linear y scale with gridlines and
+// tick labels, and the year axis underneath (every 2nd/4th year when
+// crowded; the current year always labelled).
+function chartFrame(el, rows, H, top, bottom, yDomain, ticks, label){
+  el.innerHTML = '';
+  const svg = d3.select(el).append('svg')
+    .attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', label);
+  const x = d3.scaleBand().domain(rows.map(r => r.year)).range([M.l, W - M.r]).paddingInner(0);
+  const y = d3.scaleLinear().domain(yDomain).nice(ticks).range([bottom, top]);
+  const barW = Math.max(4, Math.min(22, x.bandwidth() * 0.62));
+  svg.append('g').selectAll('line').data(y.ticks(ticks)).join('line')
+    .attr('class', d => d === 0 ? 'zero' : 'grid')
+    .attr('x1', M.l).attr('x2', W - M.r).attr('y1', d => y(d)).attr('y2', d => y(d));
+  svg.append('g').attr('class', 'ax').selectAll('text').data(y.ticks(ticks)).join('text')
+    .attr('x', M.l - 6).attr('y', d => y(d) + 3).attr('text-anchor', 'end').text(d => d3.format('~g')(d));
+  const every = x.bandwidth() < 18 ? 4 : x.bandwidth() < 26 ? 2 : 1;
+  svg.append('g').selectAll('text').data(rows.filter((r, i) => i % every === 0 || r.year === OTD.year)).join('text')
+    .attr('class', r => 'ax yr' + (r.year === OTD.year ? ' now' : ''))
+    .attr('x', r => x(r.year) + x.bandwidth() / 2).attr('y', bottom + 26).attr('text-anchor', 'middle').text(r => r.year);
+  return { svg, x, y, barW, cx: r => x(r.year) + x.bandwidth() / 2, showLabels: x.bandwidth() >= 16 };
+}
+
+function chartTemps(el, rows){
+  rows = rows.filter(r => r.t_min != null && r.t_max != null);
+  if (!rows.length){ el.innerHTML = `<p class="otd-none">${esc(T('No history for this date yet.'))}</p>`; return; }
+  const H = 270, top = 22, bottom = H - 44;
+  const [lo, hi] = [d3.min(rows, r => num('temp', r.t_min)), d3.max(rows, r => num('temp', r.t_max))];
+  const pad = (hi - lo || 1) * 0.06;
+  const f = chartFrame(el, rows, H, top, bottom, [lo - pad, hi + pad], 5, T('Temperature'));
+  const now = r => r.year === OTD.year;
+
+  const col = f.svg.append('g').selectAll('g').data(rows).join('g').attr('class', 'col')
+    .attr('data-tip', r => `${r.year}|${T('Max')}: ${fmtU('temp', r.t_max)}|${T('Mean')}: ${fmtU('temp', r.t_avg)}|${T('Min')}: ${fmtU('temp', r.t_min)}`);
+  col.append('rect').attr('class', 'hit')
+    .attr('x', r => f.x(r.year)).attr('y', top - 14).attr('width', f.x.bandwidth()).attr('height', bottom - top + 28);
+  const yt = r => f.y(num('temp', r.t_max)), yb = r => f.y(num('temp', r.t_min));
+  const bh = r => Math.max(2, yb(r) - yt(r)), bx = r => f.cx(r) - f.barW / 2;
+  col.append('rect').attr('class', 'bar').attr('rx', 3)
+    .attr('x', bx).attr('y', yt).attr('width', f.barW).attr('height', bh).attr('fill', r => tempColor(r.t_avg));
+  col.filter(now).append('rect').attr('class', 'now-ring').attr('rx', 4)
+    .attr('x', r => bx(r) - 2).attr('y', r => yt(r) - 2).attr('width', f.barW + 4).attr('height', r => bh(r) + 4);
+  ['mean-halo', 'mean'].forEach(cls => col.filter(r => r.t_avg != null).append('line').attr('class', cls)
+    .attr('x1', r => bx(r) + 2).attr('x2', r => bx(r) + f.barW - 2)
+    .attr('y1', r => f.y(num('temp', r.t_avg))).attr('y2', r => f.y(num('temp', r.t_avg))));
+  if (f.showLabels){
+    col.append('text').attr('class', r => 'lbl' + (now(r) ? ' now' : '')).attr('text-anchor', 'middle')
+      .attr('x', f.cx).attr('y', r => yt(r) - 4).text(r => fmt('temp', r.t_max));
+    col.append('text').attr('class', r => 'lbl' + (now(r) ? ' now' : '')).attr('text-anchor', 'middle')
+      .attr('x', f.cx).attr('y', r => yb(r) + 11).text(r => fmt('temp', r.t_min));
+  }
+  d3.select(el).append('div').attr('class', 'otd-legend').html(
+    `<span><span class="sw sw-bar"></span>${esc(T('Min – max'))}</span>` +
+    `<span><span class="sw sw-mean"></span>${esc(T('Mean'))}</span>` +
+    `<span><span class="sw sw-now"></span>${OTD.year}</span>${tempScaleHTML()}`);
+  wireTips(el);
+}
+
+function chartRain(el, rows){
+  rows = rows.filter(r => r.rain != null);
+  if (!rows.length){ el.innerHTML = `<p class="otd-none">${esc(T('No history for this date yet.'))}</p>`; return; }
+  const H = 210, top = 22, bottom = H - 36;
+  const hi = Math.max(d3.max(rows, r => num('rain', r.rain)), sys().rain === 'in' ? 0.1 : 1);
+  const f = chartFrame(el, rows, H, top, bottom, [0, hi * 1.06], 4, T('Precipitation'));
+  const now = r => r.year === OTD.year;
+  const past = rows.filter(r => r.year !== OTD.year && !inProgress(r, r.days_in_month ? 'month' : 'day') && (!r.days_in_month || isComplete(r)));
+  const avg = past.length ? d3.mean(past, r => num('rain', r.rain)) : null;
+
+  const col = f.svg.append('g').selectAll('g').data(rows).join('g').attr('class', 'col')
+    .attr('data-tip', r => `${r.year}|${T('Rain')}: ${fmtU('rain', r.rain)}${r.days_in_month && inProgress(r, 'month') ? ' (' + T('so far') + ')' : ''}`);
+  col.append('rect').attr('class', 'hit')
+    .attr('x', r => f.x(r.year)).attr('y', top - 12).attr('width', f.x.bandwidth()).attr('height', bottom - top + 12);
+  const v = r => num('rain', r.rain), h = r => Math.max(v(r) > 0 ? 1.5 : 0, bottom - f.y(v(r)));
+  col.append('rect').attr('class', r => 'bar rain' + (now(r) ? ' now' : '')).attr('rx', 2)
+    .attr('x', r => f.cx(r) - f.barW / 2).attr('y', r => bottom - h(r)).attr('width', f.barW).attr('height', h);
+  if (f.showLabels){
+    col.filter(r => +fmt('rain', r.rain) > 0).append('text').attr('class', r => 'lbl' + (now(r) ? ' now' : ''))
+      .attr('text-anchor', 'middle').attr('x', f.cx).attr('y', r => bottom - h(r) - 4).text(r => fmt('rain', r.rain));
+  }
+  if (avg != null){
+    f.svg.append('line').attr('class', 'avgline')
+      .attr('x1', M.l).attr('x2', W - M.r).attr('y1', f.y(avg)).attr('y2', f.y(avg));
+  }
+  d3.select(el).append('div').attr('class', 'otd-legend').html(
+    `<span><span class="sw sw-now" style="background:var(--bw-accent)"></span>${OTD.year}</span>` +
+    (avg != null ? `<span><span class="sw sw-avg"></span>${esc(T('Average'))}: ${avg.toFixed(U.rain.dp())} ${U.rain.unit()}</span>` : ''));
+  wireTips(el);
+}
+
+// Hover tooltips for a chart's columns (d3.pointer, relative to the chart box).
+function wireTips(el){
+  const tip = d3.select(el).append('div').attr('class', 'otd-tip');
+  el.scrollLeft = el.scrollWidth;   // phones: open on the current year
+  d3.select(el).selectAll('.col')
+    .on('mousemove', function(e){
+      const parts = this.dataset.tip.split('|');
+      tip.html(`<b>${esc(parts[0])}</b><br>` + parts.slice(1).map(esc).join('<br>')).style('opacity', 1);
+      const [px, py] = d3.pointer(e, el), tw = tip.node().offsetWidth;
+      // px is relative to the visible box; the tip sits in the scrolled content
+      const left = (px + 12 + tw > el.clientWidth ? px - tw - 12 : px + 12) + el.scrollLeft;
+      tip.style('left', left + 'px').style('top', (py - 10) + 'px');
+    })
+    .on('mouseleave', () => tip.style('opacity', 0));
+}
+
+// ===================== Page =====================
+function renderAll(){
+  const msg = document.getElementById('otdMsg'), grid = document.getElementById('otdGrid');
+  document.getElementById('otdTitle').textContent = T('On This Day');
+  syncPicker();
+  if (!OTD || OTD.error || !Array.isArray(OTD.day_stats)){
+    grid.hidden = true; msg.hidden = false; msg.className = 'otd-msg err';
+    msg.textContent = otdError
+      ? `${T('Could not load the On This Day figures:')} ${otdError}`
+      : (OTD && OTD.error ? `${T('Could not load the On This Day figures:')} ${OTD.error}` : T('Loading…'));
+    if (otdError && !SEL) msg.innerHTML += `<br><small>${esc(T('The DivumWX report makes jsondata/onthisday.json. After updating to DivumWX-3, run the full installer once and restart WeeWX.'))}</small>`;
+    return;
+  }
+  msg.hidden = true; grid.hidden = false;
+  const dm = dayMonth(OTD.day, OTD.month), since = TF('Statistics since {date}', { date: fmtMonthYear(OTD.first) });
+  const shown = SEL ? `${dm} ${OTD.year}` : dm;
+  document.title = `${T('On This Day')} · ${shown} — DivumWX-3`;
+  document.getElementById('otdDate').textContent = shown;
+  document.getElementById('otdSub').textContent = SEL
+    ? TF('{date} and its month compared with every other year of the station\'s records.', { date: shown })
+    : T("Today's date and this month in every year of the station's records.");
+  document.getElementById('otdUpdated').textContent = `${T('Updated')} ${fmtTime(OTD.generated)}`;
+  document.getElementById('dayTitle').textContent = TF('{when}: extremes', { when: dm });
+  document.getElementById('monthTitle').textContent = TF('{when}: extremes', { when: monthName(OTD.month) });
+  document.getElementById('daySince').textContent = since;
+  document.getElementById('monthSince').textContent = since;
+  const tu = ` (${U.temp.unit()})`, ru = ` (${U.rain.unit()})`;
+  document.getElementById('dayTempTitle').textContent = TF('Temperatures on {date}', { date: dm }) + tu;
+  document.getElementById('dayRainTitle').textContent = TF('Precipitation on {date}', { date: dm }) + ru;
+  document.getElementById('monthTempTitle').textContent = TF('Temperatures in {month}', { month: monthName(OTD.month) }) + tu;
+  document.getElementById('monthRainTitle').textContent = TF('Precipitation in {month}', { month: monthName(OTD.month) }) + ru;
+  document.getElementById('otdNote1').textContent = T("Today's and this month's figures are provisional until the day or month ends.");
+  document.getElementById('otdNote2').textContent = T('Monthly mean temperature and rainfall records only count complete months.');
+  document.getElementById('otdFooter').textContent = `DivumWX-3 — ${T('On This Day')}`;
+  renderDay();
+  renderMonth();
+}
+
+function getJSON(url){
+  return fetch(url + '?_=' + Date.now(), { cache: 'no-store' })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+}
+
+// Today's figures (onthisday.json); also drops the cached current-month
+// file, whose figures change through the day.
+function loadOTD(){
+  return getJSON(OTD_JSON_URL)
+    .then(j => {
+      OTD_TODAY = j; otdError = null;
+      if (j.today) delete MONTH_CACHE[j.today[1]];
+    })
+    .catch(e => { console.warn('onthisday: load failed —', e.message); if (!OTD_TODAY) otdError = e.message; })
+    .then(showSelection);
+}
+
+// Build OTD for SEL (or today) and draw it. A picked date's figures come
+// from its month's file, jsondata/onthisday/MM.json, fetched once.
+let showSeq = 0;
+function showSelection(){
+  const seq = ++showSeq;
+  const t = todayYMD();
+  if (SEL && OTD_TODAY) SEL = clampSel(SEL);
+  if (SEL && t && SEL.y === t[0] && SEL.m === t[1] && SEL.d === t[2]) SEL = null;
+  // keep the address in step when a linked date was out of range
+  const url = new URL(location.href), want = SEL ? ymdStr(SEL) : null;
+  if (OTD_TODAY && url.searchParams.get('date') !== want){
+    if (want) url.searchParams.set('date', want); else url.searchParams.delete('date');
+    history.replaceState(null, '', url);
+  }
+  if (!SEL){ OTD = OTD_TODAY; otdError = OTD_TODAY ? null : otdError; renderAll(); return Promise.resolve(); }
+  const { y, m, d } = SEL;
+  const p = MONTH_CACHE[m] ? Promise.resolve(MONTH_CACHE[m])
+    : getJSON(`./jsondata/onthisday/${String(m).padStart(2, '0')}.json`).then(j => (MONTH_CACHE[m] = j));
+  OTD = null; otdError = null;
+  return p.then(j => {
+    if (seq !== showSeq) return;
+    OTD = {
+      generated: j.generated, first: j.first, today: j.today,
+      year: y, month: m, day: d,
+      day_stats: (j.days && j.days[String(d)]) || [],
+      month_stats: j.months || [],
+    };
+    renderAll();
+  }).catch(e => {
+    if (seq !== showSeq) return;
+    console.warn('onthisday: month file failed —', e.message);
+    otdError = T('Other dates appear after the DivumWX report has run once with DivumWX-3.') + ' (' + e.message + ')';
+    renderAll();
+  });
+}
+
+// ---- the date picker ----
+const pad2 = n => String(n).padStart(2, '0');
+const ymdStr = o => `${o.y}-${pad2(o.m)}-${pad2(o.d)}`;
+function parseYMD(str){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str || '');
+  if (!m) return null;
+  const dt = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  if (dt.getUTCMonth() !== +m[2] - 1) return null;          // e.g. 2023-02-29
+  return { y: +m[1], m: +m[2], d: +m[3] };
+}
+function pickerBounds(){
+  const t = todayYMD();
+  let min = null;
+  if (OTD_TODAY && OTD_TODAY.first){ const p = stationParts(OTD_TODAY.first); min = `${p.year}-${p.month}-${p.day}`; }
+  return { min, max: t ? ymdStr({ y: t[0], m: t[1], d: t[2] }) : null };
+}
+function clampSel(o){
+  const b = pickerBounds(), s = ymdStr(o);
+  if (b.max && s >= b.max) return null;                       // today or later: today's view
+  if (b.min && s < b.min) return parseYMD(b.min);
+  return o;
+}
+function syncPicker(){
+  const inp = document.getElementById('otdDatePick'), b = pickerBounds();
+  if (b.min) inp.min = b.min;
+  if (b.max) inp.max = b.max;
+  const t = todayYMD();
+  const cur = SEL ? ymdStr(SEL) : (t ? ymdStr({ y: t[0], m: t[1], d: t[2] }) : '');
+  if (inp.value !== cur) inp.value = cur;
+  document.getElementById('otdPrev').disabled = !cur || (b.min && cur <= b.min);
+  document.getElementById('otdNext').disabled = !SEL;
+  document.getElementById('otdToday').setAttribute('aria-pressed', SEL ? 'false' : 'true');
+  document.getElementById('otdPickLabel').textContent = T('Show date');
+  document.getElementById('otdToday').textContent = T('Today');
+  document.getElementById('otdPrev').setAttribute('aria-label', T('Previous day'));
+  document.getElementById('otdNext').setAttribute('aria-label', T('Next day'));
+}
+// Pick a date (null = today), keep it in the address (?date=YYYY-MM-DD) so
+// it can be bookmarked or shared, and show it.
+function pick(o, push){
+  SEL = o ? clampSel(o) : null;
+  const url = new URL(location.href);
+  if (SEL) url.searchParams.set('date', ymdStr(SEL)); else url.searchParams.delete('date');
+  if (push !== false && url.href !== location.href) history.pushState(null, '', url);
+  return showSelection();
+}
+function stepDay(n){
+  const t = todayYMD(), base = SEL || (t && { y: t[0], m: t[1], d: t[2] });
+  if (!base) return;
+  const dt = new Date(Date.UTC(base.y, base.m - 1, base.d + n));
+  pick({ y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate() });
+}
+document.getElementById('otdDatePick').addEventListener('change', e => { const o = parseYMD(e.target.value); if (o) pick(o); });
+document.getElementById('otdPrev').addEventListener('click', () => stepDay(-1));
+document.getElementById('otdNext').addEventListener('click', () => stepDay(1));
+document.getElementById('otdToday').addEventListener('click', () => pick(null));
+window.addEventListener('popstate', () => { SEL = parseYMD(new URL(location.href).searchParams.get('date')); showSelection(); });
+SEL = parseYMD(new URL(location.href).searchParams.get('date'));
+
+function setStationTitle(){
+  fetch('./jsondata/archive.json?_=' + Date.now(), { cache: 'no-store' })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(data => {
+      const loc = data && data.meta && data.meta.station_location;
+      const el = document.querySelector('.brand-text');
+      if (loc && el) el.textContent = loc;
+    })
+    .catch(e => console.warn('onthisday: station_location fetch failed —', e.message));
+}
+
+// ===================== Theme (as climate.html) =====================
+const root = document.documentElement;
+const THEME_ICONS = { auto: '\u{1F313}', light: '☀️', dark: '\u{1F319}' };
+const THEME_ORDER = ['dark', 'light', 'auto'];
+let themeMode = localStorage.getItem('dashboardThemeMode') || 'dark';
+if (!THEME_ORDER.includes(themeMode)) themeMode = 'dark';
+let lastIsDay = null;
+function resolveTheme(){
+  if (themeMode === 'light' || themeMode === 'dark') return themeMode;
+  if (lastIsDay != null) return lastIsDay ? 'light' : 'dark';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+function applyTheme(){
+  root.setAttribute('data-bs-theme', resolveTheme());
+  const btn = document.getElementById('themeToggle');
+  if (btn){
+    btn.textContent = THEME_ICONS[themeMode];
+    btn.title = themeMode === 'auto' ? ('Auto (currently ' + resolveTheme() + ')') : (themeMode.charAt(0).toUpperCase() + themeMode.slice(1));
+  }
+}
+function pollIsDayForTheme(){
+  fetch('./jsondata/loop.json?_=' + Date.now(), { cache: 'no-store' })
+    .then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+    .then(j => { const o = (j && j.observations) || {}; if (o.isDay != null){ lastIsDay = o.isDay; if (themeMode === 'auto') applyTheme(); } })
+    .catch(e => console.warn('onthisday: loop.json poll (theme) failed —', e.message));
+}
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (themeMode === 'auto') applyTheme(); });
+window.addEventListener('storage', e => {
+  if (e.key === 'dashboardThemeMode'){ themeMode = e.newValue || 'dark'; applyTheme(); }
+  if (e.key === 'dashboardUnitSystem'){
+    currentSystem = (e.newValue && SYSTEMS[e.newValue]) ? e.newValue : 'uk';
+    const sel = document.getElementById('unitSystem'); if (sel) sel.value = currentSystem;
+    renderAll();
+  }
+});
+applyTheme();
+pollIsDayForTheme();
+setInterval(pollIsDayForTheme, 60 * 1000);
+
+window.addEventListener('i18nready', renderAll);
+window.addEventListener('stationtimeready', renderAll);
+loadOTD();
+setInterval(loadOTD, OTD_REFRESH_MS);
+
+includeHTML(() => {
+  initSharedHeader();
+  setStationTitle();
+  const unitSelect = document.getElementById('unitSystem');
+  if (unitSelect){
+    unitSelect.value = currentSystem;
+    unitSelect.addEventListener('change', e => {
+      currentSystem = e.target.value;
+      localStorage.setItem('dashboardUnitSystem', currentSystem);
+      renderAll();
+    });
+  }
+  const themeBtn = document.getElementById('themeToggle');
+  if (themeBtn){
+    themeBtn.addEventListener('click', () => {
+      themeMode = THEME_ORDER[(THEME_ORDER.indexOf(themeMode) + 1) % THEME_ORDER.length];
+      localStorage.setItem('dashboardThemeMode', themeMode);
+      applyTheme();
+    });
+  }
+  applyTheme();
+});
+</script>
+<script>
+// Report height when embedded in a modal (as the other report pages do).
+(function(){
+  if (window.parent === window) return;
+  function reportHeight(){
+    window.parent.postMessage({ type: 'chartModalContentHeight', height: document.body.scrollHeight }, '*');
+  }
+  new ResizeObserver(reportHeight).observe(document.body);
+  window.addEventListener('load', reportHeight);
+  reportHeight();
+})();
+</script>
+</body>
+</html>

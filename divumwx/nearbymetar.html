@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<!--
+##############################################################################################
+# nearbymetar.html version 1.0.1
+#  Copyright (C) 2026 Ian Millard, Sean Balfour
+#  GPLv3
+#
+#  Nearby METAR, compact: the airport's latest report beside the station's
+#  own readings. Opened by the Current Conditions card in its expanded row
+#  on the dashboard (nearbymetar.html?embed=1&compact=1); the card still
+#  opens the full modalMetar.html in the modal on other pages.
+#  Data: jsondata/me.txt (aviationweather.gov METAR JSON, [WeatherAPI]
+#  [[Metar]]) and jsondata/archive.json (the station, its units and position).
+##############################################################################################
+-->
+<html lang="en" data-bs-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Nearby METAR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="js/d3.7.9.0.min.js"></script>
+<script src="units.js?v=1.0.2"></script>
+<script src="cardI18n.js?v=1.1.0"></script>
+<script>
+  (function(){
+    var q = new URL(location.href).searchParams;
+    document.documentElement.dataset.embed = q.get('embed') === '1' ? '1' : '0';
+    document.documentElement.dataset.compact = q.get('compact') === '1' ? '1' : '0';
+    // In the dashboard's frame, follow the dashboard itself (body.dark);
+    // on its own, the saved theme mode.
+    window.nmIsDark = function(){
+      try { if (window.parent !== window && parent.document.body) return parent.document.body.classList.contains('dark'); } catch (e) {}
+      var mode = 'auto';
+      try { mode = localStorage.getItem('dashboardThemeMode') || 'dark'; } catch (e) {}
+      return mode === 'dark' || (mode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    };
+    document.documentElement.setAttribute('data-bs-theme', window.nmIsDark() ? 'dark' : 'light');
+  })();
+</script>
+<style>
+:root, [data-bs-theme="light"]{
+  --nm-text:#1D2C4E; --nm-muted:#5C6672; --nm-tile:#FFFFFF; --nm-border:#E1E6EE; --nm-rule:#C9CFD8;
+  --nm-accent:#B45309; --nm-page:#EFECE2; --nm-raw:#F4F1E9;
+  --nm-warm:#C2410C; --nm-cool:#1D6FA5; --nm-cloud:#9AA9BC; --nm-grid:rgba(29,44,78,.10);
+  color-scheme: light;
+}
+[data-bs-theme="dark"]{
+  --nm-text:#E9E4D4; --nm-muted:#8B93B8; --nm-tile:#111834; --nm-border:#2A3358; --nm-rule:#2A3358;
+  --nm-accent:#D3A94C; --nm-page:#0A0F22; --nm-raw:#0C1229;
+  --nm-warm:#F08A5D; --nm-cool:#6FB6DD; --nm-cloud:#7D8BB0; --nm-grid:rgba(233,228,212,.08);
+  color-scheme: dark;
+}
+*{ box-sizing:border-box; }
+html, body{ margin:0; font-family:'Lexend', 'Helvetica Neue', Helvetica, Arial, sans-serif; color:var(--nm-text); background:var(--nm-page); }
+[data-embed="1"], [data-embed="1"] body{ background:transparent; }
+body{ padding:18px; }
+[data-embed="1"] body{ padding:10px 12px; }
+[data-compact="1"], [data-compact="1"] body{ height:100%; }
+[data-compact="1"] body{ overflow:hidden; padding:8px 10px 10px; }
+
+.nm-wrap{ display:grid; grid-template-columns:minmax(210px, .9fr) minmax(300px, 1.5fr) minmax(250px, 1.1fr); gap:10px; height:100%; min-height:0; }
+.nm-tile{ background:var(--nm-tile); border:1px solid var(--nm-border); border-radius:9px; padding:7px 11px 7px; display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; }
+.nm-tile h2{ margin:0 0 4px; padding-bottom:4px; border-bottom:1px solid var(--nm-rule); font-size:10.5px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--nm-muted); text-align:center; }
+
+/* airport */
+.nm-id{ display:flex; align-items:center; justify-content:center; gap:8px; margin-top:2px; }
+.nm-icao{ font-size:22px; font-weight:700; letter-spacing:.04em; }
+.nm-cat{ font-size:10px; font-weight:700; padding:2px 7px; border-radius:20px; color:#fff; letter-spacing:.04em; }
+.nm-name{ text-align:center; font-size:11.5px; color:var(--nm-muted); line-height:1.25; margin-top:2px; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+.nm-where{ text-align:center; font-size:11.5px; margin-top:2px; }
+.nm-where b{ color:var(--nm-accent); font-weight:600; }
+.nm-sky{ flex:1 1 auto; display:flex; align-items:center; justify-content:center; gap:6px; min-height:0; }
+.nm-sky img{ width:76px; height:76px; flex:0 0 auto; }
+.nm-sky-desc{ font-size:13px; font-weight:600; line-height:1.25; max-width:120px; }
+.nm-time{ text-align:center; font-size:11px; color:var(--nm-muted); }
+.nm-time b{ color:var(--nm-text); font-weight:600; }
+.nm-time.nm-old b{ color:var(--nm-warm); }
+
+/* comparison */
+.nm-cmp{ width:100%; border-collapse:collapse; flex:1 1 auto; font-variant-numeric:tabular-nums; }
+.nm-cmp th{ font-size:10px; font-weight:600; color:var(--nm-muted); text-align:right; padding:0 0 3px; white-space:nowrap; }
+.nm-cmp th:first-child{ text-align:left; }
+.nm-cmp td{ font-size:12.5px; font-weight:600; text-align:right; padding:2px 0 2px 8px; white-space:nowrap; border-top:1px dashed var(--nm-border); }
+.nm-cmp td:first-child{ text-align:left; font-size:11px; font-weight:400; color:var(--nm-muted); padding-left:0; }
+.nm-cmp td.nm-diff{ font-weight:500; font-size:11.5px; }
+.nm-up{ color:var(--nm-warm); } .nm-down{ color:var(--nm-cool); } .nm-same{ color:var(--nm-muted); }
+.nm-arrow{ display:inline-block; width:11px; height:11px; vertical-align:-1px; margin-right:3px; }
+.nm-cmp small{ font-weight:400; color:var(--nm-muted); font-size:10.5px; }
+
+/* sky and raw */
+.nm-clouds{ flex:1 1 auto; min-height:70px; position:relative; }
+.nm-clouds svg{ position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.nm-vis{ font-size:11px; color:var(--nm-muted); display:flex; justify-content:space-between; padding:3px 0 4px; border-bottom:1px dashed var(--nm-border); }
+.nm-vis b{ color:var(--nm-text); font-weight:600; font-size:12px; }
+.nm-raw{ margin-top:5px; font-family:ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; font-size:10.5px; line-height:1.35; background:var(--nm-raw); border-radius:6px; padding:4px 7px; word-break:break-word; max-height:4.2em; overflow:auto; }
+.nm-msg{ grid-column:1 / -1; color:var(--nm-muted); font-size:13px; padding:24px; text-align:center; align-self:center; }
+
+@media (max-width: 760px){
+  [data-compact="1"] body{ overflow-y:auto; height:auto; }
+  .nm-wrap{ grid-template-columns:1fr; height:auto; }
+  .nm-clouds{ height:120px; flex:none; }
+}
+@media (min-width: 761px) and (max-width: 1000px){
+  .nm-wrap{ grid-template-columns:1fr 1.4fr; }
+  .nm-wrap > .nm-tile:last-child{ grid-column:1 / -1; }
+  [data-compact="1"] body{ overflow-y:auto; }
+  [data-compact="1"] .nm-wrap{ height:auto; }
+  .nm-clouds{ height:110px; flex:none; }
+}
+</style>
+</head>
+<body>
+<div class="nm-wrap" id="nmWrap"></div>
+<script>
+(function(){
+'use strict';
+const T = s => (window.DivumWXI18N ? DivumWXI18N.t(s) : s);
+const fill = (s, o) => s.replace(/\{(\w+)\}/g, (m, k) => (k in o ? o[k] : m));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num = v => (typeof v === 'number' && isFinite(v)) ? v : null;
+const COMPASS_16 = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+const compass = deg => T(COMPASS_16[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16]);
+
+// Present weather, most significant first: [code, day icon, night icon, description]
+const WX = [
+  ['+FC', 'tornado', 'tornado', 'Tornado / Water Spout'],
+  ['FC', 'tornado', 'tornado', 'Funnel cloud'],
+  ['+TS', 'thunderstorms-day-extreme', 'thunderstorms-night-extreme', 'Heavy thunderstorms'],
+  ['TS', 'thunderstorms', 'thunderstorms', 'Thunderstorm'],
+  ['SQ', 'wind', 'wind', 'Squalls'],
+  ['GR', 'hail', 'hail', 'Hail'],
+  ['GS', 'hail', 'hail', 'Small hail'],
+  ['FZRA', 'sleet', 'sleet', 'Freezing rain'],
+  ['FZDZ', 'sleet', 'sleet', 'Freezing rain'],
+  ['PL', 'sleet', 'sleet', 'Ice pellets'],
+  ['RASN', 'sleet', 'sleet', 'Sleet'],
+  ['SNRA', 'sleet', 'sleet', 'Sleet'],
+  ['+SHSN', 'snow', 'snow', 'Snow showers'],
+  ['SHSN', 'snow', 'snow', 'Snow showers'],
+  ['+SN', 'snow', 'snow', 'Heavy snow'],
+  ['-SN', 'snow', 'snow', 'Light Snow'],
+  ['SN', 'snow', 'snow', 'Snow'],
+  ['SG', 'snow', 'snow', 'Snow grains'],
+  ['IC', 'snowflake', 'snowflake', 'Ice crystals'],
+  ['+SHRA', 'extreme-rain', 'extreme-night-rain', 'Heavy rain showers'],
+  ['-SHRA', 'partly-cloudy-day-rain', 'partly-cloudy-night-rain', 'Light rain showers'],
+  ['SHRA', 'partly-cloudy-day-rain', 'partly-cloudy-night-rain', 'Rain showers'],
+  ['+RA', 'extreme-rain', 'extreme-night-rain', 'Heavy rain'],
+  ['-RA', 'rain', 'rain', 'Light rain'],
+  ['RA', 'overcast-rain', 'overcast-rain', 'Rain'],
+  ['-DZ', 'drizzle', 'drizzle', 'Light drizzle'],
+  ['DZ', 'drizzle', 'drizzle', 'Drizzle'],
+  ['FZFG', 'fog-day', 'fog-night', 'Freezing fog'],
+  ['BCFG', 'fog-day', 'fog-night', 'Fog patches'],
+  ['MIFG', 'fog-day', 'fog-night', 'Fog patches'],
+  ['PRFG', 'fog-day', 'fog-night', 'Fog patches'],
+  ['FG', 'fog-day', 'fog-night', 'Fog'],
+  ['BR', 'mist', 'mist', 'Mist'],
+  ['HZ', 'haze-day', 'haze-night', 'Haze'],
+  ['FU', 'smoke', 'smoke', 'Smoke'],
+  ['VA', 'dust-day', 'dust-night', 'Volcanic ash'],
+  ['DS', 'dust-day', 'dust-night', 'Dust or sand'],
+  ['SS', 'dust-day', 'dust-night', 'Dust or sand'],
+  ['DU', 'dust-day', 'dust-night', 'Dust or sand'],
+  ['SA', 'dust-day', 'dust-night', 'Dust or sand'],
+  ['PO', 'dust-day', 'dust-night', 'Dust or sand'],
+];
+const COVER = {
+  SKC: ['clear-day', 'clear-night', 'Clear sky'], CLR: ['clear-day', 'clear-night', 'Clear sky'],
+  NSC: ['clear-day', 'clear-night', 'Clear sky'], NCD: ['clear-day', 'clear-night', 'Clear sky'],
+  CAVOK: ['clear-day', 'clear-night', 'Clear sky'],
+  FEW: ['partly-cloudy-day', 'partly-cloudy-night', 'Few clouds'],
+  SCT: ['partly-cloudy-day', 'partly-cloudy-night', 'Scattered clouds'],
+  BKN: ['overcast-day', 'overcast-night', 'Broken clouds'],
+  OVC: ['overcast', 'overcast', 'Overcast'], OVX: ['fog', 'fog', 'Overcast'], VV: ['fog', 'fog', 'Overcast']
+};
+const OKTAS = { FEW: 2, SCT: 4, BKN: 6, OVC: 8, OVX: 8, VV: 8 };
+const CAT_COLOUR = { VFR: '#2E9E5B', MVFR: '#2F6FD0', IFR: '#D0342C', LIFR: '#B03AA8' };
+
+function condition(d, isDay){
+  const tokens = String(d.wxString || '').split(/\s+/).filter(Boolean).map(t => t.replace(/^VC/, ''));
+  for (const w of WX){
+    if (tokens.some(t => t === w[0] || (w[0][0] !== '+' && w[0][0] !== '-' && t.replace(/^[+-]/, '').indexOf(w[0]) > -1)
+        || (w[0][0] === '+' && t[0] === '+' && t.indexOf(w[0].slice(1)) > -1)))
+      return { icon: isDay ? w[1] : w[2], desc: w[3] };
+  }
+  const c = COVER[String(d.cover || '').toUpperCase()];
+  if (c) return { icon: isDay ? c[0] : c[1], desc: c[2] };
+  return { icon: 'not-available', desc: '—' };
+}
+
+// ---------- units ----------
+function userUnits(){
+  let key = 'uk';
+  try { key = localStorage.getItem('dashboardUnitSystem') || 'uk'; } catch (e) {}
+  return (typeof SYSTEMS !== 'undefined' && SYSTEMS[key]) ? SYSTEMS[key] : { temp: 'C', wind: 'mph', pressure: 'hpa', dist: 'mi', vis: 'mi', alt: 'm' };
+}
+// station values from archive.json, to °C, m/s and hPa using its own unit labels
+function stnTempC(v, lbl){ v = num(v); if (v == null) return null; return /F/.test(lbl || '') ? (v - 32) * 5 / 9 : v; }
+function stnWindMs(v, lbl){
+  v = num(v); if (v == null) return null; lbl = String(lbl || 'm/s').toLowerCase();
+  if (lbl.indexOf('mph') > -1) return v * 0.44704;
+  if (lbl.indexOf('km') > -1) return v / 3.6;
+  if (lbl.indexOf('kn') > -1 || lbl === 'kt' || lbl === 'kts') return v * 0.514444;
+  return v;
+}
+function stnHpa(v, lbl){
+  v = num(v); if (v == null) return null; lbl = String(lbl || 'mbar').toLowerCase();
+  if (lbl.indexOf('inhg') > -1) return v / 0.0295301;
+  if (lbl.indexOf('mmhg') > -1) return v / 0.750062;
+  if (lbl.indexOf('kpa') > -1) return v * 10;
+  return v;
+}
+function fmtTemp(c, U, sign){
+  if (c == null) return '—';
+  // sign = a difference: no 32° offset for °F
+  const v = U.temp === 'F' ? c * 9 / 5 + (sign ? 0 : 32) : c;
+  return (sign && v > 0 ? '+' : '') + v.toFixed(1) + (U.temp === 'F' ? ' °F' : ' °C');
+}
+function windVal(ms, U){
+  switch (U.wind){
+    case 'mph': return [ms2mph(ms), 'mph', 0];
+    case 'kmh': return [ms2kmh(ms), 'km/h', 0];
+    case 'kt':  return [ms2kt(ms), 'kt', 0];
+    case 'bf':  return [beaufort(ms).force, 'Bft', 0];
+    default:    return [ms, 'm/s', 1];
+  }
+}
+function fmtWind(ms, U, sign){
+  if (ms == null) return '—';
+  const [v, u, dp] = windVal(ms, U);
+  const r = Number(v.toFixed(dp));
+  return (sign && r > 0 ? '+' : '') + r.toFixed(dp) + ' ' + u;
+}
+function presVal(h, U){
+  switch (U.pressure){
+    case 'inhg': return [hpa2inhg(h), 'inHg', 2];
+    case 'kpa':  return [hpa2kpa(h), 'kPa', 2];
+    case 'mmhg': return [hpa2mmhg(h), 'mmHg', 0];
+    default:     return [h, 'hPa', 1];
+  }
+}
+function fmtPres(h, U, sign){
+  if (h == null) return '—';
+  const [v, u, dp] = presVal(h, U);
+  return (sign && Number(v.toFixed(dp)) > 0 ? '+' : '') + v.toFixed(dp) + ' ' + u;
+}
+function fmtDist(km, U){
+  if (U.dist === 'nm') return km2nm(km).toFixed(1) + ' NM';
+  if (U.dist === 'mi') return km2mi(km).toFixed(1) + ' mi';
+  return km.toFixed(1) + ' km';
+}
+function fmtVis(visib, U){
+  if (visib == null || visib === '') return '—';
+  const s = String(visib), plus = s.indexOf('+') > -1, mi = parseFloat(s);
+  if (!isFinite(mi)) return esc(s);
+  const km = mi * 1.609344;
+  if (U.vis === 'mi') return (plus ? '≥ ' : '') + (mi >= 10 ? Math.round(mi) : mi) + ' mi';
+  if (U.vis === 'nm') return (plus ? '≥ ' : '') + km2nm(km).toFixed(1) + ' NM';
+  if (plus || km >= 9.999) return '≥ 10 km';
+  return km < 5 ? Math.round(km * 1000).toLocaleString() + ' m' : km.toFixed(1) + ' km';
+}
+function rh(t, td){
+  if (t == null || td == null) return null;
+  return 100 * Math.exp(17.625 * td / (243.04 + td)) / Math.exp(17.625 * t / (243.04 + t));
+}
+function haversine(a1, o1, a2, o2){
+  const R = 6371, r = Math.PI / 180, dA = (a2 - a1) * r, dO = (o2 - o1) * r;
+  const x = Math.sin(dA / 2) ** 2 + Math.cos(a1 * r) * Math.cos(a2 * r) * Math.sin(dO / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+function bearing(a1, o1, a2, o2){
+  const r = Math.PI / 180, y = Math.sin((o2 - o1) * r) * Math.cos(a2 * r);
+  const x = Math.cos(a1 * r) * Math.sin(a2 * r) - Math.sin(a1 * r) * Math.cos(a2 * r) * Math.cos((o2 - o1) * r);
+  return (Math.atan2(y, x) / r + 360) % 360;
+}
+// is the sun above the horizon there now (for day or night icons)
+function sunUp(lat, lon){
+  if (lat == null || lon == null) return true;
+  const now = new Date(), n = now.getTime() / 86400000 + 2440587.5 - 2451545.0, r = Math.PI / 180;
+  const g = (357.528 + 0.9856003 * n) % 360 * r, L = (280.460 + 0.9856474 * n) % 360;
+  const lam = (L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * r, eps = (23.439 - 0.0000004 * n) * r;
+  const dec = Math.asin(Math.sin(eps) * Math.sin(lam));
+  const ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)) / r;
+  const ha = ((280.46061837 + 360.98564736629 * n + lon - ra) % 360) * r;
+  const alt = Math.asin(Math.sin(lat * r) * Math.sin(dec) + Math.cos(lat * r) * Math.cos(dec) * Math.cos(ha));
+  return alt / r > -0.833;
+}
+function obsTimeMs(d){
+  if (num(d.obsTime) != null) return d.obsTime * 1000;
+  const t = Date.parse(d.reportTime || '');
+  return isNaN(t) ? null : t;
+}
+function ageText(ms){
+  const mins = Math.max(0, Math.round((Date.now() - ms) / 60000));
+  if (mins < 60) return fill(T('{n} min ago'), { n: mins });
+  return fill(T('{h} h {m} min ago'), { h: Math.floor(mins / 60), m: mins % 60 });
+}
+function arrow(deg){
+  // points where the wind blows to, like the dashboard's wind cards
+  return `<svg class="nm-arrow" viewBox="-6 -6 12 12" aria-hidden="true"><path d="M0,-5 L3.2,3.5 L0,1.6 L-3.2,3.5 Z" fill="currentColor" transform="rotate(${(deg + 180) % 360})"/></svg>`;
+}
+function diffCell(delta, text, eps){
+  if (delta == null) return '<td class="nm-diff nm-same">—</td>';
+  const cls = Math.abs(delta) < eps ? 'nm-same' : (delta > 0 ? 'nm-up' : 'nm-down');
+  return `<td class="nm-diff ${cls}">${Math.abs(delta) < eps ? '=' : String(text).replace(/^-/, '−')}</td>`;
+}
+
+// ---------- render ----------
+let ME = null, ARCH = null;
+function render(){
+  const wrap = document.getElementById('nmWrap');
+  const U = userUnits();
+  const d = Array.isArray(ME) ? ME[0] : (ME && ME.icaoId ? ME : null);
+  if (!d){
+    wrap.innerHTML = `<div class="nm-msg">${esc(T('No METAR has been received yet.'))}</div>`;
+    return;
+  }
+  const meta = (ARCH && ARCH.meta) || {};
+  const tz = meta.timezone;
+
+  // airport
+  const lat = num(meta.latitude), lon = num(meta.longitude);
+  let where = '';
+  if (lat != null && lon != null && num(d.lat) != null && num(d.lon) != null){
+    const km = haversine(lat, lon, d.lat, d.lon);
+    where = `<b>${fmtDist(km, U)}</b> ${compass(bearing(lat, lon, d.lat, d.lon))}`;
+  }
+  const t = obsTimeMs(d);
+  const isDay = sunUp(num(d.lat) != null ? d.lat : lat, num(d.lon) != null ? d.lon : lon);
+  const cond = condition(d, isDay);
+  const cat = String(d.fltCat || '').toUpperCase();
+  let timeHtml = '';
+  if (t){
+    let hhmm = '';
+    try { hhmm = new Intl.DateTimeFormat('en-GB', { timeZone: tz || undefined, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(t)); } catch (e) {}
+    timeHtml = `<div class="nm-time${Date.now() - t > 2 * 3600e3 ? ' nm-old' : ''}"><b>${hhmm}</b> · ${esc(ageText(t))}</div>`;
+  }
+  const airport = `<section class="nm-tile">
+    <h2>${esc(T('Airport'))}</h2>
+    <div class="nm-id"><span class="nm-icao">${esc(d.icaoId || '—')}</span>${cat && CAT_COLOUR[cat] ? `<span class="nm-cat" style="background:${CAT_COLOUR[cat]}" title="${esc(T('Flight category'))}">${cat}</span>` : ''}</div>
+    <div class="nm-name" title="${esc(d.name || '')}">${esc(d.name || '')}</div>
+    ${where ? `<div class="nm-where">${where}</div>` : ''}
+    <div class="nm-sky"><img src="meteocons/fill/svg/${cond.icon}.svg" alt="" onerror="this.src='meteocons/fill/svg/not-available.svg'"><div class="nm-sky-desc">${esc(T(cond.desc))}</div></div>
+    ${timeHtml}
+  </section>`;
+
+  // the station's readings
+  const tl = meta.temp_units, wl = meta.wind_units, bl = meta.barometer_units;
+  const S = {
+    t: stnTempC(ARCH && ARCH.temp && ARCH.temp.outside_current, tl),
+    td: stnTempC(ARCH && ARCH.dew && ARCH.dew.current, tl),
+    rh: num(ARCH && ARCH.humid && ARCH.humid.current),
+    ws: stnWindMs(ARCH && ARCH.wind && ARCH.wind.speed, wl),
+    wg: stnWindMs(ARCH && ARCH.wind && ARCH.wind.gust, wl),
+    wd: num(ARCH && ARCH.wind && ARCH.wind.direction),
+    p: stnHpa(ARCH && ARCH.barom && ARCH.barom.current, bl)
+  };
+  const A = {
+    t: num(d.temp), td: num(d.dewp),
+    ws: num(d.wspd) != null ? d.wspd * 0.514444 : null,
+    wg: num(d.wgst) != null ? d.wgst * 0.514444 : null,
+    wd: num(d.wdir), vrb: d.wdir === 'VRB',
+    p: num(d.altim)
+  };
+  A.rh = rh(A.t, A.td);
+  const windCell = (ms, dir, vrb) => {
+    if (ms == null) return '—';
+    if (ms < 0.3) return esc(T('Calm'));
+    const lead = vrb ? `<small>${esc(T('Variable'))}</small> ` : (dir != null ? arrow(dir) + `<small>${compass(dir)}</small> ` : '');
+    return lead + fmtWind(ms, U);
+  };
+  const wd = (a, b) => (a == null || b == null) ? null : windVal(a, U)[0] - windVal(b, U)[0];
+  const rows = [
+    ['Temperature', fmtTemp(A.t, U), fmtTemp(S.t, U), S.t != null && A.t != null ? S.t - A.t : null, v => fmtTemp(v, U, true), 0.05],
+    ['Dew Point', fmtTemp(A.td, U), fmtTemp(S.td, U), S.td != null && A.td != null ? S.td - A.td : null, v => fmtTemp(v, U, true), 0.05],
+    ['Humidity', A.rh != null ? Math.round(A.rh) + '%' : '—', S.rh != null ? Math.round(S.rh) + '%' : '—', S.rh != null && A.rh != null ? Math.round(S.rh) - Math.round(A.rh) : null, v => (v > 0 ? '+' : '') + v + '%', 0.5],
+    ['Wind', windCell(A.ws, A.wd, A.vrb), windCell(S.ws, S.wd, false), wd(S.ws, A.ws), v => (v > 0 ? '+' : '') + v.toFixed(U.wind === 'ms' ? 1 : 0) + ' ' + windVal(1, U)[1], U.wind === 'ms' ? 0.05 : 0.5],
+    ['Gust', A.wg != null ? fmtWind(A.wg, U) : '—', S.wg != null ? fmtWind(S.wg, U) : '—', A.wg != null ? wd(S.wg, A.wg) : null, v => (v > 0 ? '+' : '') + v.toFixed(U.wind === 'ms' ? 1 : 0) + ' ' + windVal(1, U)[1], U.wind === 'ms' ? 0.05 : 0.5],
+    ['Pressure', fmtPres(A.p, U), fmtPres(S.p, U), S.p != null && A.p != null ? S.p - A.p : null, v => fmtPres(v, U, true), 0.05]
+  ];
+  // the gap from the airport's reading: hotter / windier / higher at the station in warm colour
+  const cmp = `<section class="nm-tile">
+    <h2>${esc(T('Airport'))} · ${esc(T('Your station'))}</h2>
+    <table class="nm-cmp">
+      <thead><tr><th></th><th>${esc(T('Airport'))}</th><th>${esc(T('Your station'))}</th><th title="${esc(T('Your station'))} − ${esc(T('Airport'))}">${esc(T('Difference'))}</th></tr></thead>
+      <tbody>${rows.map(r => `<tr><td>${esc(T(r[0]))}</td><td>${r[1]}</td><td>${r[2]}</td>${diffCell(r[3], r[3] == null ? '' : r[4](r[3]), r[5])}</tr>`).join('')}</tbody>
+    </table>
+  </section>`;
+
+  // sky
+  const sky = `<section class="nm-tile">
+    <h2>${esc(T('Cloud layers'))}</h2>
+    <div class="nm-clouds" id="nmClouds"></div>
+    <div class="nm-vis"><span>${esc(T('Visibility'))}</span><b>${fmtVis(d.visib, U)}</b></div>
+    <div class="nm-raw" title="METAR">${esc(d.rawOb || '—')}</div>
+  </section>`;
+
+  wrap.innerHTML = airport + cmp + sky;
+  drawClouds(d, U);
+}
+
+function drawClouds(d, U){
+  const host = document.getElementById('nmClouds');
+  if (!host) return;
+  const layers = (Array.isArray(d.clouds) ? d.clouds : [])
+    .filter(c => c && OKTAS[String(c.cover).toUpperCase()] && num(c.base) != null)
+    .map(c => ({ cover: String(c.cover).toUpperCase(), baseFt: c.base }));
+  const W = host.clientWidth, H = host.clientHeight;
+  if (W < 20 || H < 20) return;
+  const svg = d3.select(host).html('').append('svg').attr('viewBox', `0 0 ${W} ${H}`);
+  // cloud bases come in feet; shown in feet for ICAO and US units, metres otherwise
+  const ft = U.alt === 'ft' || U.temp === 'F';
+  layers.forEach(l => { l.base = ft ? l.baseFt : l.baseFt * 0.3048; });
+  const top = Math.max(ft ? 5000 : 1500, (d3.max(layers, l => l.base) || 0) * 1.25);
+  const m = { l: ft ? 40 : 36, r: 34, t: 6, b: 6 };
+  const y = d3.scaleLinear().domain([0, top]).range([H - m.b, m.t]);
+  const ticks = y.ticks(4);
+  svg.append('g').selectAll('line').data(ticks).join('line')
+    .attr('x1', m.l).attr('x2', W - m.r).attr('y1', y).attr('y2', y)
+    .attr('stroke', 'var(--nm-grid)');
+  svg.append('g').selectAll('text').data(ticks).join('text')
+    .attr('x', m.l - 5).attr('y', v => y(v) + 3).attr('text-anchor', 'end')
+    .attr('font-size', 9.5).attr('fill', 'var(--nm-muted)')
+    .text(v => d3.format(',')(v) + (ft ? ' ft' : ' m'));
+  svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(0)).attr('y2', y(0))
+    .attr('stroke', 'var(--nm-muted)').attr('stroke-width', 1);
+  if (!layers.length){
+    const c = COVER[String(d.cover || '').toUpperCase()];
+    svg.append('text').attr('x', (m.l + W - m.r) / 2).attr('y', H / 2).attr('text-anchor', 'middle')
+      .attr('font-size', 12).attr('fill', 'var(--nm-muted)')
+      .text(c && c[2] === 'Clear sky' ? T('Clear sky') : T('No cloud reported'));
+    return;
+  }
+  const span = W - m.l - m.r;
+  // a band per layer, as wide as the sky it covers (oktas of 8)
+  const g = svg.append('g').selectAll('g').data(layers).join('g')
+    .attr('transform', l => `translate(0,${y(l.base)})`);
+  g.append('rect')
+    .attr('x', l => m.l + (span - span * OKTAS[l.cover] / 8) / 2).attr('y', -7)
+    .attr('width', l => span * OKTAS[l.cover] / 8).attr('height', 9).attr('rx', 4.5)
+    .attr('fill', 'var(--nm-cloud)').attr('opacity', l => 0.45 + OKTAS[l.cover] / 16);
+  g.append('text').attr('x', W - m.r + 4).attr('y', 1).attr('font-size', 10).attr('font-weight', 600)
+    .attr('fill', 'var(--nm-text)').text(l => l.cover);
+  g.append('title').text(l => `${l.cover} ${d3.format(',')(Math.round(l.base / (ft ? 100 : 10)) * (ft ? 100 : 10))} ${ft ? 'ft' : 'm'}`);
+}
+
+function getJSON(url){
+  return fetch(url + (url.indexOf('?') > -1 ? '&' : '?') + '_=' + Date.now(), { cache: 'no-store' })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+}
+function load(){
+  return Promise.allSettled([getJSON('./jsondata/me.txt'), getJSON('./jsondata/archive.json')]).then(([me, ar]) => {
+    if (me.status === 'fulfilled') ME = me.value;
+    if (ar.status === 'fulfilled') ARCH = ar.value;
+    if (me.status === 'rejected' && !ME){
+      document.getElementById('nmWrap').innerHTML = `<div class="nm-msg">${esc(T('Could not load the METAR:'))} ${esc(me.reason.message)}</div>`;
+      return;
+    }
+    render();
+  });
+}
+const ready = window.DivumWXI18N && DivumWXI18N.ready ? DivumWXI18N.ready : Promise.resolve();
+ready.then(load, load);
+window.addEventListener('i18nready', () => { if (ME) render(); });
+setInterval(load, 60 * 1000);
+let rt = null;
+window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (ME) render(); }, 150); });
+function syncTheme(){ document.documentElement.setAttribute('data-bs-theme', window.nmIsDark() ? 'dark' : 'light'); }
+window.addEventListener('storage', e => {
+  if (e.key === 'dashboardThemeMode') syncTheme();
+  if (e.key === 'dashboardUnitSystem' && ME) render();
+});
+try {
+  if (window.parent !== window && parent.document.body)
+    new MutationObserver(syncTheme).observe(parent.document.body, { attributes: true, attributeFilter: ['class'] });
+} catch (e) {}
+})();
+</script>
+</body>
+</html>
