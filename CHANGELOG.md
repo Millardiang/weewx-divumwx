@@ -17,6 +17,52 @@
   for the On This Day template in `weewx.conf`; see the install guide.
 - Updated 30 November 2026 (still 3.0.0β) with the LibreWXR radar,
   minimal-mode sparklines and installer fixes below.
+- Updated 2 December 2026 (still 3.0.0β): the radar's wind, in line with
+  the standalone weewx-radar extension (next section).
+
+### Radar wind within Open-Meteo's limits (cardsBundleNew.js 1.30.0, cardWindyRadar 2.8.0, modalLibreRadar.html 1.8.0, divumwx_librewxr.py 1.6.0)
+- **The cause:** the map's wind is from Open-Meteo, whose free allowance
+  (10000 calls a day, 5000 an hour, 600 a minute) is counted per internet
+  address, each point of a multi-point request a call. The card, the strip
+  and the larger map each asked for a 9 x 9 grid (81 calls) on every load
+  and every pan to a new area. A few dozen loads used up the hour, and an
+  evening's use the day. Then the map showed no wind, and the station
+  sharing that address was refused too.
+- **Wind off by default.** The larger map opens with Wind off. A visitor
+  can turn it on, but that is never remembered: the map opens with wind
+  off again next time, also when brought back with the Back button.
+- **The card and the strip draw no model wind**, so they make no
+  Open-Meteo calls and no longer credit it. The station's own wind, the
+  arrow at the pin from `loop.json`, still shows.
+- **The station fetches the wind, not the browsers.** `divumwx_librewxr.py`
+  fetches a 13 x 13 grid over +-900 km round the station once an hour into
+  `jsondata/wind.json`: 169 calls, about 4000 a day. The larger map draws
+  from that file.
+  - New `[DivumWXRadar]` keys, added by the installer: `wind_model` (true),
+    `wind_model_every` (3600 s, minimum 900), `wind_model_grid` (13),
+    `wind_model_km` (900).
+  - `radar.json` carries the last fetch's status (`wind_model`). While it
+    is there, browsers never ask Open-Meteo themselves: they would share,
+    and use up, the station's allowance.
+  - When the wind is missing, the key gives Open-Meteo's own reason, e.g.
+    "station: Open-Meteo answered HTTP 429: Daily API request limit
+    exceeded…", and the time of the next try. When that try works, an
+    open map picks the wind up within a minute.
+  - After a refusal the station waits as long as the limit lasts: 3 hours
+    for the daily limit, 1 hour for the hourly, otherwise 15 minutes.
+  - Without `wind_model` in `radar.json` (an older service, or
+    `wind_model = false`), the larger map asks Open-Meteo for its view
+    itself, as before. After an HTTP 429 it waits 30 minutes (3 hours for
+    the daily limit), remembered across reloads.
+- The wind key shows "station —" when `loop.json` has no wind, instead of
+  leaving it out.
+- `python3 bin/user/divumwx_librewxr.py --lat .. --lon .. --wind` tests the
+  fetch on the station, printing Open-Meteo's answer or its reason.
+- Fixed: Open-Meteo's errors were reported as "LibreWXR answered HTTP ...".
+- Fixed: CARTO's label tiles were fetched for a moment before
+  `places.json` arrived (larger map and card).
+- New `tests/test_radar_wind.py`.
+- `index.html` loads `cardsBundleNew.js?v=1.30.0`.
 
 ### Radar from LibreWXR (cardsBundleNew.js 1.29.0, cardWindyRadar 2.7.0)
 - The radar card can use LibreWXR
@@ -31,16 +77,7 @@
   CARTO basemaps key (a stored key is never shown; Enter keeps it). It
   warns when Pillow is missing and sets `[DivumWXRadar] enable`.
   New `tests/test_install_radar.py`.
-- Switching back to Windy takes effect at once: choosing windy in the
-  installer marks an existing `radar.json` off (no frames), and the
-  service (1.5.1), started with `enable = false`, does the same, so the
-  card, the Radar page and the larger map's link use Windy within a
-  minute instead of when the old `radar.json` went stale (45 minutes).
-  The installer reminds you to restart WeeWX (a WeeWX still running with
-  LibreWXR on keeps writing `radar.json`). The service now finds the web
-  folder as the installer does (an `HTML_ROOT` already ending in
-  `divumwx` is used as it is).
-- New `bin/user/divumwx_librewxr.py` 1.5.1 (`LibreWXRService`, registered
+- New `bin/user/divumwx_librewxr.py` 1.5.0 (`LibreWXRService`, registered
   by the installer): on its own thread it reads LibreWXR's radar and
   nowcast at the station (colour scheme 0: dBZ = (red & 127) - 32, the top
   bit marking snow; rain rate by Marshall-Palmer, Z = 200 R^1.6) and writes
