@@ -168,3 +168,22 @@ f = Fake(past=[None] * 7, nowcast=[None] * 6)
 d = R.Radar('https://api.example', LAT, LON, fetcher=f, map_opts={'map_brightness': 1.0}).update(now=T0)
 assert d['map_brightness'] == 1.0
 print('map options: passed to radar.json')
+
+# 14. switched off: radar.json marked off at start-up (only if one exists),
+#     and the path follows the installer (HTML_ROOT already ending in divumwx)
+import tempfile, shutil as _sh
+from types import SimpleNamespace
+tmp = tempfile.mkdtemp()
+cfg = {'WEEWX_ROOT': tmp, 'StdReport': {'HTML_ROOT': 'public_html'}, 'DivumWXRadar': {'enable': 'false'}}
+assert R.radar_json_path(cfg) == os.path.join(tmp, 'public_html', 'divumwx', 'jsondata', 'radar.json')
+assert R.radar_json_path(dict(cfg, StdReport={'HTML_ROOT': '/var/www/html/divumwx'})) == '/var/www/html/divumwx/jsondata/radar.json'
+rj = R.radar_json_path(cfg); os.makedirs(os.path.dirname(rj))
+engine = SimpleNamespace(stn_info=SimpleNamespace(latitude_f=LAT, longitude_f=LON), bind=lambda *a, **k: None)
+R.LibreWXRService(engine, cfg)
+assert not os.path.exists(rj), 'nothing written when there was no radar.json'
+R.write_json(rj, {'frames': [{'time': 1}], 'frame_time': 1})
+R.LibreWXRService(engine, cfg)
+d = json.load(open(rj))
+assert d['frames'] == [] and d['enabled'] is False and d['frame_time'] is None
+_sh.rmtree(tmp)
+print('switched off: radar.json marked off; path as the installer')

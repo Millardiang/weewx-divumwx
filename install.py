@@ -1461,6 +1461,14 @@ DIVUMWX_RADAR_DEFAULTS = (
     ('carto_key', ''),
     # The base map's brightness (a Windy-style slate map); 1 = as designed.
     ('map_brightness', '1'),
+    # The larger map's wind: fetched here from Open-Meteo once an hour into
+    # jsondata/wind.json, so visitors' browsers make no Open-Meteo calls.
+    # Each fetch costs grid x grid of Open-Meteo's free calls (10000 a day,
+    # counted per internet address): 13 -> 169 an hour, about 4000 a day.
+    ('wind_model', 'true'),
+    ('wind_model_every', '3600'),
+    ('wind_model_grid', '13'),
+    ('wind_model_km', '900'),
 )
 
 

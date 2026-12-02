@@ -1,6 +1,6 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.29.0
+# cardsBundleNew.js version 1.30.0
 ##############################################################################################
 */
 
@@ -12825,7 +12825,7 @@ try {
 try {
 /*
 ##############################################################################################
-# cardWindyRadar.js version 2.7.0
+# cardWindyRadar.js version 2.8.0
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -13526,7 +13526,8 @@ try {
   function setBase(){
     if (!lx.map) return;
     var key = cartoKey(), b = mapBrightness();
-    var own = !!(lx.places && lx.places.length);     // our own place names, else CARTO's
+    // our own place names, else CARTO's labels; none while places.json is still loading
+    var own = !lx.places || !!lx.places.length;
     var want = (key ? 'carto:' + key : 'osm') + ':' + b + ':' + own;
     if (want === lx.baseKind) return;
     lx.baseKind = want;
@@ -13556,7 +13557,7 @@ try {
     lx.base.getContainer().style.filter = key
       ? 'brightness(1.6)'
       : 'grayscale(1) invert(1) brightness(' + (0.78 * b).toFixed(2) + ') contrast(0.85)';
-    lxCredit.innerHTML = CREDIT_RADAR + CREDIT_WIND + CREDIT_OSM + (key ? CREDIT_CARTO : '') + CREDIT_NE + (own ? CREDIT_PLACES : '');
+    lxCredit.innerHTML = CREDIT_RADAR + (CARD_MODEL_WIND ? CREDIT_WIND : '') + CREDIT_OSM + (key ? CREDIT_CARTO : '') + CREDIT_NE + (own ? CREDIT_PLACES : '');
     Array.prototype.forEach.call(lxCredit.querySelectorAll('a'), function(a){ a.style.color = 'inherit'; });
     drawPlaces();
   }
@@ -13574,7 +13575,7 @@ try {
     fetch(PLACES_URL)
       .then(function(r){ return r.ok ? r.json() : null; })
       .then(function(d){ lx.places = (d && d.places) || []; lx.baseKind = ''; setBase(); })
-      .catch(function(){ lx.places = []; });
+      .catch(function(){ lx.places = []; lx.baseKind = ''; setBase(); });
   }
   function placeEsc(t){ return String(t).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function drawPlaces(){
@@ -13609,6 +13610,11 @@ try {
   // speed colours under the radar, with white streaks moving with it.
   // Animated only while the map is shown and the page is visible.
   var OM_URL = 'https://api.open-meteo.com/v1/forecast', WIND_N = 9, WIND_REFRESH_MS = 15 * 60 * 1000;
+  // Off: the card draws no model wind, so it makes no Open-Meteo calls
+  // (its usage limits are counted per internet address). The larger map has
+  // the Wind button, off when it opens. The station's own wind (loop.json)
+  // still shows at the pin.
+  var CARD_MODEL_WIND = false;
   var wind = { grid: null, box: null, at: 0, busy: false, fill: null, canvas: null, ctx: null, raf: 0 };
   function windRgb(ms){
     var P = OWN_PAL;
@@ -13633,7 +13639,7 @@ try {
     if (wind.ctx) wind.ctx.clearRect(0, 0, wind.canvas.width, wind.canvas.height);
   }
   function windLoad(){
-    if (!lx.map || !lx.shown) return;
+    if (!CARD_MODEL_WIND || !lx.map || !lx.shown) return;
     var b = lx.map.getBounds();
     if (wind.grid && Date.now() - wind.at < WIND_REFRESH_MS && wind.box && wind.box.contains(b)) { windDraw(); return; }
     if (wind.busy) return;

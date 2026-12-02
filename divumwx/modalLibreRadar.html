@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# modalLibreRadar.html version 1.7.0
+# modalLibreRadar.html version 1.8.0
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -22,7 +22,10 @@ borders (Natural Earth 1:10m, public domain, js/borders.json from
 tools/build_borders.py) and white place names over the radar; each layer
 in its own colours with a key that has the values written on it (radar:
 LibreWXR's colour table for the chosen scheme; wind: Windy's speed colours
-as a wash under white streaks, on when the map opens). Place names are
+as a wash under white streaks; off when the map opens, and a visitor's
+"on" lasts only while the page is open, never remembered, to keep within
+Open-Meteo's usage limits; the wind comes from jsondata/wind.json, fetched
+by the station hourly, not from the visitors' browsers). Place names are
 drawn in Arial from jsondata/places.json (GeoNames, CC BY 4.0), CARTO's label
 images being blurry.
 Words are translated with cardI18n.js (skins/DivumWX/lang/*.conf); the
@@ -181,7 +184,7 @@ body{
     <div class="wr-tabs" id="wrLayers" role="group" aria-label="Map layers" data-i18n-attr="aria-label:Map layers">
       <button class="wr-tab" data-layer="radar" aria-pressed="true" data-i18n-text>Radar</button>
       <button class="wr-tab" data-layer="satellite" aria-pressed="false" data-i18n-text>Satellite</button>
-      <button class="wr-tab" data-layer="wind" aria-pressed="true" data-i18n-text>Wind</button>
+      <button class="wr-tab" data-layer="wind" aria-pressed="false" data-i18n-text>Wind</button>
       <button class="wr-tab" data-layer="arrows" aria-pressed="false" data-i18n-text>Motion</button>
       <button class="wr-tab" data-layer="cells" aria-pressed="false" data-i18n-text>Storm cells</button>
       <button class="wr-tab" data-layer="lightning" aria-pressed="false" data-i18n-text>Lightning</button>
@@ -302,7 +305,8 @@ body{
   var host = '', server = '', radarFrames = [], satFrames = [], nowIdx = -1, idx = -1;
   var radarLayers = [], satLayers = [], coverage = null, alertsLayer = null;
   var timer = null, mapsKey = '';
-  var on = { radar: true, satellite: false, wind: true, arrows: false, cells: false, lightning: false, alerts: true, coverage: false };
+  // Wind starts off and a visitor's "on" is never remembered (Open-Meteo's usage limits).
+  var on = { radar: true, satellite: false, wind: false, arrows: false, cells: false, lightning: false, alerts: true, coverage: false };
 
   function setStatus(cls, text){ statusDot.className = 'wr-status-dot' + (cls ? ' ' + cls : ''); statusText.textContent = text; }
   function pad2(n){ return (n < 10 ? '0' : '') + n; }
@@ -314,7 +318,8 @@ body{
     if (!map) return;
     var key = cfg && typeof cfg.carto_key === 'string' ? cfg.carto_key.trim() : '';
     var b = mapBrightness();
-    var own = !!(places.list && places.list.length);      // our own place names, else CARTO's
+    // our own place names, else CARTO's labels; none while places.json is still loading
+    var own = places.list === null || !!places.list.length;
     var kind = (key ? 'carto:' + key : 'osm') + ':' + b + ':' + own;
     if (kind === baseKind) return;
     baseKind = kind;
@@ -360,7 +365,7 @@ body{
     fetch(PLACES_URL)
       .then(function(r){ return r.ok ? r.json() : null; })
       .then(function(d){ places.list = (d && d.places) || []; baseKind = ''; setBase(); })
-      .catch(function(){ places.list = []; });
+      .catch(function(){ places.list = []; baseKind = ''; setBase(); });
   }
   function drawPlaces(){
     if (!map) return;
@@ -660,30 +665,30 @@ body{
       .then(function(j){
         var o = (j && j.observations) || {};
         var sp = parseFloat(o.windSpeed), dir = parseFloat(o.windDir), g = parseFloat(o.windGust);
-        if (!isFinite(sp)) return;
+        if (!isFinite(sp)) { ownData = null; return; }
         ownData = { speed: sp, dir: isFinite(dir) ? dir : 0, gust: isFinite(g) ? g : sp };
         var icon = L.divIcon({ className: 'wr-own', html: ownHtml(ownData), iconSize: [64, 64], iconAnchor: [32, 32] });
         if (!own) own = L.marker([lat, lon], { icon: icon, interactive: false, keyboard: false, zIndexOffset: 900 }).addTo(map);
         else own.setIcon(icon);
       })
-      .catch(function(e){ console.warn('modalLibreRadar: loop.json --', e.message); });
+      .catch(function(e){ ownData = null; console.warn('modalLibreRadar: loop.json --', e.message); })
+      .then(function(){ if (on.wind && wind.grid) windKey.innerHTML = windKeyHtml(); });
   }
 
   // Open-Meteo wind on a grid over the view, drawn as moving particles.
   var OM_URL = 'https://api.open-meteo.com/v1/forecast';
   var GRID_N = 9, WIND_REFRESH_MS = 15 * 60 * 1000;
-  var wind = { grid: null, box: null, at: 0, canvas: null, ctx: null, field: null, parts: [], raf: 0, busy: false };
+  var wind = { grid: null, n: 0, box: null, at: 0, canvas: null, ctx: null, field: null, parts: [], raf: 0, busy: false, failed: false, fromFile: false };
   var windKey = document.getElementById('wrWindKey');
   // The model's wind at the station, to set beside the sensor's: Open-Meteo
   // is the wind over open ground at 10 m, which a sheltered or low mast
   // reads lower.
   function modelHere(){
-    if (!wind.grid) return '';
-    var uv = uvAt(lat, lon);
-    if (!uv) return '';
-    var s = Math.sqrt(uv[0] * uv[0] + uv[1] * uv[1]);
-    return '<div style="margin-top:3px">' + esc(T('Model at the station')) + ' ' + windText(s) +
-      (ownData ? ' \u00B7 ' + esc(T('station')) + ' ' + windText(ownData.speed) : '') + '</div>';
+    var uv = wind.grid ? uvAt(lat, lon) : null, parts = [];
+    if (uv) parts.push(esc(T('Model at the station')) + ' ' + windText(Math.sqrt(uv[0] * uv[0] + uv[1] * uv[1])));
+    // the station's own wind, or a dash when loop.json has none
+    parts.push(esc(T('station')) + ' ' + (ownData ? windText(ownData.speed) : '\u2014'));
+    return '<div style="margin-top:3px">' + parts.join(' \u00B7 ') + '</div>';
   }
   // A colour bar with the values written on it, in the visitor's units.
   var WIND_KEY_MAX = 30;   // m/s across the bar
@@ -782,20 +787,67 @@ body{
     map.on('zoomstart', function(){ if (wind.fill) wind.fill.style.display = 'none'; });
     map.on('moveend zoomend', function(){ if (on.wind) loadWind(); });
   }
+  // The model's wind, from jsondata/wind.json: the station fetches one grid
+  // round itself every hour ([DivumWXRadar] wind_model), so the visitors'
+  // browsers make no Open-Meteo calls. While radar.json says the station
+  // fetches (wind_model), this page only waits for its wind.json, showing
+  // the station's last fetch in the key. Without that (an older service),
+  // the page asks Open-Meteo for the view itself; after an HTTP 429 (the
+  // free limit, counted per internet address, each grid point a call) it
+  // waits 30 minutes, 3 hours for the daily limit, remembered across reloads.
+  var WIND_FILE_MAX_AGE = 3 * 3600, OM_WAIT_MS = 30 * 60 * 1000;
+  function windFailed(why){
+    wind.failed = why;
+    windKey.innerHTML = esc(T('Wind unavailable (Open-Meteo)')) + ' · ' + esc(why) + modelHere();
+  }
   function loadWind(){
     var b = map.getBounds(), fresh = Date.now() - wind.at < WIND_REFRESH_MS;
-    if (wind.grid && fresh && wind.box && wind.box.contains(b)) { startParticles(); return; }
+    if (wind.grid && fresh && (wind.fromFile || (wind.box && wind.box.contains(b)))) { startParticles(); return; }
     if (wind.busy) return;
-    var box = b.pad(0.3), S = box.getSouth(), N = box.getNorth(), W = box.getWest(), E = box.getEast();
+    wind.busy = true;
+    fetch('./jsondata/wind.json?_=' + Date.now(), { cache: 'no-store' })
+      .then(function(r){ if (!r.ok) { var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return r.json(); })
+      .then(function(d){
+        if (!d || !d.uv || d.uv.length !== d.n * d.n || Date.now() / 1000 - d.generated > WIND_FILE_MAX_AGE)
+          throw new Error('wind.json ' + (d && d.generated ? Math.round((Date.now() / 1000 - d.generated) / 60) + ' min old' : 'unreadable'));
+        wind.grid = d.uv; wind.n = d.n; wind.S = d.S; wind.N = d.N; wind.W = d.W; wind.E = d.E; wind.box = null;
+        wind.at = Date.now(); wind.fromFile = true; wind.failed = false;
+        windKey.innerHTML = windKeyHtml();
+        startParticles();
+      })
+      .catch(function(e){
+        wind.fromFile = false;
+        var st = cfg && cfg.wind_model;
+        if (st) {
+          windFailed(st.ok === false ? T('station') + ': ' + st.error + (st.next ? ' · ' + hhmm(st.next) : '')
+                     : st.ok ? 'jsondata/wind.json ' + e.message : T('Loading…'));
+          console.warn('modalLibreRadar: model wind -- ' + wind.failed);
+          return;
+        }
+        return loadWindDirect();
+      })
+      .then(function(){ wind.busy = false; });
+  }
+  function loadWindDirect(){
+    var wait = parseInt(stored('radarOpenMeteoWait'), 10);
+    if (wait > Date.now()) { windFailed('HTTP 429, ' + Math.ceil((wait - Date.now()) / 60000) + ' min'); return Promise.resolve(); }
+    var box = map.getBounds().pad(0.3), S = box.getSouth(), N = box.getNorth(), W = box.getWest(), E = box.getEast();
     var lats = [], lons = [];
     for (var j = 0; j < GRID_N; j++) for (var i = 0; i < GRID_N; i++) {
       lats.push((S + (N - S) * j / (GRID_N - 1)).toFixed(3));
       lons.push((W + (E - W) * i / (GRID_N - 1)).toFixed(3));
     }
-    wind.busy = true;
-    fetch(OM_URL + '?latitude=' + lats.join(',') + '&longitude=' + lons.join(',') +
+    return fetch(OM_URL + '?latitude=' + lats.join(',') + '&longitude=' + lons.join(',') +
           '&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms', { cache: 'no-store' })
-      .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function(r){
+        if (r.ok) return r.json();
+        // Open-Meteo's own reason, e.g. "Daily API request limit exceeded..."
+        return r.json().catch(function(){ return {}; }).then(function(j){
+          var why = 'HTTP ' + r.status + (j && j.reason ? ': ' + j.reason : '');
+          if (r.status === 429) store('radarOpenMeteoWait', String(Date.now() + (/daily/i.test(why) ? 3 * 3600 * 1000 : OM_WAIT_MS)));
+          throw new Error(why);
+        });
+      })
       .then(function(j){
         var arr = Array.isArray(j) ? j : [j];
         if (arr.length !== GRID_N * GRID_N) throw new Error('expected ' + GRID_N * GRID_N + ' points, got ' + arr.length);
@@ -804,20 +856,20 @@ body{
           var c = p.current || {}, s = +c.wind_speed_10m || 0, d = (+c.wind_direction_10m || 0) * Math.PI / 180;
           return [-s * Math.sin(d), -s * Math.cos(d)];
         });
-        wind.box = box; wind.at = Date.now();
+        wind.n = GRID_N; wind.box = box; wind.at = Date.now(); wind.failed = false;
         wind.S = S; wind.N = N; wind.W = W; wind.E = E;
         windKey.innerHTML = windKeyHtml();
         startParticles();
       })
-      .catch(function(e){ console.warn('modalLibreRadar: Open-Meteo wind --', e.message); windKey.textContent = T('Wind unavailable (Open-Meteo)'); })
-      .then(function(){ wind.busy = false; });
+      .catch(function(e){ console.warn('modalLibreRadar: Open-Meteo wind --', e.message); windFailed(e.message); });
   }
   // The grid's (u, v) at a lat/lon, bilinear.
   function uvAt(la, lo){
-    var fx = (lo - wind.W) / (wind.E - wind.W) * (GRID_N - 1), fy = (la - wind.S) / (wind.N - wind.S) * (GRID_N - 1);
-    if (fx < 0 || fy < 0 || fx > GRID_N - 1 || fy > GRID_N - 1) return null;
-    var x0 = Math.min(GRID_N - 2, Math.floor(fx)), y0 = Math.min(GRID_N - 2, Math.floor(fy)), ax = fx - x0, ay = fy - y0;
-    function g(x, y){ return wind.grid[y * GRID_N + x]; }
+    var n = wind.n || GRID_N;      // wind.json's grid, or the page's own
+    var fx = (lo - wind.W) / (wind.E - wind.W) * (n - 1), fy = (la - wind.S) / (wind.N - wind.S) * (n - 1);
+    if (!(fx >= 0 && fy >= 0 && fx <= n - 1 && fy <= n - 1)) return null;
+    var x0 = Math.min(n - 2, Math.floor(fx)), y0 = Math.min(n - 2, Math.floor(fy)), ax = fx - x0, ay = fy - y0;
+    function g(x, y){ return wind.grid[y * n + x]; }
     var a = g(x0, y0), b = g(x0 + 1, y0), c = g(x0, y0 + 1), d = g(x0 + 1, y0 + 1);
     return [a[0] * (1 - ax) * (1 - ay) + b[0] * ax * (1 - ay) + c[0] * (1 - ax) * ay + d[0] * ax * ay,
             a[1] * (1 - ax) * (1 - ay) + b[1] * ax * (1 - ay) + c[1] * (1 - ax) * ay + d[1] * ax * ay];
@@ -913,7 +965,10 @@ body{
         if (!j) return;
         var seen = cfg && cfg.frame_time;
         if (j.carto_key !== (cfg && cfg.carto_key) || j.map_brightness !== (cfg && cfg.map_brightness)) { cfg = j; baseKind = ''; setBase(); }
+        var windNews = JSON.stringify(j.wind_model || null) !== JSON.stringify((cfg && cfg.wind_model) || null);
         cfg = j;
+        // the station's wind fetch changed (e.g. it worked after a refusal): read wind.json again
+        if (windNews && on.wind && wind.failed) { wind.at = 0; loadWind(); }
         if (j.frame_time && j.frame_time !== seen) loadFrames();
       })
       .catch(function(){});
@@ -949,7 +1004,7 @@ body{
     map.on('moveend', drawBorders);
     map.on('zoomend moveend', drawPlaces);
     loadPlaces();
-    setWind(true);
+    // wind starts off (Open-Meteo's usage limits); turned on, it lasts only while the page is open
     loadFrames();
     loadAlerts();
     readOwn();
@@ -966,6 +1021,13 @@ body{
   });
   applyTheme();
   playIcon();
+  window.addEventListener('pageshow', function(e){
+    if (!e.persisted || !on.wind) return;
+    on.wind = false;
+    var b = layersEl.querySelector('[data-layer="wind"]');
+    if (b) b.setAttribute('aria-pressed', 'false');
+    setWind(false); credits();
+  });
 
   // ---- Fit the map to the dashboard window (as modalWindyRadar.html) ----
   var stage = document.getElementById('wrStage');
