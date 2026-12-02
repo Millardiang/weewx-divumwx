@@ -65,5 +65,19 @@ cfg = conf(); ask, asked = answers('librewxr', ''); pr = Printer()
 I.configure_radar(cfg, pr, ask, False)
 check(any('Pillow' in l for l in pr.lines) and cfg['DivumWXRadar']['carto_key'] == '', 'no Pillow: warned; blank key stays blank')
 
+# Windy chosen: a radar.json left from LibreWXR is marked off at once
+import json, tempfile, shutil as _sh
+root = tempfile.mkdtemp(); os.makedirs(os.path.join(root, 'jsondata'))
+rj = os.path.join(root, 'jsondata', 'radar.json')
+json.dump({'frames': [{'time': 1}], 'frame_time': 1}, open(rj, 'w'))
+cfg = conf('[DivumWXRadar]\n    enable = true\n'); ask, asked = answers('windy')
+check(I.configure_radar(cfg, Printer(), ask, True) == 'windy', 'switched to windy')
+pr = Printer()
+check(I.mark_radar_off(cfg, root, pr) and json.load(open(rj))['frames'] == [] and json.load(open(rj))['enabled'] is False,
+      'radar.json marked off (no frames)')
+os.remove(rj)
+check(I.mark_radar_off(cfg, root, Printer()) is False and not os.path.exists(rj), 'no radar.json: nothing written')
+_sh.rmtree(root)
+
 print('%d failure(s)' % fails)
 sys.exit(1 if fails else 0)

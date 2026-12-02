@@ -1,6 +1,6 @@
 """
 ##############################################################################################
-# divumwx_librewxr.py version 1.5.0
+# divumwx_librewxr.py version 1.5.1
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -69,7 +69,7 @@ except ImportError:  # running standalone
 
 log = logging.getLogger(__name__)
 
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 USER_AGENT = "DivumWX-radar/%s (WeeWX weather station; https://github.com/Millardiang/weewx-divumwx3-beta)" % VERSION
 DEFAULT_SERVER = "https://api.librewxr.net"
 ZOOM = 7                 # station-centred images ~190 km across at mid latitudes
@@ -340,6 +340,31 @@ def places_document(lat, lon, path=PLACES_FILE, now=None):
             "km": PLACES_KM, "credit": PLACES_CREDIT, "places": places_near(lat, lon, path=path)}
 
 
+def radar_json_path(config_dict):
+    """Where radar.json goes: the DivumWX web root (HTML_ROOT + site_root,
+    'divumwx'; HTML_ROOT itself if it already ends in it, as the installer
+    decides) + json_file."""
+    own = config_dict.get("DivumWXRadar", {})
+    html_root = config_dict.get("StdReport", {}).get("HTML_ROOT", "public_html")
+    weewx_root = config_dict.get("WEEWX_ROOT", ".")
+    if not os.path.isabs(html_root):
+        html_root = os.path.join(weewx_root, html_root)
+    site_root = str(own.get("site_root", "divumwx")).strip().strip("/")
+    if not site_root or os.path.basename(os.path.normpath(html_root)) == site_root:
+        site = os.path.normpath(html_root)
+    else:
+        site = os.path.join(html_root, site_root)
+    return os.path.join(site, own.get("json_file", "jsondata/radar.json"))
+
+
+def disabled_document(now=None):
+    """radar.json when LibreWXR is switched off: no frames, so the card,
+    the Radar page and the larger map's caller all use Windy."""
+    return {"generated": int(now if now is not None else time.time()), "enabled": False,
+            "frames": [], "frame_time": None,
+            "error": "LibreWXR is off ([DivumWXRadar] enable = false): the radar card shows Windy"}
+
+
 class LibreWXRService(StdService):
     """Writes jsondata/radar.json for the DivumWX radar card."""
 
@@ -348,18 +373,22 @@ class LibreWXRService(StdService):
         own = config_dict.get("DivumWXRadar", {})
         self.enabled = to_bool(own.get("enable", False))
         self._stop = threading.Event()
-        if not self.enabled:
-            log.debug("radar: [DivumWXRadar] enable is not true; not running")
-            return
-        html_root = config_dict.get("StdReport", {}).get("HTML_ROOT", "public_html")
-        weewx_root = config_dict.get("WEEWX_ROOT", ".")
-        if not os.path.isabs(html_root):
-            html_root = os.path.join(weewx_root, html_root)
-        site_root = str(own.get("site_root", "divumwx")).strip()
-        site = os.path.join(html_root, site_root) if site_root else html_root
-        self.json_file = os.path.join(site, own.get("json_file", "jsondata/radar.json"))
+        self.json_file = radar_json_path(config_dict)
         self.places_file = os.path.join(os.path.dirname(self.json_file), "places.json")
         self.places_at = 0
+        if not self.enabled:
+            # Switched back to Windy: a radar.json left from LibreWXR would
+            # keep the card on LibreWXR until it went stale (45 minutes), so
+            # say at once that it is off.
+            if os.path.exists(self.json_file):
+                try:
+                    write_json(self.json_file, disabled_document())
+                    log.info("radar: [DivumWXRadar] enable is not true; radar.json marked off (the card shows Windy)")
+                except Exception as e:
+                    log.warning("radar: could not mark %s off: %s", self.json_file, e)
+            else:
+                log.debug("radar: [DivumWXRadar] enable is not true; not running")
+            return
 
         def num(key, default, lo):
             try:

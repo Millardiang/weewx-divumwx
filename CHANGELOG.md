@@ -31,7 +31,16 @@
   CARTO basemaps key (a stored key is never shown; Enter keeps it). It
   warns when Pillow is missing and sets `[DivumWXRadar] enable`.
   New `tests/test_install_radar.py`.
-- New `bin/user/divumwx_librewxr.py` 1.5.0 (`LibreWXRService`, registered
+- Switching back to Windy takes effect at once: choosing windy in the
+  installer marks an existing `radar.json` off (no frames), and the
+  service (1.5.1), started with `enable = false`, does the same, so the
+  card, the Radar page and the larger map's link use Windy within a
+  minute instead of when the old `radar.json` went stale (45 minutes).
+  The installer reminds you to restart WeeWX (a WeeWX still running with
+  LibreWXR on keeps writing `radar.json`). The service now finds the web
+  folder as the installer does (an `HTML_ROOT` already ending in
+  `divumwx` is used as it is).
+- New `bin/user/divumwx_librewxr.py` 1.5.1 (`LibreWXRService`, registered
   by the installer): on its own thread it reads LibreWXR's radar and
   nowcast at the station (colour scheme 0: dBZ = (red & 127) - 32, the top
   bit marking snow; rain rate by Marshall-Palmer, Z = 200 R^1.6) and writes

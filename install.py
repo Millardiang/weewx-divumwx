@@ -13,9 +13,11 @@ This file's job:
 """
 
 import importlib.util
+import json
 import os
 import re
 import shutil
+import time
 
 import weewx  # for weewx.__version__
 import weecfg
@@ -1474,6 +1476,31 @@ def apply_radar_merge(cfg):
             section[key] = value
             added.append(key)
     return added
+
+
+def mark_radar_off(cfg, html_root, printer):
+    """Windy chosen: a radar.json left from LibreWXR would keep the card on
+    LibreWXR until it went stale (45 minutes), and a WeeWX not yet
+    restarted would keep writing it. Mark it off now (no frames: the card,
+    the Radar page and the larger map's caller use Windy); the restarted
+    service does the same. Returns True if a file was marked."""
+    rel = str(cfg.get('DivumWXRadar', {}).get('json_file', 'jsondata/radar.json') or 'jsondata/radar.json')
+    path = os.path.join(html_root, rel)
+    if not os.path.exists(path):
+        return False
+    doc = {'generated': int(time.time()), 'enabled': False, 'frames': [], 'frame_time': None,
+           'error': 'LibreWXR is off ([DivumWXRadar] enable = false): the radar card shows Windy'}
+    try:
+        tmp = path + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as fh:
+            json.dump(doc, fh)
+        os.replace(tmp, path)
+    except OSError as e:
+        printer.out(f"WARNING: couldn't mark {path} off ({e.strerror or e}); the card switches "
+                    "to Windy once WeeWX is restarted.", level=1)
+        return False
+    printer.out(f"Radar: LibreWXR off; {path} marked off, so the card shows Windy.", level=1)
+    return True
 
 
 DIVUMWX_RADAR_CHOICES = {
@@ -4584,7 +4611,9 @@ class DivumwxInstaller(ExtensionInstaller):
         apply_cloudcoverageoverride_merge(cfg, html_root=html_root)
 
         # --- Radar card: Windy or LibreWXR ([DivumWXRadar] enable) ---
-        configure_radar(cfg, printer)
+        if configure_radar(cfg, printer) == 'windy':
+            mark_radar_off(cfg, html_root, printer)
+        printer.out("Restart WeeWX for the radar choice to take effect.", level=1)
 
         # --- Weather warnings: MeteoAlarm or OpenWeatherMap ---
         printer.out("Weather warnings for the alert bar: 'meteoalarm' is MeteoAlarm "
