@@ -2301,9 +2301,15 @@ function renderHourlyD3(sys, cat){
     let min = 0, max = 1;
     if(vals.length){ min = Math.min(...vals); max = Math.max(...vals); }
     const isCloud = list.some(s => s.def.kind === 'cloud');
-    const isDistOrCount = list.some(s => s.def.kind === 'dist' || s.def.kind === 'count');
+    // quantities that can't be negative: never pad the axis below zero
+    // (a dry day's all-zero rain would otherwise get a -1..1 axis)
+    const ZERO_BASED   = ['rain','solar','uv','dist','count'];   // axis starts at 0
+    const NON_NEGATIVE = ['wind','humid','vpd', ...ZERO_BASED];  // axis never below 0
+    const zeroBased = list.every(s => ZERO_BASED.includes(s.def.kind) || s.def.type === 'bar');
+    const isNonNeg  = list.every(s => NON_NEGATIVE.includes(s.def.kind));
     if(isCloud){ min = 0; max = 100; }
-    else if(isDistOrCount){ min = Math.min(0, min); const pad = (max-min)*0.1 || 1; max += pad; }
+    else if(zeroBased && min >= 0){ min = 0; max += max*0.1 || 1; }
+    else if(isNonNeg){ const pad = (max-min)*0.1 || 1; min = Math.max(0, min - pad); max += pad; }
     else { const pad = (max-min)*0.1 || 1; min -= pad; max += pad; }
     return d3.scaleLinear().domain([min, max]).range([innerH, 0]).nice();
   }
