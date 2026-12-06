@@ -2165,6 +2165,24 @@ function baseSeries(defs){
   return [];
 }
 
+// y-axis range for a set of series. Quantities that can't be negative never
+// get an axis below zero (a dry day's all-zero rain, or a pollen-free day,
+// would otherwise be padded to a -1..1 axis).
+const Y_ZERO_BASED   = ['rain','solar','uv','dist','count','pollen','conc']; // axis starts at 0
+const Y_NON_NEGATIVE = ['wind','humid','vpd','gas', ...Y_ZERO_BASED];       // axis never below 0
+function yDomainFor(list, {bars=false}={}){
+  const vals = list.flatMap(s => s.values).filter(v => v != null);
+  let min = 0, max = 1;
+  if(vals.length){ min = Math.min(...vals); max = Math.max(...vals); }
+  if(list.some(s => s.def.kind === 'cloud')) return [0, 100];
+  const zeroBased = bars || list.every(s => Y_ZERO_BASED.includes(s.def.kind) || s.def.type === 'bar');
+  const nonNeg    = list.every(s => Y_NON_NEGATIVE.includes(s.def.kind));
+  if(zeroBased && min >= 0){ return [0, max + (max*0.1 || 1)]; }
+  const pad = (max-min)*0.1 || 1;
+  if(nonNeg) return [Math.max(0, min - pad), max + pad];
+  return [min - pad, max + pad];
+}
+
 function renderDailyD3(sys, cat, {trailingDays, historicalYear}={}){
   clearChartArea();
   const colors = chartColors();
@@ -2209,10 +2227,7 @@ function renderDailyD3(sys, cat, {trailingDays, historicalYear}={}){
 
   const x = d3.scalePoint().domain(d3.range(dates.length)).range([0, innerW]).padding(0.5);
 
-  const allVals = seriesData.flatMap(s => s.values).filter(v => v != null);
-  const yExtent = d3.extent(allVals.length ? allVals : [0,1]);
-  const yPad = (yExtent[1]-yExtent[0]) * 0.1 || 1;
-  const y = d3.scaleLinear().domain([yExtent[0]-yPad, yExtent[1]+yPad]).range([innerH, 0]).nice();
+  const y = d3.scaleLinear().domain(yDomainFor(seriesData, {bars: cat.dailyType === 'bar'})).range([innerH, 0]).nice();
 
   g.append('g').attr('class','d3-gridline').call(d3.axisLeft(y).tickSize(-innerW).tickFormat(''));
 
@@ -2297,15 +2312,7 @@ function renderHourlyD3(sys, cat){
   const axis1 = seriesData.filter(s => s.def.yAxisIndex === 1);
 
   function buildScale(list){
-    const vals = list.flatMap(s => s.values).filter(v => v != null);
-    let min = 0, max = 1;
-    if(vals.length){ min = Math.min(...vals); max = Math.max(...vals); }
-    const isCloud = list.some(s => s.def.kind === 'cloud');
-    const isDistOrCount = list.some(s => s.def.kind === 'dist' || s.def.kind === 'count');
-    if(isCloud){ min = 0; max = 100; }
-    else if(isDistOrCount){ min = Math.min(0, min); const pad = (max-min)*0.1 || 1; max += pad; }
-    else { const pad = (max-min)*0.1 || 1; min -= pad; max += pad; }
-    return d3.scaleLinear().domain([min, max]).range([innerH, 0]).nice();
+    return d3.scaleLinear().domain(yDomainFor(list)).range([innerH, 0]).nice();
   }
   const y0 = buildScale(axis0.length ? axis0 : seriesData);
   const y1 = axis1.length ? buildScale(axis1) : null;
