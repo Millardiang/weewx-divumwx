@@ -1,7 +1,7 @@
-# Welcome to the DivumWX skin for WeeWX Version 3.0.0β
+# Welcome to the DivumWX skin for WeeWX Version 3.0.0
 Copyright :copyright: 2026 Ian Millard and Sean Balfour, [GNU GENERAL PUBLIC LICENSE Version 3](https://github.com/Millardiang/weewx-divumwx/blob/main/license.txt)
  
-# What's new in DivumWX-3 (3.0.0β)
+# What's new in DivumWX-3 (3.0.0)
 DivumWX-3 is the brand name for the 3.x releases; the repository, extension and file names stay the same.
 * **Meteogram rebuilt** - the meteogram (temperature, precipitation, pressure and weather icons) drawn over the temperature and wind at altitudes, from the ground to 6,000 m. Pick the forecast model (it opens on your station's own) and 3, 5 or 7 days; hover for each hour's figures.
 * **Seasons for the seasonal background** - the installer now asks whether the background photo follows meteorological seasons (whole months, as before) or astronomical seasons (from the equinoxes and solstices).

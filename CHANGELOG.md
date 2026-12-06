@@ -1,3 +1,28 @@
+## 3.0.0 — 6 December 2026
+
+### Version 3.0.0
+- The first full DivumWX-3 release. `DIVUMWX_VERSION` is now `3.0.0`
+  (release tag `ver.3.0.0`); the dashboard footer, the `divumwf.html`
+  badge (1.0.13), the README title and the install guide say 3.0.0, and
+  the guide's download links point at `ver.3.0.0`.
+- Everything in 3.0.0β below is part of this release.
+- Moving from 2.x, or from a 3.0.0β install, needs the full installer
+  (not an update package); see the install guide.
+
+### Chart y-axes no longer go below zero (charts-d3.html 1.5.1)
+- **The cause:** both chart renderers padded every axis by a tenth of the
+  data's range each way, or by 1 when the data was flat. A dry day's
+  rain, all zeros, got an axis from -1 to 1; a pollen-free day, a calm
+  night's wind or a dark night's solar did the same, and a week, month or
+  year view could pad below zero too.
+- One `yDomainFor()` now sets the range for the 24-hour and the
+  Week/Month/Year views alike. Rain, pollen, air quality, solar, UV,
+  distance, lightning counts and any bar chart start at 0. Wind,
+  humidity, VPD and greenhouse gases can still zoom in, but never below
+  0. Temperature and pressure are padded both ways as before.
+- Cloud cover keeps its fixed 0-100 axis, now in the Week/Month/Year
+  views as well.
+
 ## 3.0.0β — 30 November 2026
 
 ### Version 3.0.0β
