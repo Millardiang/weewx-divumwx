@@ -1,3 +1,26 @@
+## Unreleased
+
+### LibreWXR radar removed: the radar card is Windy only (cardsBundleNew.js 1.31.0, cardWindyRadar 3.0.0, radar.html 1.1.0)
+- The LibreWXR radar source is gone. The Radar card, its strip on the
+  dashboard and the menu's Radar page always show Windy
+  (`modalWindyRadar.html`).
+- Removed: `bin/user/divumwx_librewxr.py` (`LibreWXRService`),
+  `bin/user/divumwx_places.tsv.gz`, `divumwx/modalLibreRadar.html`,
+  `divumwx/js/leaflet-1.9.4/`, `divumwx/js/borders.json`,
+  `tools/build_borders.py`, `tools/build_places.py`, and the tests
+  `test_librewxr.py`, `test_radar_wind.py`, `test_places.py` and
+  `test_install_radar.py`.
+- The installer no longer asks "Radar card: windy or librewxr?" or for a
+  CARTO key. On an upgrade it removes what LibreWXR left: the
+  `user.divumwx_librewxr.LibreWXRService` entry in
+  `[Engine][[Services]] data_services`, the `[DivumWXRadar]` section,
+  `divumwx_librewxr.py` and `divumwx_places.tsv.gz` in `bin/user`, and
+  `jsondata/radar.json`, `wind.json` and `places.json`. The old map pages
+  and Leaflet are pruned like any other retired frontend file.
+- The radar card is hidden in minimal mode again, like the other map
+  cards (there is no nowcast to show).
+- The LibreWXR-only phrases are removed from every language file.
+
 ## 3.0.0 — 6 December 2026
 
 ### Version 3.0.0

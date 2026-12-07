@@ -1,15 +1,12 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# radar.html version 1.0.0
+# radar.html version 1.1.0
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 #
 #  DivumWX-3 Radar page (the menu's "Radar"): the radar map filling the
-#  page under the menu. With LibreWXR in use (jsondata/radar.json fresh,
-#  as the Radar card decides) it is modalLibreRadar.html?page=1, with its
-#  layers, colour schemes, timeline and warnings; otherwise the Windy map,
-#  modalWindyRadar.html. Both update themselves as new radar arrives.
+#  page under the menu: the Windy map, modalWindyRadar.html.
 ##############################################################################################
 -->
 <html lang="en" data-bs-theme="light">
@@ -59,35 +56,24 @@ body{ background:var(--bs-body-bg); color:var(--bs-body-color); font-family:var(
 <script src="siteHeader.js?v=1.2.1"></script>
 <script>
 (function(){
-  // The same rule as the Radar card: LibreWXR while radar.json has frames
-  // and its latest frame is under 45 minutes old, else Windy.
-  var RADAR_JSON_URL = './jsondata/radar.json';
-  var RADAR_STALE_MS = 45 * 60 * 1000;
   var holder = document.getElementById('radarPage');
   var frame = null;
 
-  function usable(r){
-    return !!(r && r.frames && r.frames.length && r.frame_time &&
-              Date.now() - r.frame_time * 1000 < RADAR_STALE_MS);
-  }
   function fit(){
     if (!frame) return;
     var top = frame.getBoundingClientRect().top + window.scrollY;
     frame.style.height = Math.max(420, window.innerHeight - top - 8) + 'px';
   }
-  function show(libre){
+  function show(){
     frame = document.createElement('iframe');
     frame.className = 'radar-page-frame';
     frame.title = 'Radar';
-    frame.src = libre ? 'modalLibreRadar.html?page=1' : 'modalWindyRadar.html';
-    if (!libre) frame.style.minHeight = '780px';      // the Windy page has a fixed-height map
+    frame.src = 'modalWindyRadar.html';
+    frame.style.minHeight = '780px';      // the Windy page has a fixed-height map
     holder.appendChild(frame);
     fit();
   }
-  fetch(RADAR_JSON_URL + '?_=' + Date.now(), { cache: 'no-store' })
-    .then(function(r){ return r.ok ? r.json() : null; })
-    .then(function(j){ show(usable(j)); })
-    .catch(function(){ show(false); });
+  show();
   window.addEventListener('resize', fit);
   // the menu above is loaded after this runs; its height moves the map down
   if ('ResizeObserver' in window) new ResizeObserver(fit).observe(document.querySelector('.site-navbar-include'));

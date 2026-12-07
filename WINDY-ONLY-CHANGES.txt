@@ -1,0 +1,46 @@
+DivumWX 3.0.0 - LibreWXR removed, radar is Windy only
+======================================================
+
+This zip holds only the files that changed (41) or are new (1), at their
+repo paths. Copy them over the matching files.
+
+Files to DELETE (removed by this change)
+----------------------------------------
+  bin/user/divumwx_librewxr.py
+  bin/user/divumwx_places.tsv.gz
+  divumwx/modalLibreRadar.html
+  divumwx/js/borders.json
+  divumwx/js/leaflet-1.9.4/          (whole folder)
+  tests/test_install_radar.py
+  tests/test_librewxr.py
+  tests/test_places.py
+  tests/test_radar_wind.py
+  tools/build_borders.py
+  tools/build_places.py
+
+
+Updating a live station by hand (without running the installer)
+---------------------------------------------------------------
+Copy these to the station:
+  divumwx/cardsBundleNew.js, index.html, radar.html -> HTML_ROOT/divumwx/
+  skins/DivumWX/lang/*.conf                        -> WeeWX's skins/DivumWX/lang/
+  install.py, README.md, README.txt, CHANGELOG.md  -> next to weewx.conf
+
+Delete from the station:
+  bin/user/divumwx_librewxr.py, bin/user/divumwx_places.tsv.gz
+  (and any bin/user/__pycache__/divumwx_librewxr.*.pyc)
+  HTML_ROOT/divumwx/modalLibreRadar.html
+  HTML_ROOT/divumwx/js/borders.json, HTML_ROOT/divumwx/js/leaflet-1.9.4/
+  HTML_ROOT/divumwx/jsondata/radar.json, wind.json, places.json
+
+IMPORTANT - edit weewx.conf before restarting WeeWX:
+  1. In [Engine] [[Services]] data_services, remove
+         user.divumwx_librewxr.LibreWXRService
+     WeeWX will NOT start if it is still listed after the file is deleted.
+  2. Delete the whole [DivumWXRadar] section, if there is one.
+
+Then restart WeeWX, and hard-refresh the browser (the bundle is now
+cardsBundleNew.js?v=1.31.0).
+
+(Running the full installer instead does all of the deleting and the
+weewx.conf edits automatically.)
