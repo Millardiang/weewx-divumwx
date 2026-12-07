@@ -1447,94 +1447,100 @@ def apply_cloudcoverageoverride_merge(cfg, html_root=None):
     return report
 
 
-# [DivumWXRadar]: LibreWXR radar nowcast (bin/user/divumwx_librewxr.py).
-# Off until the station owner sets enable = true; the defaults are written
-# so the settings are there to find. Existing values are never changed.
-DIVUMWX_RADAR_DEFAULTS = (
-    ('enable', 'false'),
-    ('server', 'https://api.librewxr.net'),
-    ('poll_interval', '300'),
-    ('rain_dbz', '15'),
-    ('colour_scheme', '2'),
-    # Empty: OpenStreetMap's map. A free key from carto.com/basemaps/apikey
-    # gives CARTO's dark/light map.
-    ('carto_key', ''),
-    # The base map's brightness (a Windy-style slate map); 1 = as designed.
-    ('map_brightness', '1'),
-    # The larger map's wind: fetched here from Open-Meteo once an hour into
-    # jsondata/wind.json, so visitors' browsers make no Open-Meteo calls.
-    # Each fetch costs grid x grid of Open-Meteo's free calls (10000 a day,
-    # counted per internet address): 13 -> 169 an hour, about 4000 a day.
-    ('wind_model', 'true'),
-    ('wind_model_every', '3600'),
-    ('wind_model_grid', '13'),
-    ('wind_model_km', '900'),
-)
-
-
-def apply_radar_merge(cfg):
-    """Mutates cfg['DivumWXRadar'] in place, adding any missing default.
-    Returns the keys added."""
-    section = cfg.setdefault('DivumWXRadar', {})
-    added = []
-    for key, value in DIVUMWX_RADAR_DEFAULTS:
-        if key not in section:
-            section[key] = value
-            added.append(key)
-    return added
-
-
-DIVUMWX_RADAR_CHOICES = {
-    'windy': 'Windy (windy.com) radar map -- nothing to set up',
-    'librewxr': 'LibreWXR (librewxr.net, by Joshua Kimsey) -- radar, a 60-minute rain '
-                'nowcast at the station, satellite, wind and warnings, on a Windy-style map',
+# The LibreWXR radar (3.0.0) is removed: the radar card is Windy only.
+# What an install of it left behind -- the service registration
+# (DIVUMWX_OBSOLETE_SERVICES), the [DivumWXRadar] section, the service's
+# files in bin/user and the JSON files it wrote -- is cleaned up here.
+# Frontend pages (modalLibreRadar.html, js/leaflet-1.9.4/, js/borders.json)
+# go through the manifest like any other retired file.
+DIVUMWX_RETIRED_RADAR_SECTION = 'DivumWXRadar'
+# bin/user file -> text only DivumWX's copy contains (a station owner's own
+# file of the same name is never removed)
+DIVUMWX_RETIRED_USER_FILES = {
+    'divumwx_librewxr.py': 'LibreWXRService',
+    'divumwx_places.tsv.gz': None,     # binary; the name is DivumWX's own
 }
+DIVUMWX_RETIRED_JSONDATA_FILES = ('radar.json', 'wind.json', 'places.json')
 
 
-def configure_radar(cfg, printer, ask=None, pillow_available=None):
-    """The radar card's source, from the installer's questions, asked every
-    run like the page background: Enter keeps the current choice ('windy'
-    on a fresh install). LibreWXR then asks for an optional CARTO basemaps
-    key: a stored key is never shown, and Enter keeps it. Every other
-    [DivumWXRadar] value is left as it is. Returns 'windy' or 'librewxr'.
+def _divumwx_user_dir(cfg, engine):
+    """WeeWX's bin/user folder: the engine's USER_DIR (WeeWX 5), else
+    WEEWX_ROOT + USER_ROOT from weewx.conf. None if it can't be found."""
+    root_dict = getattr(engine, 'root_dict', None) or {}
+    user_dir = root_dict.get('USER_DIR')
+    if not user_dir:
+        weewx_root = root_dict.get('WEEWX_ROOT') or cfg.get('WEEWX_ROOT')
+        if weewx_root:
+            user_dir = os.path.join(weewx_root, cfg.get('USER_ROOT', os.path.join('bin', 'user')))
+    return user_dir if user_dir and os.path.isdir(user_dir) else None
 
-    ask(question, default, options) -> answer; options None for free text.
-    """
-    if ask is None:
-        def ask(question, default, options):
-            return weecfg.prompt_with_options(question, default=default, options=options)
-    if pillow_available is None:
-        pillow_available = _module_available('PIL')
-    apply_radar_merge(cfg)
-    section = cfg['DivumWXRadar']
-    current = 'librewxr' if _bool_answer(section.get('enable')) == 'y' else 'windy'
 
-    printer.out("Radar card options:", level=1)
-    for code, label in DIVUMWX_RADAR_CHOICES.items():
-        printer.out(f"  {code}: {label}", level=1)
-    choice = ask("Radar card: windy or librewxr?", current, list(DIVUMWX_RADAR_CHOICES))
-    choice = choice if choice in DIVUMWX_RADAR_CHOICES else current
-    section['enable'] = 'true' if choice == 'librewxr' else 'false'
-    if choice != 'librewxr':
-        return choice
+def remove_librewxr_radar_from_conf(engine):
+    """For update packages, which otherwise leave weewx.conf alone: removes
+    only the LibreWXR radar (its data_services entry and [DivumWXRadar])
+    and its leftover files. Returns True if weewx.conf changed, so WeeWX
+    saves it (with a backup)."""
+    cfg, printer = engine.config_dict, engine.printer
+    service = 'user.divumwx_librewxr.LibreWXRService'
+    had_service = service in as_list(
+        cfg.get('Engine', {}).get('Services', {}).get('data_services', []))
+    remove_obsolete_services(cfg, printer, obsolete={'data_services': [service]})
+    had_section = DIVUMWX_RETIRED_RADAR_SECTION in cfg
+    try:
+        html_root = resolve_divumwx_html_root(cfg, engine.root_dict['WEEWX_ROOT'])
+    except Exception:
+        html_root = None
+    remove_librewxr_radar(cfg, printer, user_dir=_divumwx_user_dir(cfg, engine), html_root=html_root)
+    return bool(had_service or had_section)
 
-    if not pillow_available:
-        printer.out("WARNING: LibreWXR's rain nowcast needs the Python package Pillow, which isn't "
-                    "installed: install it (e.g. 'pip install Pillow' in WeeWX's Python) and restart "
-                    "WeeWX. Until then the card shows Windy.", level=1)
-    printer.out("The LibreWXR map is drawn on CARTO's dark map when you give a CARTO basemaps key "
-                "(free at carto.com/basemaps -- limit it to your site's address); without one it "
-                "uses OpenStreetMap's map.", level=1)
-    has_key = bool(str(section.get('carto_key', '') or '').strip())
-    if has_key:
-        raw = ask("CARTO basemaps key (one is already configured -- press Enter to keep it, "
-                  "or paste a new one)", '', None)
-    else:
-        raw = ask("CARTO basemaps key (leave blank for OpenStreetMap)", '', None)
-    raw = (raw or '').strip()
-    if raw:
-        section['carto_key'] = raw
-    return choice
+
+def remove_librewxr_radar(cfg, printer, user_dir=None, html_root=None):
+    """Removes what the LibreWXR radar left: the [DivumWXRadar] section,
+    bin/user/divumwx_librewxr.py (and its compiled copy) and
+    divumwx_places.tsv.gz, and jsondata/radar.json, wind.json, places.json.
+    The service entry itself is removed by remove_obsolete_services().
+    Returns the list of things removed."""
+    removed = []
+    if DIVUMWX_RETIRED_RADAR_SECTION in cfg:
+        del cfg[DIVUMWX_RETIRED_RADAR_SECTION]
+        removed.append(f"[{DIVUMWX_RETIRED_RADAR_SECTION}]")
+
+    def _remove(path, label):
+        try:
+            os.remove(path)
+            removed.append(label)
+        except OSError as e:
+            printer.out(f"WARNING: couldn't remove the old LibreWXR file {path}: {e}", level=1)
+
+    if user_dir and os.path.isdir(user_dir):
+        for name, marker in DIVUMWX_RETIRED_USER_FILES.items():
+            path = os.path.join(user_dir, name)
+            if not os.path.isfile(path) or os.path.islink(path):
+                continue
+            if marker is not None:
+                try:
+                    with open(path, encoding='utf-8', errors='replace') as fh:
+                        if marker not in fh.read():
+                            continue
+                except OSError:
+                    continue
+            _remove(path, f"bin/user/{name}")
+        cache = os.path.join(user_dir, '__pycache__')
+        if os.path.isdir(cache):
+            for name in sorted(os.listdir(cache)):
+                if name.startswith('divumwx_librewxr.') and name.endswith('.pyc'):
+                    _remove(os.path.join(cache, name), f"bin/user/__pycache__/{name}")
+
+    if html_root:
+        for name in DIVUMWX_RETIRED_JSONDATA_FILES:
+            path = os.path.join(html_root, 'jsondata', name)
+            if os.path.isfile(path) and not os.path.islink(path):
+                _remove(path, f"jsondata/{name}")
+
+    if removed:
+        printer.out("Removed the retired LibreWXR radar (the radar card uses Windy): "
+                    + ", ".join(removed), level=1)
+    return removed
 
 
 DIVUMWX_WEATHERAPI_ALERTS_API_TYPE = 'openweather'
@@ -3253,7 +3259,7 @@ def copy_divumwx_frontend(source_dir, dest_dir, printer):
     A file or folder that can't be written (permissions, a full disk) no
     longer stops the copy: every other file is still copied, and the ones
     that failed are listed at the end with how to fix it -- a copy that
-    stopped part-way used to leave new folders (js/leaflet-1.9.4/) missing
+    stopped part-way used to leave new folders missing
     while the pages that need them were already updated.
 
     Returns the list of copied paths relative to dest_dir ('/'-separated),
@@ -3693,7 +3699,9 @@ def strip_astro_nav_links(html_root, printer):
 # already-configured weewx.conf unless explicitly stripped out.
 DIVUMWX_OBSOLETE_SERVICES = {
     'prep_services': ['user.skyfieldalmanac.SkyfieldService', 'user.skymapalmanac.SkymapService'],
-    'data_services': ['user.skyfieldalmanac.LiveService', 'user.moonimage.MoonService'],
+    'data_services': ['user.skyfieldalmanac.LiveService', 'user.moonimage.MoonService',
+                      # LibreWXR radar, removed after 3.0.0
+                      'user.divumwx_librewxr.LibreWXRService'],
     'report_services': ['user.loopdata.LoopData'],
 }
 
@@ -3745,8 +3753,6 @@ DIVUMWX_DATA_SERVICES = ['user.divumwx.SkyfieldLoopData', 'user.divumwx.DataInje
                          'user.divumwx.TimelapseService',
                          'user.divumwx_boltek.BoltekLightningService',
                          'user.divumwx_meteoalarm.MeteoalarmService',
-                         # Idle until [DivumWXRadar] enable = true.
-                         'user.divumwx_librewxr.LibreWXRService',
                          # Idle until [DivumWXVisitors] api_token is set.
                          'user.divumwx_visitors.VisitorsService']
 DIVUMWX_XTYPE_SERVICES = ['user.divumwx.AirDensityService', 'user.divumwx.vpdService',
@@ -4301,9 +4307,6 @@ class DivumwxInstaller(ExtensionInstaller):
                     'bin/user/divumwx_cards.py',
                     'bin/user/divumwx_boltek.py',
                     'bin/user/divumwx_meteoalarm.py',
-                    'bin/user/divumwx_librewxr.py',
-                    # town names near the station for the radar maps (GeoNames, CC BY 4.0)
-                    'bin/user/divumwx_places.tsv.gz',
                     'bin/user/divumwx_visitors.py',
                     'bin/user/divumwx_onthisday.py',
                     'bin/user/divumwx_version.py',
@@ -4456,8 +4459,10 @@ class DivumwxInstaller(ExtensionInstaller):
         """
         if self._update is not None:
             apply_update_package(self._update, self._extension_dir, self._update_files, engine)
-            # weewx.conf's DivumWX settings are left as they are.
-            return False
+            # weewx.conf's DivumWX settings are left as they are -- except the
+            # retired LibreWXR radar, whose service module is gone: left in
+            # data_services it would stop WeeWX from starting.
+            return remove_librewxr_radar_from_conf(engine)
 
         cfg = engine.config_dict
         printer = engine.printer
@@ -4591,8 +4596,8 @@ class DivumwxInstaller(ExtensionInstaller):
 
         apply_cloudcoverageoverride_merge(cfg, html_root=html_root)
 
-        # --- Radar card: Windy or LibreWXR ([DivumWXRadar] enable) ---
-        configure_radar(cfg, printer)
+        # --- Radar card: Windy only; clear out the retired LibreWXR radar ---
+        remove_librewxr_radar(cfg, printer, user_dir=_divumwx_user_dir(cfg, engine), html_root=html_root)
 
         # --- Weather warnings: MeteoAlarm or OpenWeatherMap ---
         printer.out("Weather warnings for the alert bar: 'meteoalarm' is MeteoAlarm "

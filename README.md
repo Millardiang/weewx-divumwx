@@ -6,7 +6,6 @@ DivumWX-3 is the brand name for the 3.x releases; the repository, extension and 
 * **Meteogram rebuilt** - the meteogram (temperature, precipitation, pressure and weather icons) drawn over the temperature and wind at altitudes, from the ground to 6,000 m. Pick the forecast model (it opens on your station's own) and 3, 5 or 7 days; hover for each hour's figures.
 * **Seasons for the seasonal background** - the installer now asks whether the background photo follows meteorological seasons (whole months, as before) or astronomical seasons (from the equinoxes and solstices).
 * **On This Day page** - today's date and the current month in every year of your station's records: the warmest, coldest, wettest and windiest years, the highest and lowest temperature and pressure with the date and time they were set, and the warmest and coldest single days of the month. Today's and this month's figures sit alongside, ranked against every year, with a "provisional record" badge when one is on course to be beaten. Charts show each year's temperature range (coloured by its mean) and rainfall. A date picker shows any day in your station's history the same way, with "Record" badges for the years that hold them; links to a date (`onthisday.html?date=2017-11-22`) can be shared. In the menu between Records and Astronomy. Needs the full installer once (it adds the page's data file to `weewx.conf`).
-* **LibreWXR radar, as an alternative to Windy** - the installer asks which radar the Radar card shows. [LibreWXR](https://github.com/JoshuaKimsey/LibreWXR) (by Joshua Kimsey) gives radar from the national weather services and a 60-minute nowcast, on a Windy-style map: white coastlines and borders, place names in Arial, and Open-Meteo's wind drawn as Windy draws it (speed colours with white streaks), off until a visitor turns it on; your station fetches that wind once an hour, so visitors' browsers make no Open-Meteo calls. It also shows your station's own wind as an arrow at the pin. New radar appears by itself as it arrives. Click the stretched card, or choose Radar in the menu, to open a larger map with satellite, wind, rain motion, storm cells, lightning, warnings and radar coverage layers, 15 colour schemes and a brightness slider. In minimal mode the card shows minutes until rain (or until dry), with the last and next hour as bars. An optional free CARTO key gives the darker CARTO map; without one it uses OpenStreetMap. Needs Pillow and the full installer once.
 * **Sparklines on the minimal cards** - a 24-hour trend line under each minimal card's range bar (hourly bars for rain, a scatter for wind direction), and a moon line on the Solar Dial.
 * **Installer** - if some dashboard files can't be written (for example, ones owned by root from an earlier `sudo` install), it copies all the rest and lists the ones that failed. Files it copies get the install time, so a WeeWX FTP upload to a separate web host sends them.
 
@@ -109,7 +108,7 @@ DivumWX-3 is the brand name for the 3.x releases; the repository, extension and 
 * Lightning: a standard lightning card, or a Boltek (NexStorm) card with its own database, a live strike map and chart and records, plus a live map of the Blitzortung.org network.
 * Solar Energy and Solar Energy Flow cards for SolarAssistant subscribers.
 * DivumWX's extra data kept in its own database (divumwx_extras.sdb); WeeWX's own database is never changed.
-* Precipitation radar from Windy or LibreWXR (with a 60-minute rain nowcast, satellite, wind and warnings), and a live Equal Earth earthquake map.
+* Precipitation radar from Windy, and a live Equal Earth earthquake map.
 * Monthly and yearly climate reports with colour-coded temperatures.
 * Toggle between themes - Auto (day and night - default), Light or Dark. The dark and light themes are inspired by John Kline's styling of his Celestial Live and Skyfield extensions.
 * Up to four webcam cards, each live 24 hours or from sunrise to sunset.
@@ -194,8 +193,6 @@ DivumWX-3 is the brand name for the 3.x releases; the repository, extension and 
 * OpenWeather for global weather alerts.
 * MeteoAlarm and EUMETNET, and the national weather services that contribute to them, for European weather warnings. The MeteoAlarm integration is built from weewx-meteoalarm, which was inspired by Ken True's get-meteoalarm-warning-inc.php (saratoga-weather.org) and adapted with permission from Wim van der Kuil's wrnWarningEU-CAP.php (pwsdashboard.com).
 * Windy for the precipitation radar.
-* Joshua Kimsey for LibreWXR (AGPL-3.0; public server data CC BY 4.0), the radar, nowcast, satellite and warnings behind the LibreWXR radar card, and the national radar services and NOAA it draws on.
-* CARTO and OpenStreetMap contributors for the radar maps' base maps, GeoNames (CC BY 4.0) for their place names, and Leaflet (BSD-2) for the map library.
 * USGS for the earthquake feed.
 * Boltek and Astrogenic (NexStorm) for lightning detection data.
 * Blitzortung.org and its volunteer station operators for the live lightning network data.

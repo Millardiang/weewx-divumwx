@@ -551,17 +551,14 @@ body.dark .card-expand-iframe { color-scheme: dark; }
    their content (forecast, sky, maps, webcams, the power flow, batteries)
    and the Moon phase (the Solar Dial gives the Sun and Moon) are hidden, open
    (expanded) or not; the rest show their main value large
-   in place of their graphic (minimalHero.js in cardsBundleNew.js). The radar
-   card stays when it has LibreWXR's nowcast to show (mm-radar-ready); the
-   card puts the same class on its strip (the row holding it, which carries
-   the same data-card-id). */
+   in place of their graphic (minimalHero.js in cardsBundleNew.js). */
 body.minimal-mode .wrapper > [data-card-id="cardForecast"],
 body.minimal-mode .wrapper > [data-card-id="cardEarthDaylight"],
 body.minimal-mode .wrapper > [data-card-id="cardMoonPhase"],
 body.minimal-mode .wrapper > [data-card-id="cardGeocentric"],
 body.minimal-mode .wrapper > [data-card-id="cardSolarEnergyFlow"],
 body.minimal-mode .wrapper > [data-card-id="cardStationImage"],
-body.minimal-mode .wrapper > [data-card-id="cardWindyRadar"]:not(.mm-radar-ready),
+body.minimal-mode .wrapper > [data-card-id="cardWindyRadar"],
 body.minimal-mode .wrapper > [data-card-id="cardEcowittBatteries"],
 body.minimal-mode .wrapper > [data-card-id^="cardWebcam"] {
   display: none !important;
@@ -1312,6 +1309,6 @@ window.addEventListener('load', updateFooterVisibility);
 <script src="js/d3.7.9.0.min.js"></script>
 <script src="js/d3-geo-projection.4.0.0.min.js"></script>
 <script src="js/topojson.3.0.2.min.js"></script>
-<script src="cardsBundleNew.js?v=1.30.0"></script>
+<script src="cardsBundleNew.js?v=1.31.0"></script>
 </body>
 </html>
