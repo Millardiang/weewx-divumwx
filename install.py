@@ -2270,10 +2270,9 @@ DIVUMWX_NEW_OPTIONAL_CARDS = [
 DIVUMWX_OPTIONAL_CARD_NOTES = {
     'cardIndoorTemp': '(indoor temperature, needs an indoor sensor)',
     'cardSoil': ('(soil moisture, temperature and EC from an Ecowitt WH52; it reads soilMoist1, '
-                 'soilTemp1 and soilEC1 -- EC is kept in DivumWX\'s extras database -- set '
-                 '[DivumWXCards] soil_channels (e.g. 1, 2) and soil_names in weewx.conf for other '
-                 'or more sensors -- with more than one, the card shows their channel numbers '
-                 'to switch between them)'),
+                 'soilTemp1 and soilEC1 -- EC is kept in DivumWX\'s extras database -- '
+                 'you\'ll be asked next for your sensors\' channels; with more than one, the card '
+                 'shows their channel numbers to switch between them)'),
     'cardEcowittBatteries': '(battery state of your Ecowitt sensors, from weewx-ecowittGateway)',
     'cardSolarEnergy': '(only for SolarAssistant subscribers)',
     'cardSolarEnergyFlow': '(only for SolarAssistant subscribers)',
@@ -2996,6 +2995,79 @@ def ask_hp10_once(cfg, ask_yes, ask_host, printer, site_root, tester=test_hp10_c
     printer.out("Webcam 1 is the HP10: WeeWX saves its picture to %s every %s seconds "
                 "(also the timelapse's source)." % (image, cfg[DIVUMWX_HP10_SECTION]['interval']), level=1)
     return host
+
+
+# Soil card: which WH51/WH52 channels to show. With more than one, the card's
+# title bar has a number for each to switch between them. Asked once when the
+# Soil card is shown and [DivumWXCards] soil_channels (or the older
+# soil_channel) isn't set; the answer is recorded there, so it isn't asked
+# again. The default is the channels reporting in DivumWX's loop.json.
+DIVUMWX_SOIL_MAX_SENSORS = 8
+
+
+def soil_channels_in_loop(cfg):
+    """Channels with a soilMoist<n> value in DivumWX's loop.json, ascending
+    ([] when there's no loop.json yet, e.g. a first install)."""
+    doc = _read_json_file((cfg.get('LiveData') or {}).get('json_file') or '')
+    if isinstance(doc, dict) and isinstance(doc.get('observations'), dict):
+        doc = doc['observations']
+    found = set()
+    for k, v in (doc.items() if isinstance(doc, dict) else []):
+        m = re.match(r'^soilMoist(\d{1,2})$', str(k))
+        if not m or not 1 <= int(m.group(1)) <= 16:
+            continue
+        try:
+            float(v)
+        except (TypeError, ValueError):
+            continue
+        found.add(int(m.group(1)))
+    return sorted(found)
+
+
+def parse_soil_channels(answer):
+    """'1, 2 3' -> [1, 2, 3]; None if any part isn't a channel 1-16.
+    Duplicates dropped, at most DIVUMWX_SOIL_MAX_SENSORS kept."""
+    out = []
+    for part in re.split(r'[,\s]+', str(answer or '').strip()):
+        if not part:
+            continue
+        if not part.isdigit() or not 1 <= int(part) <= 16:
+            return None
+        if int(part) not in out:
+            out.append(int(part))
+    return out[:DIVUMWX_SOIL_MAX_SENSORS] or None
+
+
+def ask_soil_channels_once(cfg, prompt, printer, detected=None):
+    """The Soil card's channels and names. prompt(question, default) -> str.
+    Returns the channels recorded, or None if not asked."""
+    dc = cfg.get('DivumWXCards', {})
+    cards = dc.get('enabled_cards') or []
+    cards = [cards] if isinstance(cards, str) else list(cards)
+    if 'cardSoil' not in cards or dc.get('soil_channels') or dc.get('soil_channel'):
+        return None
+    if detected is None:
+        detected = soil_channels_in_loop(cfg)
+    default = ', '.join(str(c) for c in (detected or [1])[:DIVUMWX_SOIL_MAX_SENSORS])
+    printer.out("Soil card: your WH51/WH52 soil sensors' channel numbers (as in the Ecowitt app). "
+                "With more than one, the card shows the numbers in its title bar to switch "
+                "between them%s." % (" (reporting now: %s)" % default if detected else ''), level=1)
+    chans = None
+    for _ in range(3):
+        chans = parse_soil_channels(prompt("Soil sensor channels, e.g. 1 or 1, 2, 3", default))
+        if chans:
+            break
+        printer.out("Give channel numbers from 1 to 16, separated by commas.", level=1)
+    chans = chans or [1]
+    names = []
+    if len(chans) > 1:
+        for c in chans:
+            names.append(str(prompt("Name for soil sensor %d (e.g. Vegetable bed; blank for "
+                                    "'Channel %d')" % (c, c), None) or '').strip().replace(',', ' ')[:32])
+    dc['soil_channels'] = [str(c) for c in chans] if len(chans) > 1 else str(chans[0])
+    if any(names):
+        dc['soil_names'] = [n or 'Channel %d' % c for c, n in zip(chans, names)]
+    return chans
 
 
 def apply_new_default_cards(cfg):
@@ -5043,6 +5115,12 @@ class DivumwxInstaller(ExtensionInstaller):
         solar_watts = ask_solar_array_once(cfg, lambda q: weecfg.prompt_with_options(q))
         if solar_watts:
             printer.out("Solar array: %d W ([DivumWXCards] %s)." % (solar_watts, DIVUMWX_SOLAR_ARRAY_KEY), level=1)
+        # Soil card shown and its channels not set yet: ask once.
+        soil = ask_soil_channels_once(
+            cfg, lambda q, d: weecfg.prompt_with_options(q, default=d), printer)
+        if soil:
+            printer.out("Soil sensors: channel%s %s ([DivumWXCards] soil_channels)."
+                        % ('s' if len(soil) > 1 else '', ', '.join(str(c) for c in soil)), level=1)
         # Ecowitt WittCam HP10: asked once when the webcam card is shown.
         # Before the webcam questions: with it, webcam 1 is the HP10.
         ask_hp10_once(

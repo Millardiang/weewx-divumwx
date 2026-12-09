@@ -1,6 +1,6 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.31.0
+# cardsBundleNew.js version 1.32.0
 ##############################################################################################
 */
 
@@ -14245,7 +14245,7 @@ try {
 try {
 /*
 ##############################################################################################
-# cardSoil.js version 1.3.0
+# cardSoil.js version 1.4.0
 #  Copyright (C) 2026 Ian Millard
 #  GPLv3
 ##############################################################################################
@@ -14261,6 +14261,11 @@ try {
 // archive.json "soil", keyed by channel. With more than one sensor the
 // channel numbers sit in the title bar: click one to show that sensor (the
 // choice is remembered, and the expanded chart follows it).
+// 1.4.0: a sensor that reports in loop.json (soilMoist<n> with a value) but
+// isn't in soil_channels is shown too, with its number in the title bar, so
+// the numbers appear without editing weewx.conf. Its highs and lows are from
+// the page's live readings only, and the chart has its history only once
+// its channel is in [DivumWXCards] soil_channels (the installer asks).
 // Temperatures in loop.json and archive.json are degree_C, EC in uS/cm.
 // Until there are any soil figures at all (no WH52 yet, or its fields not
 // found), it shows sample data, labelled as such, so its look can be seen.
@@ -14329,7 +14334,8 @@ try {
       var b = document.createElement('button');
       b.type = 'button';
       b.textContent = sn.channel;
-      b.title = sn.name || (T('Channel') + ' ' + sn.channel);
+      b.title = (sn.name || (T('Channel') + ' ' + sn.channel)) +
+        (sn.detected ? ' (' + T('found in the live data') + ')' : '');
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.style.cssText = 'all:unset;cursor:pointer;min-width:13px;height:13px;line-height:13px;padding:0 3px;box-sizing:border-box;' +
         'border-radius:7px;text-align:center;font-size:8px;font-weight:600;font-family:inherit;' +
@@ -14626,11 +14632,29 @@ try {
 
   // the sensors archive.json lists ({"sensors":[...]}, or one sensor as it
   // was before 3.0.0's channels), and each one's figures
-  function readSensors(arch){
+  function readSensors(arch, loop){
     var ms = arch.meta && arch.meta.soil;
     var list = ms && Array.isArray(ms.sensors) ? ms.sensors : (ms && ms.moisture ? [ms] : []);
     if (!list.length) list = [{ channel: 1, moisture: 'soilMoist1', temp: 'soilTemp1', ec: 'soilEC1', name: null }];
-    return list.map(function(f, k){ return { channel: f.channel != null ? f.channel : k + 1, moisture: f.moisture, temp: f.temp, ec: f.ec, name: f.name || null }; });
+    list = list.map(function(f, k){ return { channel: f.channel != null ? f.channel : k + 1, moisture: f.moisture, temp: f.temp, ec: f.ec, name: f.name || null }; });
+    return list.concat(liveSensors(list, loop));
+  }
+  // Sensors reporting in loop.json that soil_channels doesn't list: a
+  // soilMoist<n> with a value (moisture is what every WH51/WH52 sends, so
+  // a soilTemp<n> from some other probe doesn't count). Remembered once
+  // seen, so a missed packet doesn't take a number away.
+  var liveSeen = {};
+  function liveSensors(list, loop){
+    var o = (loop && loop.observations) || {};
+    var used = {};
+    list.forEach(function(f){ used['ch' + f.channel] = 1; used[f.moisture] = 1; });
+    Object.keys(o).forEach(function(k){
+      var m = /^soilMoist(\d{1,2})$/.exec(k);
+      if (m && num(o[k]) !== null && +m[1] >= 1 && +m[1] <= 16) liveSeen[+m[1]] = 1;
+    });
+    return Object.keys(liveSeen).map(Number).sort(function(a, b){ return a - b; })
+      .filter(function(n){ return !used['ch' + n] && !used['soilMoist' + n]; })
+      .map(function(n){ return { channel: n, moisture: 'soilMoist' + n, temp: 'soilTemp' + n, ec: 'soilEC' + n, name: null, detected: true }; });
   }
   // which of a sensor's fields have been in loop.json (since the page
   // opened): a WH51 only ever sends moisture, a WH52 all three
@@ -14684,7 +14708,7 @@ try {
       lastLoop = results[0].status === 'fulfilled' ? results[0].value : {};
       lastArch = results[1].status === 'fulfilled' ? results[1].value : {};
       lastOk = results[0].status === 'fulfilled' && results[1].status === 'fulfilled';
-      sensors = readSensors(lastArch);
+      sensors = readSensors(lastArch, lastLoop);
       if (!sensors.some(function(f){ return String(f.channel) === String(channel); })){
         var keep = channel;
         channel = String(sensors[0].channel);

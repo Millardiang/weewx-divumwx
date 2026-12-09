@@ -1,5 +1,20 @@
 ## Unreleased
 
+### Soil card: the sensor numbers appear with more than one sensor (cardsBundleNew.js 1.32.0, cardSoil 1.4.0)
+- **The cause:** the card puts a number for each sensor in its title bar,
+  but only for the channels in `[DivumWXCards] soil_channels`, which had to
+  be added to weewx.conf by hand. Without it the card knew of channel 1
+  only, so a station with several WH51/WH52s saw no numbers.
+- The installer now asks for the soil sensors' channels (and, with more
+  than one, a name for each) when the Soil card is shown and
+  `soil_channels` isn't set -- once, on upgrades too. The default is the
+  channels reporting in loop.json now. A mistyped answer is asked again.
+- The card also numbers any sensor reporting moisture in loop.json
+  (`soilMoist<n>`) that `soil_channels` doesn't list, so the numbers appear
+  straight away. Such a sensor's highs and lows are from the live readings,
+  and the chart has its history once its channel is in `soil_channels`.
+  A `soilTemp<n>` on its own (another kind of probe) doesn't count.
+
 ### Ecowitt WittCam HP10 as the webcam (divumwx_hp10.py 1.0.0)
 - With the webcam card shown, the installer asks once: "Use an Ecowitt
   WittCam HP10 as the webcam?" Yes asks for the camera's local IP address
