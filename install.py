@@ -2820,9 +2820,12 @@ def ask_webcams_once(cfg, prompt, printer=None):
         title = prompt("%s title/description, shown on its card and modal%s" % (
                            label, " (e.g. 'Looking Towards North West of Steeple Claydon, UK')" if n == 1 else ''),
                        dc.get(tk) or (DIVUMWX_WEBCAM_DEFAULT_TITLE if n == 1 else label), None)
-        image = prompt("%s image path, relative to the DivumWX html root (e.g. '%s')"
-                       % (label, webcam_default_image(n)),
-                       dc.get(ik) or webcam_default_image(n), None)
+        if n == 1 and hp10_enabled(cfg):
+            image = dc.get(ik) or DIVUMWX_HP10_IMAGE      # the HP10's picture
+        else:
+            image = prompt("%s image path, relative to the DivumWX html root (e.g. '%s')"
+                           % (label, webcam_default_image(n)),
+                           dc.get(ik) or webcam_default_image(n), None)
         mode = prompt("%s display: '24hr' (live all day and night) or 'daylight' (live from "
                       "sunrise to sunset, night-time image after dark)?" % label,
                       dc.get(mk) if dc.get(mk) in DIVUMWX_WEBCAM_MODES else DIVUMWX_WEBCAM_DEFAULT_MODE,
@@ -2868,6 +2871,131 @@ def ask_webcam_night_images_once(cfg, prompt):
         dc[webcam_night_key(n)] = ask_webcam_night_image(dc, n, prompt)
         asked.append(n)
     return asked
+
+
+# Ecowitt WittCam HP10 (user.divumwx_hp10.HP10Service): the camera's picture
+# is at http://<camera-ip>/capture on the station's network, which visitors'
+# browsers can't reach, so the service fetches it on the station into
+# DIVUMWX_HP10_IMAGE. Chosen, it becomes webcam 1 (cardWebcam) and the
+# timelapse's source image. Asked once, when the webcam card is shown;
+# [DivumWXHP10] (enable = true or false) records the answer.
+DIVUMWX_HP10_SECTION = 'DivumWXHP10'
+DIVUMWX_HP10_IMAGE = 'img/hp10.jpg'
+DIVUMWX_HP10_INTERVAL = '60'
+DIVUMWX_HP10_QUESTION = ("Use an Ecowitt WittCam HP10 as the webcam? The station fetches its picture "
+                         "over your local network (y/n) ")
+_HP10_HOSTNAME_RE = re.compile(r'^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?'
+                               r'(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$')
+
+
+def normalise_hp10_host(answer):
+    """The camera's address as typed -> '192.168.1.50' (or 'name' or
+    'host:port'), or None if it isn't an address. Accepts a pasted URL such
+    as http://192.168.1.50/capture."""
+    import ipaddress
+    host = str(answer or '').strip()
+    for prefix in ('http://', 'https://'):
+        if host.lower().startswith(prefix):
+            host = host[len(prefix):]
+    host = host.split('/', 1)[0].strip()
+    if not host:
+        return None
+    name, port = host, None
+    if host.count(':') == 1:
+        name, port = host.split(':')
+        if not port.isdigit() or not 0 < int(port) < 65536:
+            return None
+    try:
+        ip = ipaddress.ip_address(name)
+        if ip.version != 4 or ip.is_unspecified or ip.is_multicast:
+            return None
+    except ValueError:
+        # Not an IP: a name, but not something that only looks like a
+        # mistyped IP (all digits and dots).
+        if re.match(r'^[\d.]+$', name) or not _HP10_HOSTNAME_RE.match(name):
+            return None
+    return name if port is None else '%s:%s' % (name, port)
+
+
+def test_hp10_camera(host, timeout=10):
+    """Asks the camera for a picture now. Returns (True, bytes) or
+    (False, reason)."""
+    import urllib.request
+    url = 'http://%s/capture' % host
+    try:
+        req = urllib.request.Request(url, headers={'User-Agent': 'DivumWX-installer'})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = resp.read()
+    except Exception as e:
+        return False, str(getattr(e, 'reason', None) or e)
+    if not data or data[:2] != b'\xff\xd8':
+        return False, 'it answered, but not with a JPEG picture'
+    return True, len(data)
+
+
+def hp10_enabled(cfg):
+    hc = cfg.get(DIVUMWX_HP10_SECTION) or {}
+    return str(hc.get('enable', '')).strip().lower() in ('1', 'true', 'yes', 'on') \
+        and bool(str(hc.get('host', '')).strip())
+
+
+def apply_hp10(cfg, host, site_root):
+    """Turns the HP10 on at `host` and makes it webcam 1 and the timelapse's
+    source image. Other [DivumWXHP10] settings already there are kept."""
+    hc = cfg.setdefault(DIVUMWX_HP10_SECTION, {})
+    hc['enable'] = 'true'
+    hc['host'] = host
+    hc.setdefault('image', DIVUMWX_HP10_IMAGE)
+    hc.setdefault('interval', DIVUMWX_HP10_INTERVAL)
+    hc['site_root'] = site_root
+    image = hc['image']
+    dc = cfg.setdefault('DivumWXCards', {})
+    dc['webcam_image'] = image
+    if 'Timelapse' in cfg:
+        cfg['Timelapse']['source_image'] = image
+    return image
+
+
+def ask_hp10_once(cfg, ask_yes, ask_host, printer, site_root, tester=test_hp10_camera):
+    """The HP10 question: once, when the webcam card is shown and it hasn't
+    been asked ([DivumWXHP10] not in weewx.conf). ask_yes(question) -> bool;
+    ask_host(question) -> str. Returns the camera's address if it's in use,
+    else None."""
+    dc = cfg.get('DivumWXCards', {})
+    cards = dc.get('enabled_cards') or []
+    cards = [cards] if isinstance(cards, str) else list(cards)
+    if 'cardWebcam' not in cards or DIVUMWX_HP10_SECTION in cfg:
+        return None
+    if not ask_yes(DIVUMWX_HP10_QUESTION):
+        cfg[DIVUMWX_HP10_SECTION] = {'enable': 'false'}
+        return None
+    host = None
+    for _ in range(3):
+        answer = ask_host("HP10 local IP address (e.g. 192.168.1.50; blank to skip)")
+        if not str(answer or '').strip():
+            break
+        host = normalise_hp10_host(answer)
+        if host:
+            break
+        printer.out("'%s' isn't an IP address. Type the camera's address on your network, "
+                    "as shown in the Ecowitt app or your router." % str(answer).strip(), level=1)
+    if not host:
+        cfg[DIVUMWX_HP10_SECTION] = {'enable': 'false'}
+        printer.out("No HP10 address given: the webcam is left as it is. Set [DivumWXHP10] "
+                    "enable = true and host = <camera IP> in weewx.conf to use it later.", level=1)
+        return None
+    image = apply_hp10(cfg, host, site_root)
+    if tester is not None:
+        ok, detail = tester(host)
+        if ok:
+            printer.out("HP10 at %s answered with a picture (%d bytes)." % (host, detail), level=1)
+        else:
+            printer.out("WARNING: couldn't get a picture from the HP10 at http://%s/capture (%s). "
+                        "It's set up anyway: check the camera is on and the address is right "
+                        "(fix it in weewx.conf [DivumWXHP10] host)." % (host, detail), level=1)
+    printer.out("Webcam 1 is the HP10: WeeWX saves its picture to %s every %s seconds "
+                "(also the timelapse's source)." % (image, cfg[DIVUMWX_HP10_SECTION]['interval']), level=1)
+    return host
 
 
 def apply_new_default_cards(cfg):
@@ -3753,6 +3881,8 @@ DIVUMWX_DATA_SERVICES = ['user.divumwx.SkyfieldLoopData', 'user.divumwx.DataInje
                          'user.divumwx.TimelapseService',
                          'user.divumwx_boltek.BoltekLightningService',
                          'user.divumwx_meteoalarm.MeteoalarmService',
+                         # Idle until [DivumWXHP10] enable = true (Ecowitt WittCam HP10).
+                         'user.divumwx_hp10.HP10Service',
                          # Idle until [DivumWXVisitors] api_token is set.
                          'user.divumwx_visitors.VisitorsService']
 DIVUMWX_XTYPE_SERVICES = ['user.divumwx.AirDensityService', 'user.divumwx.vpdService',
@@ -4306,6 +4436,7 @@ class DivumwxInstaller(ExtensionInstaller):
                     'bin/user/divumwx.py',
                     'bin/user/divumwx_cards.py',
                     'bin/user/divumwx_boltek.py',
+                    'bin/user/divumwx_hp10.py',
                     'bin/user/divumwx_meteoalarm.py',
                     'bin/user/divumwx_visitors.py',
                     'bin/user/divumwx_onthisday.py',
@@ -4912,6 +5043,14 @@ class DivumwxInstaller(ExtensionInstaller):
         solar_watts = ask_solar_array_once(cfg, lambda q: weecfg.prompt_with_options(q))
         if solar_watts:
             printer.out("Solar array: %d W ([DivumWXCards] %s)." % (solar_watts, DIVUMWX_SOLAR_ARRAY_KEY), level=1)
+        # Ecowitt WittCam HP10: asked once when the webcam card is shown.
+        # Before the webcam questions: with it, webcam 1 is the HP10.
+        ask_hp10_once(
+            cfg, lambda q: y_or_n(q) == 'y',
+            lambda q: weecfg.prompt_with_options(q),
+            printer,
+            '' if os.path.basename(os.path.normpath(cfg['StdReport']['HTML_ROOT'])) == DIVUMWX_ROOT_SUBDIR
+            else DIVUMWX_ROOT_SUBDIR)
         # Webcams (1-4, each 24hr or daylight): a first install that chose
         # cardWebcam, or an upgrade from before multiple webcams, once.
         # Before [Timelapse] below, which takes webcam 1's image.

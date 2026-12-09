@@ -1,0 +1,56 @@
+DivumWX - Ecowitt WittCam HP10 option
+=====================================
+
+This zip holds only the files that changed or are new, at their repo paths.
+Copy them over the matching files.
+
+New:
+  bin/user/divumwx_hp10.py       the service that fetches the HP10's picture
+  tests/test_hp10.py             tests (python3 tests/test_hp10.py)
+Changed:
+  install.py                     the HP10 question, IP check, camera test,
+                                 service registration
+  divumwx_uninstall_helper.py    removes [DivumWXHP10]
+  INSTALLATION_GUIDE.md, README.md, CHANGELOG.md
+
+No frontend file changed: the webcam card already shows webcam 1's image
+file, and the HP10's picture is saved as that file (img/hp10.jpg).
+
+
+How it works
+------------
+The HP10 serves its picture at http://<camera-ip>/capture on your network.
+Visitors' browsers can't reach that, so the new service fetches it on the
+station every 60 s into <DivumWX web folder>/img/hp10.jpg. Webcam 1, its
+larger view and the timelapse use that file.
+
+
+Updating a station
+------------------
+Easiest: run the full installer; it asks the question and does the rest.
+
+By hand instead:
+  1. Copy bin/user/divumwx_hp10.py to WeeWX's bin/user/.
+  2. In weewx.conf, add to [Engine] [[Services]] data_services:
+         user.divumwx_hp10.HP10Service
+  3. Add to weewx.conf:
+         [DivumWXHP10]
+             enable = true
+             host = 192.168.1.50        # your camera's IP address
+             image = img/hp10.jpg
+             interval = 60
+             site_root = divumwx        # blank if HTML_ROOT already ends in /divumwx
+  4. In [DivumWXCards] set   webcam_image = img/hp10.jpg
+     In [Timelapse]    set   source_image = img/hp10.jpg
+  5. Restart WeeWX. Test the camera any time with
+         python3 bin/user/divumwx_hp10.py --host 192.168.1.50 --out /tmp/hp10.jpg
+
+
+Still to do from the Windy-only change
+--------------------------------------
+These files are still in the repo and should be deleted:
+  bin/user/divumwx_librewxr.py, bin/user/divumwx_places.tsv.gz,
+  divumwx/modalLibreRadar.html, divumwx/js/borders.json,
+  divumwx/js/leaflet-1.9.4/ (whole folder),
+  tests/test_install_radar.py, tests/test_librewxr.py, tests/test_places.py,
+  tests/test_radar_wind.py, tools/build_borders.py, tools/build_places.py

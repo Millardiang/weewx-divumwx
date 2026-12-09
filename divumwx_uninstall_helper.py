@@ -160,6 +160,7 @@ DIVUMWX_OWNED_TOP_LEVEL_SECTIONS = [
     'Timelapse',
     'SkyfieldLoopData',
     'BoltekLightning',
+    'DivumWXHP10',
 ]
 
 # Named subsections DivumWX's install.py adds under shared WeeWX sections.

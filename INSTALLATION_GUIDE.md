@@ -380,6 +380,35 @@ edit `webcam_title`, `webcam_image`, `webcam_mode` and `webcam_night_image`
 under `[DivumWXCards]` in `weewx.conf`, and add or remove `cardWebcam2` to
 `cardWebcam4` in its `enabled_cards`.
 
+### Ecowitt WittCam HP10
+
+With the webcam card included, the installer asks once whether you use an
+Ecowitt WittCam HP10. Answer yes and give the camera's local IP address
+(shown in the Ecowitt app or your router; giving it a fixed address in your
+router is a good idea). The installer then asks the camera for a picture, to
+check the address works; if it gets none, it warns and sets it up anyway.
+
+The HP10 then becomes webcam 1. Its picture is at `http://<camera-ip>/capture`
+on your network, which visitors' browsers can't reach, so WeeWX fetches it
+every 60 seconds and saves it in the DivumWX web folder as `img/hp10.jpg`.
+The webcam card, its larger view and the timelapse all use that file, so
+nothing needs to be uploaded to Ecowitt for it. If the camera stops
+answering, the card keeps the last picture and its status dot turns red.
+
+The settings are in `weewx.conf`:
+
+```
+[DivumWXHP10]
+    enable = true            # false to stop fetching
+    host = 192.168.1.50      # the camera's IP address (or name[:port])
+    image = img/hp10.jpg     # where the picture is saved, in the DivumWX web folder
+    interval = 60            # seconds between pictures (minimum 15)
+```
+
+To check the camera from the station, run
+`python3 bin/user/divumwx_hp10.py --host 192.168.1.50 --out /tmp/hp10.jpg`
+from WeeWX's folder.
+
 ## Boltek lightning detectors
 
 DivumWX can show a Boltek detector's readings on its own **Boltek Lightning**

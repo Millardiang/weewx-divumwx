@@ -1,5 +1,25 @@
 ## Unreleased
 
+### Ecowitt WittCam HP10 as the webcam (divumwx_hp10.py 1.0.0)
+- With the webcam card shown, the installer asks once: "Use an Ecowitt
+  WittCam HP10 as the webcam?" Yes asks for the camera's local IP address
+  (a pasted `http://.../capture` URL is accepted too; a mistyped address is
+  asked again), tries the camera there and says whether it answered.
+- The HP10 becomes webcam 1: `[DivumWXCards] webcam_image` and
+  `[Timelapse] source_image` are set to `img/hp10.jpg`, and the webcam
+  questions no longer ask for webcam 1's image path.
+- New service `user.divumwx_hp10.HP10Service` (registered by the installer,
+  idle unless `[DivumWXHP10] enable = true`) fetches
+  `http://<camera-ip>/capture` every 60 seconds in its own thread and saves
+  it to `img/hp10.jpg` in the web folder. Visitors' browsers can't reach a
+  camera on the station's network; this way the webcam card, its larger
+  view and the timelapse show it with no change to the card. Only whole
+  JPEGs are saved (via a temporary file), so a failed fetch leaves the last
+  picture in place; repeated failures are logged sparingly.
+- `[DivumWXHP10]`: `enable`, `host`, `image`, `interval` (minimum 15 s),
+  `timeout`, `site_root`. The uninstall helper removes it.
+- Test a camera with `python3 bin/user/divumwx_hp10.py --host <ip>`.
+
 ### LibreWXR radar removed: the radar card is Windy only (cardsBundleNew.js 1.31.0, cardWindyRadar 3.0.0, radar.html 1.1.0)
 - The LibreWXR radar source is gone. The Radar card, its strip on the
   dashboard and the menu's Radar page always show Windy

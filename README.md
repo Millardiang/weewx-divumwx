@@ -111,7 +111,7 @@ DivumWX-3 is the brand name for the 3.x releases; the repository, extension and 
 * Precipitation radar from Windy, and a live Equal Earth earthquake map.
 * Monthly and yearly climate reports with colour-coded temperatures.
 * Toggle between themes - Auto (day and night - default), Light or Dark. The dark and light themes are inspired by John Kline's styling of his Celestial Live and Skyfield extensions.
-* Up to four webcam cards, each live 24 hours or from sunrise to sunset.
+* Up to four webcam cards, each live 24 hours or from sunrise to sunset, with built-in support for the Ecowitt WittCam HP10.
 * Automatic timelapse video generation from webcam images.
 * Kiosk mode, 3 x 3 grid for displaying on tablet sized screens.
 * Instant language selection for homepage dashboard from drop down menu
@@ -189,7 +189,7 @@ DivumWX-3 is the brand name for the 3.x releases; the repository, extension and 
 * John A Kline for his superb weewx-celestial and weewx-skyfield extensions on which the Celestial and Skyfield page designs are based.
 * Vince Skahan constantly giving me food for thought.
 * Early adopters, in particular Kjell, Gert, Jon, Gary, Alex and many others for helping me squash some bugs, helpful suggestions and excellent feedback.
-* Open-Meteo for weather forecasts, pollen data, greenhouse gas data and the radar maps' wind.
+* Open-Meteo for weather forecasts, pollen data and greenhouse gas data.
 * OpenWeather for global weather alerts.
 * MeteoAlarm and EUMETNET, and the national weather services that contribute to them, for European weather warnings. The MeteoAlarm integration is built from weewx-meteoalarm, which was inspired by Ken True's get-meteoalarm-warning-inc.php (saratoga-weather.org) and adapted with permission from Wim van der Kuil's wrnWarningEU-CAP.php (pwsdashboard.com).
 * Windy for the precipitation radar.
