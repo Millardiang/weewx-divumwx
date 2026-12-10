@@ -220,6 +220,7 @@ null
 "aq_scheme": $divumwx_aq_scheme,#slurp
 "aq_fill_online": $divumwx_aq_fill_online,#slurp
 "rain_sensor": $divumwx_rain_sensor,#slurp
+"wind_sensor": $divumwx_wind_sensor,#slurp
 "available_files": $divumwx_available_files,#slurp
 "lang": $divumwx_lang#slurp
 },
@@ -1110,5 +1111,26 @@ $(', '.join($soilSensors))
 #else
 "speed": null
 #end if
+},
+
+## The second wind sensor (wind_sensor = both: the mechanical one, the
+## second pair of wind cards): today's figures from DivumWX's extras
+## database (windSpeed2, windGust2, windrun2), in m/s and km like "wind".
+## Its current speed and direction come from loop.json. Each is null when
+## the extras database has no figures for it.
+"wind2": {
+#set $w2 = ['null', 'null', 'null', 'null', 'null', 'null']
+#try
+#set $w2Day = $day(data_binding=$divumwx_extras_binding)
+#set $w2 = [$w2Day.windSpeed2.max.format(format_string="%.1f", None_string="null", add_label=False, localize=False), $safeMs($w2Day.windSpeed2.maxtime.raw), $w2Day.windGust2.max.format(format_string="%.1f", None_string="null", add_label=False, localize=False), $safeMs($w2Day.windGust2.maxtime.raw), $w2Day.windSpeed2.avg.format(format_string="%.1f", None_string="null", add_label=False, localize=False), $w2Day.windrun2.sum.km.format(format_string="%.1f", None_string="null", add_label=False, localize=False)]
+#except
+#pass
+#end try
+"speed_max": $w2[0],
+"speed_maxtime": $w2[1],
+"gust_max": $w2[2],
+"gust_maxtime": $w2[3],
+"speed_avg": $w2[4],
+"wind_run": $w2[5]
 }
 }

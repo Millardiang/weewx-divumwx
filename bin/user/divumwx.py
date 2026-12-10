@@ -3911,6 +3911,14 @@ schema += [('soilTemp%d' % _n, 'REAL') for _n in range(5, 9)]
 # cloudcover each archive interval. Added to an existing extras database at
 # start-up like the soil columns.
 schema += [('cloudbase', 'REAL'), ('visibility', 'REAL')]
+# Second wind sensor ([DivumWXCards] wind_sensor = both: the mechanical
+# sensor, e.g. an Ecowitt WS68 on a second gateway, mapped by
+# weewx-ecowittGateway's field_map_extensions to windSpeed2, windGust2 and
+# windDir2): saved each archive interval for the second wind pair of cards'
+# daily maximum and chart, with windrun2, its wind run over the interval
+# (worked out here as WeeWX does windrun). Added to an existing extras
+# database at start-up like the soil columns.
+schema += [('windSpeed2', 'REAL'), ('windGust2', 'REAL'), ('windDir2', 'REAL'), ('windrun2', 'REAL')]
 
 # Column names derived from schema for filtering loop packets
 SCHEMA_COLS = set(col for col, _ in schema)
@@ -3930,6 +3938,27 @@ for _n in range(5, 9):
 # WeeWX knows cloudbase (group_altitude); visibility is a distance: miles in
 # US units, km in metric.
 weewx.units.obs_group_dict.setdefault('visibility', 'group_distance')
+# The second wind sensor's fields, so loop.json (LiveDataService), the extras
+# database and the templates convert them like windSpeed, windGust and
+# windDir. setdefault: a driver that registers them itself is left alone.
+for _f, _g in (('windSpeed2', 'group_speed'), ('windGust2', 'group_speed'),
+               ('daymaxwind2', 'group_speed'), ('windDir2', 'group_direction'),
+               ('windDir10_2', 'group_direction'), ('windrun2', 'group_distance')):
+    weewx.units.obs_group_dict.setdefault(_f, _g)
+
+
+def wind_run(speed, interval, us_units):
+    """The distance the wind covers at `speed` over `interval` minutes, in
+    the unit system's distance unit, as WeeWX works out windrun: miles from
+    mph (US), km from km/h (METRIC) or from m/s (METRICWX). None when
+    either is missing."""
+    try:
+        speed, interval = float(speed), float(interval)
+    except (TypeError, ValueError):
+        return None
+    if us_units == weewx.METRICWX:
+        return speed * interval * 60.0 / 1000.0
+    return speed * interval / 60.0
 
 
 def metar_visibility_km(report):
@@ -4161,6 +4190,9 @@ class DivumwxExtrasService(StdService):
             merged['cloudbase'] = self._cloudbase(event.record)
         if 'visibility' in self.available_cols:
             merged['visibility'] = self._visibility(event.record)
+        if 'windrun2' in self.available_cols:
+            merged['windrun2'] = wind_run(event.record.get('windSpeed2'), event.record.get('interval'),
+                                          event.record.get('usUnits'))
 
         updates = {col: merged[col] for col in self.available_cols
                    if col not in ('dateTime', 'usUnits', 'interval') and merged.get(col) is not None}

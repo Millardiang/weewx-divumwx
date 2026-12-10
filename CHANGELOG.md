@@ -1,5 +1,52 @@
 ## Unreleased
 
+### Second wind sensor: a second pair of wind cards (cardsBundleNew.js 1.33.0, cardAnemometer 1.5.0, cardWindCompass 1.4.0, charts-d3.html 1.6.0)
+- The installer asks, with the rain question: "Wind sensor: mechanical
+  (cups and vane), piezo, or both?" (default mechanical). An upgrade is
+  asked once. The answer is kept as `[DivumWXCards] wind_sensor` and
+  published in archive.json as `meta.wind_sensor`.
+- **mechanical** or **piezo**: one sensor, in WeeWX's standard wind fields,
+  shown by the Anemometer and Direction cards as before.
+- **both**: the piezo sensor stays in the standard fields; the mechanical
+  one is the second set, `windSpeed2`, `windGust2`, `windDir2`,
+  `windDir10_2` and `daymaxwind2` (weewx-ecowittGateway 2.3.0's
+  `field_map_extensions` for a WS68 on a second gateway). Two new cards,
+  `cardAnemometer2` and `cardWindCompass2` (mounts `anemometer2Card34` and
+  `compass2Card35`), show it, straight after the first pair.
+- **Titles say which sensor**: "Anemometer · Piezo", "Direction | Windspeed
+  · Mechanical" and so on. With no answer recorded (an install not yet
+  re-run), the titles are as before. New phrases `Piezo`, `Mechanical` and
+  `Mechanical Wind & Gust`, in every language file.
+- Every run of the installer applies `wind_sensor` to `enabled_cards`, so
+  changing it in weewx.conf and re-running the installer adds or removes
+  the second pair. `DIVUMWX_CARD_TARGET_TOTAL` is now 33.
+- **The second sensor's figures:** live readings from loop.json
+  (`windSpeed2`, `windGust2`, `windDir2`, `windDir10_2`). DivumWX now
+  registers their unit groups, so loop.json converts them like `windSpeed`
+  (m/s) whatever unit system the driver sends. Its day's maximum gust and
+  speed and its wind run are from DivumWX's extras database: new columns
+  `windSpeed2`, `windGust2`, `windDir2` and `windrun2` (its wind run per
+  archive interval, worked out as WeeWX does `windrun`), added to an
+  existing extras database at start-up. archive.json has them in a new
+  `wind2` block; until the database has a figure, the card's maximum gust
+  is the gateway's `daymaxwind2`. The card's Beaufort figure is worked out
+  from its own speed.
+- **Its chart:** charts.json has `windSpeed2Hourly`, `windGust2Hourly`,
+  `windSpeed2Max`, `windSpeed2Avg` and `windGust2Max` (only with
+  `wind_sensor = both`); the second pair opens and expands into
+  `charts-d3.html?type=wind2` ("Mechanical Wind & Gust", with Records).
+- The second pair's minimal mode shows the speed sparkline; the direction
+  card has no 24-hour scatter for it.
+- For the gust maximum to be the interval's highest gust and the direction
+  not averaged, weewx.conf needs the `[Accumulator]` entries from the
+  second-gateway setup (`windGust2` max, `windDir2` and `windDir10_2` last).
+- **Fixed: wind run on both wind cards.** archive.json's `wind_run` is in
+  km (the report's METRICWX units), but the cards took it as miles: shown
+  unconverted as "mi" with mph or knots, and multiplied by 1.609 as "km"
+  otherwise. Now converted from km.
+- Not changed: kiosk.html keeps its single wind pair.
+- New test `tests/test_wind_sensor.py`.
+
 ### Soil card: the sensor numbers appear with more than one sensor (cardsBundleNew.js 1.32.0, cardSoil 1.4.0)
 - **The cause:** the card puts a number for each sensor in its title bar,
   but only for the channels in `[DivumWXCards] soil_channels`, which had to

@@ -2250,6 +2250,26 @@ DIVUMWX_RAIN_CARD_CHOICES = {
     'both': ['cardTippingRain', 'cardPiezoRain'],
 }
 
+# Wind sensors, stored as [DivumWXCards] wind_sensor and published in
+# archive.json (meta.wind_sensor) so the wind cards' titles say which
+# sensor each pair shows:
+#   mechanical  one sensor, a cup anemometer and vane (e.g. a WS68), in
+#               WeeWX's standard fields (windSpeed, windGust, windDir)
+#   piezo       one sensor, piezo/ultrasonic (e.g. a WS90), in the
+#               standard fields
+#   both        the piezo sensor in the standard fields and the mechanical
+#               one in the second set (windSpeed2, windGust2, windDir2,
+#               windDir10_2, daymaxwind2: the weewx-ecowittGateway
+#               field_map_extensions of the second gateway). The second
+#               pair of cards, cardAnemometer2 and cardWindCompass2, shows
+#               the mechanical sensor.
+DIVUMWX_WIND_SENSOR_CHOICES = ('mechanical', 'piezo', 'both')
+DIVUMWX_WIND_SENSOR_DEFAULT = 'mechanical'
+DIVUMWX_WIND2_CARDS = ['cardAnemometer2', 'cardWindCompass2']
+DIVUMWX_WIND_SENSOR_QUESTION = ("Wind sensor: mechanical (cups and vane), piezo, or both? "
+                                "(both: the piezo sensor in WeeWX's standard wind fields, the "
+                                "mechanical one in windSpeed2, windGust2, windDir2 ...)")
+
 DIVUMWX_OPTIONAL_CARDS_ORDER = [
     'cardSolarRadiation', 'cardUvIndex', 'cardIndoorTemp', 'cardEcowittBatteries', 'cardLightning',
     'cardAirquality', 'cardVapourPressureDeficit', 'cardEvapoTranspiration', 'cardWebcam',
@@ -2646,7 +2666,7 @@ def ask_solar_cards_once(cfg, ask):
 DIVUMWX_LIGHTNING_CARDS = {'other': 'cardLightning', 'boltek': 'cardBoltekLightning'}
 DIVUMWX_BOLTEK_QUESTION = "Is your lightning detector a Boltek (NexStorm)? (y/n) "
 
-DIVUMWX_CARD_TARGET_TOTAL = 31  # theoretical max (8 mandatory + 8 automatic + 2 rain "both" + 13 optional) -- every optional card now always gets asked about
+DIVUMWX_CARD_TARGET_TOTAL = 33  # theoretical max (8 mandatory + 8 automatic + 2 rain "both" + 2 wind "both" + 13 optional) -- every optional card now always gets asked about
 
 DIVUMWX_WEBCAM_DEFAULT_TITLE = 'Webcam'
 DIVUMWX_WEBCAM_DEFAULT_IMAGE = 'img/picam.jpg'
@@ -2691,9 +2711,19 @@ DIVUMWX_STATION_IMAGE_DEFAULT_TITLE = 'Station Image'
 DIVUMWX_STATION_IMAGE_DEFAULT_PATH = 'img/stationImage.jpg'
 
 
-def compute_enabled_cards(rain_choice, optional_selected):
-    """Pure assembly function -- the "stop at 20" interactive loop lives in install.py."""
+def wind_cards_for(wind_choice):
+    """The mandatory cards with, for wind_choice 'both', the second wind
+    pair straight after the first (cardAnemometer, cardWindCompass)."""
     cards = list(DIVUMWX_MANDATORY_CARDS)
+    if wind_choice == 'both':
+        at = cards.index('cardWindCompass') + 1
+        cards[at:at] = DIVUMWX_WIND2_CARDS
+    return cards
+
+
+def compute_enabled_cards(rain_choice, optional_selected, wind_choice=None):
+    """Pure assembly function -- the "stop at 20" interactive loop lives in install.py."""
+    cards = wind_cards_for(wind_choice)
     cards += DIVUMWX_NO_SENSOR_OPTIONAL_CARDS
     cards += DIVUMWX_RAIN_CARD_CHOICES.get(rain_choice, [])
     selected_set = set(optional_selected or [])
@@ -2742,6 +2772,53 @@ def ask_lightning_detector_once(cfg, ask):
     detector = 'boltek' if ask() else 'other'
     set_lightning_detector(cfg, detector)
     return detector
+
+
+def set_wind_sensor(cfg, choice):
+    """Record [DivumWXCards] wind_sensor = choice ('mechanical', 'piezo' or
+    'both') and make enabled_cards match it: with 'both' the second wind
+    pair (DIVUMWX_WIND2_CARDS) sits straight after cardWindCompass,
+    otherwise it isn't shown. Returns True if enabled_cards changed."""
+    if choice not in DIVUMWX_WIND_SENSOR_CHOICES:
+        return False
+    dc = cfg.setdefault('DivumWXCards', {})
+    dc['wind_sensor'] = choice
+    cards = dc.get('enabled_cards')
+    if not cards:
+        return False
+    cards = [cards] if isinstance(cards, str) else list(cards)
+    before = list(cards)
+    cards = [c for c in cards if c not in DIVUMWX_WIND2_CARDS]
+    if choice == 'both':
+        at = cards.index('cardWindCompass') + 1 if 'cardWindCompass' in cards else len(cards)
+        cards[at:at] = DIVUMWX_WIND2_CARDS
+    dc['enabled_cards'] = cards
+    return cards != before
+
+
+def ask_wind_sensor_once(cfg, prompt, tries=3):
+    """The wind sensor question for an install whose card list was written
+    before it was asked (a first install asks it with the rain question).
+    `prompt(question, default, options)` returns the answer. Every run, the
+    recorded answer is applied to enabled_cards, so changing wind_sensor in
+    weewx.conf and re-running the installer adds or removes the second wind
+    pair. Returns the answer when it was asked, else None."""
+    dc = cfg.get('DivumWXCards')
+    if dc is None or not dc.get('enabled_cards'):
+        return None
+    current = str(dc.get('wind_sensor', '') or '').strip().lower()
+    if current in DIVUMWX_WIND_SENSOR_CHOICES:
+        set_wind_sensor(cfg, current)
+        return None
+    choice = None
+    for _ in range(tries):
+        answer = str(prompt(DIVUMWX_WIND_SENSOR_QUESTION, DIVUMWX_WIND_SENSOR_DEFAULT,
+                            list(DIVUMWX_WIND_SENSOR_CHOICES)) or '').strip().lower()
+        if answer in DIVUMWX_WIND_SENSOR_CHOICES:
+            choice = answer
+            break
+    set_wind_sensor(cfg, choice or DIVUMWX_WIND_SENSOR_DEFAULT)
+    return choice or DIVUMWX_WIND_SENSOR_DEFAULT
 
 
 def webcam_keys(n):
@@ -3097,7 +3174,8 @@ def apply_new_default_cards(cfg):
 
 def apply_divumwx_cards_merge(cfg, rain_choice=None, optional_selected=None,
                                webcam_title=None, webcam_image=None,
-                               station_image_title=None, station_image_path=None):
+                               station_image_title=None, station_image_path=None,
+                               wind_choice=None):
     """Mutates cfg['DivumWXCards'] in place. Set-once."""
     if 'DivumWXCards' not in cfg:
         cfg['DivumWXCards'] = {}
@@ -3131,6 +3209,9 @@ def apply_divumwx_cards_merge(cfg, rain_choice=None, optional_selected=None,
         else:
             report['rain_sensor_needs_prompt'] = True
 
+    if wind_choice in DIVUMWX_WIND_SENSOR_CHOICES and not dc.get('wind_sensor'):
+        dc['wind_sensor'] = wind_choice
+
     if 'enabled_cards' not in dc or not dc['enabled_cards']:
         effective_rain_choice = dc.get('rain_sensor')
         if effective_rain_choice:
@@ -3140,7 +3221,8 @@ def apply_divumwx_cards_merge(cfg, rain_choice=None, optional_selected=None,
             valid_selected = [c for c in optional_selected if c in known]
             report['invalid_optional_cards'] = invalid
 
-            cards, count = compute_enabled_cards(effective_rain_choice, valid_selected)
+            cards, count = compute_enabled_cards(effective_rain_choice, valid_selected,
+                                                 str(dc.get('wind_sensor', '') or '').strip().lower())
             dc['enabled_cards'] = cards
             report['enabled_cards_set'] = True
             report['card_count'] = count
@@ -5018,10 +5100,13 @@ class DivumwxInstaller(ExtensionInstaller):
             rain_choice = weecfg.prompt_with_options(
                 "Rain sensor: tipping bucket, piezo, or both?",
                 default='tipping', options=['tipping', 'piezo', 'both'])
+            wind_choice = weecfg.prompt_with_options(
+                DIVUMWX_WIND_SENSOR_QUESTION,
+                default=DIVUMWX_WIND_SENSOR_DEFAULT, options=list(DIVUMWX_WIND_SENSOR_CHOICES))
 
             optional_selected = []
             lightning_detector = None
-            _, mandatory_and_rain_count = compute_enabled_cards(rain_choice, [])
+            _, mandatory_and_rain_count = compute_enabled_cards(rain_choice, [], wind_choice)
             running_total = mandatory_and_rain_count
             # Told up front, not discovered mid-loop: the mandatory + automatic
             # + rain cards already claim most of the DIVUMWX_CARD_TARGET_TOTAL
@@ -5041,7 +5126,7 @@ class DivumwxInstaller(ExtensionInstaller):
             available_optional_slots = max(0, DIVUMWX_CARD_TARGET_TOTAL - mandatory_and_rain_count)
             printer.out(
                 f"{mandatory_and_rain_count} cards are already committed (mandatory + "
-                f"automatic + rain sensor), leaving {available_optional_slots} of "
+                f"automatic + rain and wind sensors), leaving {available_optional_slots} of "
                 f"{DIVUMWX_CARD_TARGET_TOTAL} slot(s) for the {len(DIVUMWX_OPTIONAL_CARDS_ORDER)} "
                 f"optional cards below, asked in this order: "
                 + ", ".join(DIVUMWX_OPTIONAL_CARDS_ORDER)
@@ -5084,7 +5169,8 @@ class DivumwxInstaller(ExtensionInstaller):
 
             apply_divumwx_cards_merge(
                 cfg, rain_choice=rain_choice, optional_selected=optional_selected,
-                station_image_title=station_image_title, station_image_path=station_image_path)
+                station_image_title=station_image_title, station_image_path=station_image_path,
+                wind_choice=wind_choice)
             if lightning_detector:
                 cfg['DivumWXCards']['lightning_detector'] = lightning_detector
             # The SolarAssistant cards were asked about in the loop above,
@@ -5098,6 +5184,19 @@ class DivumwxInstaller(ExtensionInstaller):
         # only records that the new cards were already included.
         for card in apply_new_default_cards(cfg):
             printer.out(f"Added the new default card {card} to [DivumWXCards] enabled_cards.", level=1)
+
+        # Wind sensor(s): asked once on an upgrade from before the question
+        # (a first install answered it above); every run, the answer decides
+        # whether the second wind pair (cardAnemometer2, cardWindCompass2) is
+        # shown.
+        wind_choice_asked = ask_wind_sensor_once(
+            cfg, lambda q, d, o: weecfg.prompt_with_options(q, default=d, options=o))
+        wind_sensor = cfg.get('DivumWXCards', {}).get('wind_sensor')
+        if wind_choice_asked or (wind_sensor == 'both' and 'enabled_cards' in cfg.get('DivumWXCards', {})):
+            printer.out("Wind sensor: %s ([DivumWXCards] wind_sensor)%s." % (
+                wind_sensor, '; the piezo sensor in the standard wind fields, the mechanical one in '
+                'windSpeed2, windGust2, windDir2 and windDir10_2 (cards %s)' % ', '.join(DIVUMWX_WIND2_CARDS)
+                if wind_sensor == 'both' else ''), level=1)
 
         # Upgrades from before the Boltek card: ask about the detector once
         # (only when a lightning card is shown) and swap cards if it's a Boltek.

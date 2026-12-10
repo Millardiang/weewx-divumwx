@@ -669,6 +669,48 @@
 "windGustMax": $alltime.windGust.series(aggregate_type='max', aggregate_interval=86400, time_series='start', time_unit='unix_epoch_ms').meter_per_second.round(0).json,
 "windGustAvg": $alltime.windGust.series(aggregate_type='avg', aggregate_interval=86400, time_series='start', time_unit='unix_epoch_ms').meter_per_second.round(0).json,
 "windDirAvg": $alltime.windDir.series(aggregate_type='avg', aggregate_interval=86400, time_series='start', time_unit='unix_epoch_ms').round(0).json,
+## The second wind sensor (wind_sensor = both: the mechanical one), from
+## DivumWX's extras database, in m/s like the wind series above: the
+## second wind pair of cards opens these (charts-d3.html?type=wind2).
+## Empty lists when the extras database has none of its figures; left out
+## altogether without a second sensor.
+#if $divumwx_has_wind2
+#set $fv = []
+#try
+#set $fv = $divumwx_last(86400, data_binding=$divumwx_extras_binding).windSpeed2.series(aggregate_type='max', aggregate_interval=3600, time_series='start', time_unit='unix_epoch_ms').meter_per_second.round(1).json
+#except
+#pass
+#end try
+"windSpeed2Hourly": $fv,
+#set $fv = []
+#try
+#set $fv = $divumwx_last(86400, data_binding=$divumwx_extras_binding).windGust2.series(aggregate_type='max', aggregate_interval=3600, time_series='start', time_unit='unix_epoch_ms').meter_per_second.round(1).json
+#except
+#pass
+#end try
+"windGust2Hourly": $fv,
+#set $fv = []
+#try
+#set $fv = $alltime(data_binding=$divumwx_extras_binding).windSpeed2.series(aggregate_type='max', aggregate_interval=86400, time_series='start', time_unit='unix_epoch_ms').meter_per_second.round(1).json
+#except
+#pass
+#end try
+"windSpeed2Max": $fv,
+#set $fv = []
+#try
+#set $fv = $alltime(data_binding=$divumwx_extras_binding).windSpeed2.series(aggregate_type='avg', aggregate_interval=86400, time_series='start', time_unit='unix_epoch_ms').meter_per_second.round(1).json
+#except
+#pass
+#end try
+"windSpeed2Avg": $fv,
+#set $fv = []
+#try
+#set $fv = $alltime(data_binding=$divumwx_extras_binding).windGust2.series(aggregate_type='max', aggregate_interval=86400, time_series='start', time_unit='unix_epoch_ms').meter_per_second.round(1).json
+#except
+#pass
+#end try
+"windGust2Max": $fv,
+#end if
 ##solar and energy
 #set $fv = []
 #try

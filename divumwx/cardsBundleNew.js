@@ -1,6 +1,6 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.32.0
+# cardsBundleNew.js version 1.33.0
 ##############################################################################################
 */
 
@@ -3647,7 +3647,10 @@ try {
 try {
 /*
 ##############################################################################################
-# cardAnemometer.js version 1.4.0
+# cardAnemometer.js version 1.5.0
+#  1.5.0: a second card (anemometer2Card34, cardAnemometer2) for the second wind
+#         sensor (wind_sensor = both); titles say which sensor (Piezo / Mechanical);
+#         wind run converted from km (it was taken as miles).
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -3703,12 +3706,10 @@ try {
   window.addEventListener('unitsystemchange', function(e){
     if (e.detail && e.detail.config) {
       currentUnits = e.detail.config;
-      if (lastData) renderCard(lastData);
+      rerenderAll();
     }
   });
-  window.addEventListener('i18nready', function(){
-    if (lastData) renderCard(lastData);
-  });
+  window.addEventListener('i18nready', rerenderAll);
 
   var WIND_UNIT_LABEL = { mph: 'mph', kmh: 'km/h', kt: 'kt', ms: 'm/s', bf: 'Bft' };
   function windFromMS(ms){
@@ -3727,395 +3728,472 @@ try {
   }
   var GAUGE_CONFIG = { kmh: [130, 13], mph: [80, 9], ms: [35, 9], kt: [70, 9], bf: [130, 13] };
 
-  var mount = document.getElementById('anemometerCard5');
-  if (!mount || !window.d3) return;
-  mount.innerHTML = '';
-  mount.style.position = 'relative';
-  mount.style.display = 'flex';
-  mount.style.flexDirection = 'column';
-
-  mount.style.borderBottom = '0';
-
-  var overlayTextColor = 'var(--bs-body-color)';
-
-  var titleBar = document.createElement('div');
-  titleBar.style.position = 'absolute';
-  titleBar.style.top = '-20px';
-  titleBar.style.left = '0';
-  titleBar.style.right = '0';
-  titleBar.style.height = '20px';
-  titleBar.style.boxSizing = 'border-box';
-  titleBar.style.display = 'flex';
-  titleBar.style.alignItems = 'center';
-  titleBar.style.justifyContent = 'space-between';
-  titleBar.style.gap = '8px';
-  titleBar.style.padding = '0 14px';
-  titleBar.style.fontSize = '9px';
-  titleBar.style.color = overlayTextColor;
-  titleBar.style.background = 'transparent';
-
-  var titleLabel = document.createElement('span');
-  titleLabel.textContent = DivumWXI18N.t('Anemometer');
-  titleLabel.style.fontWeight = '600';
-  titleLabel.style.whiteSpace = 'nowrap';
-  titleLabel.style.overflow = 'hidden';
-  titleLabel.style.textOverflow = 'ellipsis';
-
-  var statusWrap = document.createElement('span');
-  statusWrap.style.display = 'flex';
-  statusWrap.style.alignItems = 'center';
-  statusWrap.style.gap = '4px';
-  statusWrap.style.flexShrink = '0';
-  statusWrap.style.opacity = '0.85';
-
-  var statusDot = document.createElement('span');
-  statusDot.style.width = '6px';
-  statusDot.style.height = '6px';
-  statusDot.style.borderRadius = '50%';
-  statusDot.style.background = '#999';
-  statusDot.style.flexShrink = '0';
-
-  var statusTime = document.createElement('span');
-
-  statusWrap.appendChild(statusDot);
-  statusWrap.appendChild(statusTime);
-  titleBar.appendChild(titleLabel);
-  titleBar.appendChild(statusWrap);
-  mount.appendChild(titleBar);
-
-  function setStatus(ok){
-    statusDot.style.background = ok ? '#2ecc71' : '#e74c3c';
-    var t = stationNow();
-    statusTime.textContent = pad2(t.getUTCHours()) + ':' + pad2(t.getUTCMinutes()) + ':' + pad2(t.getUTCSeconds());
+  // ---- Which wind sensor each set shows -------------------------------
+  // archive.json meta.wind_sensor ([DivumWXCards] wind_sensor, asked by the
+  // installer): "mechanical" or "piezo" for one sensor, in WeeWX's standard
+  // wind fields; "both" for a piezo sensor there and a mechanical one in
+  // the second set (windSpeed2, windGust2, windDir2, windDir10_2,
+  // daymaxwind2), shown by the second pair of wind cards.
+  function sensorKey(setN, windSensor){
+    if (setN === 2) return 'Mechanical';
+    if (windSensor === 'mechanical') return 'Mechanical';
+    if (windSensor === 'piezo' || windSensor === 'both') return 'Piezo';
+    return null;
   }
-
-  // ---- 50:50 content split (left: gauge + hero values, right: readouts) ----
-  var contentWrap = document.createElement('div');
-  contentWrap.style.height = '175px';
-  contentWrap.style.width = '100%';
-  contentWrap.style.boxSizing = 'border-box';
-  contentWrap.style.overflow = 'hidden';
-  contentWrap.style.display = 'flex';
-  contentWrap.style.alignItems = 'stretch';
-  mount.appendChild(contentWrap);
-
-  var divider = document.createElement('div');
-  divider.style.position = 'absolute';
-  divider.style.left = '60%';
-  divider.style.top = '6px';
-  divider.style.bottom = '6px';
-  divider.style.width = '1px';
-  divider.style.background = 'var(--bs-border-color)';
-  divider.style.pointerEvents = 'none';
-  mount.appendChild(divider);
-
-  var leftPane = document.createElement('div');
-  leftPane.style.flex = '0 0 60%';
-  leftPane.style.width = '60%';
-  leftPane.style.height = '175px';
-  leftPane.style.boxSizing = 'border-box';
-  leftPane.style.overflow = 'hidden';
-  leftPane.style.display = 'flex';
-  leftPane.style.alignItems = 'center';
-  leftPane.style.justifyContent = 'center';
-  contentWrap.appendChild(leftPane);
-  // Minimal mode (minimalHero.js): the hero value over the left pane
-  var mmHero = window.DivumWXMinimal ? DivumWXMinimal.attach(mount, leftPane) : null;
-
-  var rightPane = document.createElement('div');
-  rightPane.style.flex = '0 0 40%';
-  rightPane.style.width = '40%';
-  rightPane.style.boxSizing = 'border-box';
-  rightPane.style.display = 'flex';
-  rightPane.style.flexDirection = 'column';
-  rightPane.style.justifyContent = 'center';
-  rightPane.style.padding = '0 10px 0 14px';
-  contentWrap.appendChild(rightPane);
-
-  function addChipRow(label){
-    var row = document.createElement('div');
-    row.style.display = 'flex';
-    row.style.flexDirection = 'column';
-    row.style.gap = '1px';
-    row.style.padding = '3px 0';
-    row.style.borderBottom = '1px solid var(--bs-border-color)';
-
-    var labelEl = document.createElement('span');
-    DivumWXI18N.applyLabel(labelEl, label);
-    labelEl.style.fontSize = '7px';
-    labelEl.style.fontVariantCaps = 'small-caps';
-    // One line only: a long translation ends in "…" instead of wrapping
-    // and pushing the value out of its fixed-height row.
-    labelEl.style.whiteSpace = 'nowrap'; labelEl.style.overflow = 'hidden'; labelEl.style.textOverflow = 'ellipsis'; labelEl.style.maxWidth = '100%';
-    labelEl.style.letterSpacing = '.06em';
-    labelEl.style.color = 'var(--bs-body-color)';
-    labelEl.style.opacity = '0.85';
-    row.appendChild(labelEl);
-
-    var valueEl = document.createElement('span');
-    valueEl.style.fontSize = '9.5px';
-    valueEl.style.fontFamily = '"IBM Plex Mono", ui-monospace, monospace';
-    valueEl.style.color = 'var(--bw-accent)';
-    valueEl.style.whiteSpace = 'nowrap'; valueEl.style.overflow = 'hidden'; valueEl.style.textOverflow = 'ellipsis'; valueEl.style.display = 'block'; valueEl.style.width = '100%'; valueEl.style.minWidth = '0';
-    row.appendChild(valueEl);
-
-    rightPane.appendChild(row);
-    return valueEl;
+  function titleWithSensor(baseKey, setN, windSensor){
+    var k = sensorKey(setN, windSensor);
+    return DivumWXI18N.t(baseKey) + (k ? ' \u00B7 ' + DivumWXI18N.t(k) : '');
   }
-
-  var maxGustText = addChipRow('Max Gust');
-  var bearingText = addChipRow('Bearing');
-  var ordinalText = addChipRow('Ordinal');
-  var beaufortText = addChipRow('Beaufort');
-  var windRunText = addChipRow('Wind Run');
-  windRunText.parentElement.style.borderBottom = 'none';
-
-  var cardLink = document.createElement('a');
-  cardLink.className = 'card-whole-link';
-  cardLink.href = 'charts-d3.html?type=wind&embed=1';
-  cardLink.setAttribute('data-modal', 'Wind');
-  DivumWXI18N.applyAttr(cardLink, 'data-title', 'Wind & Gust Chart & Records');
-  // Expands on the dashboard into a row with its chart (DivumWX-3); other
-  // pages open the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=wind&embed=1&compact=1');
-  cardLink.setAttribute('data-type', 'iframe');
-  cardLink.setAttribute('data-modal-width', '1400px');
-  cardLink.setAttribute('data-modal-height', '700px');
-  cardLink.setAttribute('data-url', 'charts-d3.html?type=wind&embed=1');
-  cardLink.style.position = 'absolute';
-  cardLink.style.top = '-20px';
-  cardLink.style.left = '0';
-  cardLink.style.right = '0';
-  cardLink.style.bottom = '0';
-  cardLink.style.display = 'block';
-  mount.appendChild(cardLink);
-
-  var ARC_BANDS = [
-    [0, 0.3, '#85a3aa'], [0.3, 1.5, '#7e98bb'], [1.5, 3.3, '#6e90d0'],
-    [3.3, 5.4, '#0f94a7'], [5.4, 7.9, '#39a239'], [7.9, 10.7, '#c2863e'],
-    [10.7, 13.8, '#c8420d'], [13.8, 17.1, '#d20032'], [17.1, 20.7, '#af5088'],
-    [20.7, 24.4, '#754a92'], [24.4, 28.4, '#45698d'], [28.4, 32.6, '#c1fc77'],
-    [32.6, 36.0, '#f1ff6c']
-  ];
-
-  var W = 180, H = 175, cx = 90, cy = 81, R = 54;
-  var ICON_BASE = './meteocons/fill/svg/';
-
-  // ---- Damped-spring needle animation ----------------------------------
-
-  function createNeedleSpring(applyAngle, opts){
-    opts = opts || {};
-    var zeta = opts.zeta || 0.8;
-    var omega = opts.omega || 4;
-    var k = omega * omega;
-    var c = 2 * zeta * omega;
-    var wrap = !!opts.wrap;
-
-    var angle = (typeof opts.initial === 'number') ? opts.initial : 0;
-    var vel = 0;
-    var target = angle;
-    var lastT = null;
-    var rafId = null;
-
-    function tick(now){
-      rafId = null;
-      if (lastT === null) lastT = now;
-      var dt = Math.min((now - lastT) / 1000, 0.1);
-      lastT = now;
-
-      var delta = target - angle;
-      if (wrap){
-
-        delta = ((delta + 180) % 360 + 360) % 360 - 180;
-      }
-      var accel = k * delta - c * vel;
-      vel += accel * dt;
-      angle += vel * dt;
-
-      applyAngle(angle);
-
-      if (Math.abs(delta) > 0.02 || Math.abs(vel) > 0.02){
-        rafId = requestAnimationFrame(tick);
-      }
-    }
-
+  function bft(ms){
+    if (typeof beaufort === 'function'){ var b = beaufort(ms); return { force: b.force, label: b.label }; }
+    return { force: 0, label: '\u2014' };
+  }
+  // The second set: the mechanical sensor's live readings from loop.json
+  // and today's figures from archive.json "wind2" (DivumWX's extras
+  // database). Its day's maximum falls back to the gateway's own
+  // daymaxwind2 until the database has a figure.
+  function readSet2(o, w2, num){
+    var speed = num(o.windSpeed2, 0);
+    var b = bft(speed);
+    var dbGust = (typeof w2.gust_max === 'number' && !isNaN(w2.gust_max)) ? w2.gust_max : null;
     return {
-      setTarget: function(deg){
-        target = deg;
-        if (rafId === null){ lastT = null; rafId = requestAnimationFrame(tick); }
-      }
+      windDir:   num(o.windDir2, 0),
+      windDir10: num(o.windDir10_2, num(o.windDir2, 0)),
+      windSpeed: speed,
+      windGust:  num(o.windGust2, 0),
+      gustMax:   dbGust !== null ? dbGust : num(o.daymaxwind2, 0),
+      gustMaxTime: dbGust !== null ? num(w2.gust_maxtime, 0) : 0,
+      speedMax:  num(w2.speed_max, speed),
+      windRunKm: num(w2.wind_run, 0),
+      beaufortScale: b.force,
+      beaufortDesc: b.label,
+      hasLive: typeof o.windSpeed2 === 'number' && !isNaN(o.windSpeed2)
     };
   }
-  var needleSpring = null, lastGaugeDomain = null;
+  // Wind run: archive.json's is in km (the report's METRICWX units).
+  function windRunText(km){
+    return (currentUnits.wind === 'mph' || currentUnits.wind === 'kt')
+      ? (km * 0.621371).toFixed(1) + ' mi' : km.toFixed(1) + ' km';
+  }
 
-  function renderCard(v){
-    titleLabel.textContent = DivumWXI18N.t('Anemometer') + ' (' + (WIND_UNIT_LABEL[currentUnits.wind] || 'km/h') + ')';
+  var renderers = [];
+  function rerenderAll(){ renderers.forEach(function(r){ r(); }); }
 
-    var gaugeCfg = GAUGE_CONFIG[currentUnits.wind] || GAUGE_CONFIG.kmh;
-    var gaugeDomain = gaugeCfg[0], tickCount = gaugeCfg[1];
+  // The first set is WeeWX's standard wind fields; the second, the
+  // second wind sensor's (wind_sensor = both), in its own pair of cards.
+  var SETS = [
+    { n: 1, mount: 'anemometerCard5', chart: 'wind', chartTitle: 'Wind & Gust Chart & Records',
+      spark: ['windSpeedScatter', 'windSpeedHourly'] },
+    { n: 2, mount: 'anemometer2Card34', chart: 'wind2', chartTitle: 'Mechanical Wind & Gust',
+      spark: ['windSpeed2Hourly'] }
+  ];
+  SETS.forEach(function(set){
+    try { buildCard(set); }
+    catch (e) { console.error('cardAnemometer: card for set ' + set.n + ' failed:', e); }
+  });
 
-    var svgSel = d3.select(leftPane);
-    var svg = svgSel.select('svg');
-    if (svg.empty()){
-      svg = svgSel.append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%');
+  function buildCard(set){
+    var mount = document.getElementById(set.mount);
+    if (!mount || !window.d3) return;
+    mount.innerHTML = '';
+    mount.style.position = 'relative';
+    mount.style.display = 'flex';
+    mount.style.flexDirection = 'column';
+
+    mount.style.borderBottom = '0';
+
+    var overlayTextColor = 'var(--bs-body-color)';
+
+    var titleBar = document.createElement('div');
+    titleBar.style.position = 'absolute';
+    titleBar.style.top = '-20px';
+    titleBar.style.left = '0';
+    titleBar.style.right = '0';
+    titleBar.style.height = '20px';
+    titleBar.style.boxSizing = 'border-box';
+    titleBar.style.display = 'flex';
+    titleBar.style.alignItems = 'center';
+    titleBar.style.justifyContent = 'space-between';
+    titleBar.style.gap = '8px';
+    titleBar.style.padding = '0 14px';
+    titleBar.style.fontSize = '9px';
+    titleBar.style.color = overlayTextColor;
+    titleBar.style.background = 'transparent';
+
+    var titleLabel = document.createElement('span');
+    titleLabel.textContent = DivumWXI18N.t('Anemometer');
+    titleLabel.style.fontWeight = '600';
+    titleLabel.style.whiteSpace = 'nowrap';
+    titleLabel.style.overflow = 'hidden';
+    titleLabel.style.textOverflow = 'ellipsis';
+
+    var statusWrap = document.createElement('span');
+    statusWrap.style.display = 'flex';
+    statusWrap.style.alignItems = 'center';
+    statusWrap.style.gap = '4px';
+    statusWrap.style.flexShrink = '0';
+    statusWrap.style.opacity = '0.85';
+
+    var statusDot = document.createElement('span');
+    statusDot.style.width = '6px';
+    statusDot.style.height = '6px';
+    statusDot.style.borderRadius = '50%';
+    statusDot.style.background = '#999';
+    statusDot.style.flexShrink = '0';
+
+    var statusTime = document.createElement('span');
+
+    statusWrap.appendChild(statusDot);
+    statusWrap.appendChild(statusTime);
+    titleBar.appendChild(titleLabel);
+    titleBar.appendChild(statusWrap);
+    mount.appendChild(titleBar);
+
+    function setStatus(ok){
+      statusDot.style.background = ok ? '#2ecc71' : '#e74c3c';
+      var t = stationNow();
+      statusTime.textContent = pad2(t.getUTCHours()) + ':' + pad2(t.getUTCMinutes()) + ':' + pad2(t.getUTCSeconds());
     }
 
-    var colorScale = d3.scaleLinear().domain([0, 36]).range([-135, 135]);
-    var arcScale   = d3.scaleLinear().domain([0, gaugeDomain]).range([-135, 135]).clamp(true);
+    // ---- 50:50 content split (left: gauge + hero values, right: readouts) ----
+    var contentWrap = document.createElement('div');
+    contentWrap.style.height = '175px';
+    contentWrap.style.width = '100%';
+    contentWrap.style.boxSizing = 'border-box';
+    contentWrap.style.overflow = 'hidden';
+    contentWrap.style.display = 'flex';
+    contentWrap.style.alignItems = 'stretch';
+    mount.appendChild(contentWrap);
 
-    if (svg.select('g.a-chrome').empty() || lastGaugeDomain !== gaugeDomain){
-      lastGaugeDomain = gaugeDomain;
-      svg.select('g.a-chrome').remove();
-      var chromeG = svg.insert('g', ':first-child').attr('class', 'a-chrome');
+    var divider = document.createElement('div');
+    divider.style.position = 'absolute';
+    divider.style.left = '60%';
+    divider.style.top = '6px';
+    divider.style.bottom = '6px';
+    divider.style.width = '1px';
+    divider.style.background = 'var(--bs-border-color)';
+    divider.style.pointerEvents = 'none';
+    mount.appendChild(divider);
 
-      var bgArc = d3.arc().innerRadius(R - 5).outerRadius(R);
-      chromeG.selectAll('.a-bg-arc')
-        .data(ARC_BANDS).join('path')
-        .attr('class', 'a-bg-arc')
-        .attr('transform', 'translate(' + cx + ',' + cy + ')')
-        .attr('d', function(d){ return bgArc.startAngle(colorScale(d[0]) * Math.PI / 180).endAngle(colorScale(d[1]) * Math.PI / 180)(); })
-        .style('fill', function(d){ return d[2]; });
+    var leftPane = document.createElement('div');
+    leftPane.style.flex = '0 0 60%';
+    leftPane.style.width = '60%';
+    leftPane.style.height = '175px';
+    leftPane.style.boxSizing = 'border-box';
+    leftPane.style.overflow = 'hidden';
+    leftPane.style.display = 'flex';
+    leftPane.style.alignItems = 'center';
+    leftPane.style.justifyContent = 'center';
+    contentWrap.appendChild(leftPane);
+    // Minimal mode (minimalHero.js): the hero value over the left pane
+    var mmHero = window.DivumWXMinimal ? DivumWXMinimal.attach(mount, leftPane) : null;
 
-      var tickG = chromeG.append('g').attr('transform', 'translate(' + cx + ',' + cy + ')');
+    var rightPane = document.createElement('div');
+    rightPane.style.flex = '0 0 40%';
+    rightPane.style.width = '40%';
+    rightPane.style.boxSizing = 'border-box';
+    rightPane.style.display = 'flex';
+    rightPane.style.flexDirection = 'column';
+    rightPane.style.justifyContent = 'center';
+    rightPane.style.padding = '0 10px 0 14px';
+    contentWrap.appendChild(rightPane);
 
-      var MINOR_PER_INTERVAL = 4;
-      for (var mi = 0; mi <= tickCount - 2; mi++){
-        var mvStart = (gaugeDomain / (tickCount - 1)) * mi;
-        var mvEnd = (gaugeDomain / (tickCount - 1)) * (mi + 1);
-        for (var mj = 1; mj <= MINOR_PER_INTERVAL; mj++){
-          var mtv = mvStart + (mvEnd - mvStart) * (mj / (MINOR_PER_INTERVAL + 1));
-          var mang = (arcScale(mtv) - 90) * Math.PI / 180;
-          var mx1 = Math.cos(mang) * (R + 3), my1 = Math.sin(mang) * (R + 3);
-          var mx2 = Math.cos(mang) * (R + 5), my2 = Math.sin(mang) * (R + 5);
-          tickG.append('line').attr('x1', mx1).attr('y1', my1).attr('x2', mx2).attr('y2', my2)
-            .style('stroke', 'var(--bs-secondary-color)').style('stroke-width', 0.5).style('opacity', 0.55);
+    function addChipRow(label){
+      var row = document.createElement('div');
+      row.style.display = 'flex';
+      row.style.flexDirection = 'column';
+      row.style.gap = '1px';
+      row.style.padding = '3px 0';
+      row.style.borderBottom = '1px solid var(--bs-border-color)';
+
+      var labelEl = document.createElement('span');
+      DivumWXI18N.applyLabel(labelEl, label);
+      labelEl.style.fontSize = '7px';
+      labelEl.style.fontVariantCaps = 'small-caps';
+      // One line only: a long translation ends in "…" instead of wrapping
+      // and pushing the value out of its fixed-height row.
+      labelEl.style.whiteSpace = 'nowrap'; labelEl.style.overflow = 'hidden'; labelEl.style.textOverflow = 'ellipsis'; labelEl.style.maxWidth = '100%';
+      labelEl.style.letterSpacing = '.06em';
+      labelEl.style.color = 'var(--bs-body-color)';
+      labelEl.style.opacity = '0.85';
+      row.appendChild(labelEl);
+
+      var valueEl = document.createElement('span');
+      valueEl.style.fontSize = '9.5px';
+      valueEl.style.fontFamily = '"IBM Plex Mono", ui-monospace, monospace';
+      valueEl.style.color = 'var(--bw-accent)';
+      valueEl.style.whiteSpace = 'nowrap'; valueEl.style.overflow = 'hidden'; valueEl.style.textOverflow = 'ellipsis'; valueEl.style.display = 'block'; valueEl.style.width = '100%'; valueEl.style.minWidth = '0';
+      row.appendChild(valueEl);
+
+      rightPane.appendChild(row);
+      return valueEl;
+    }
+
+    var maxGustText = addChipRow('Max Gust');
+    var bearingText = addChipRow('Bearing');
+    var ordinalText = addChipRow('Ordinal');
+    var beaufortText = addChipRow('Beaufort');
+    var windRunEl = addChipRow('Wind Run');
+    windRunEl.parentElement.style.borderBottom = 'none';
+
+    var cardLink = document.createElement('a');
+    cardLink.className = 'card-whole-link';
+    cardLink.href = 'charts-d3.html?type=' + set.chart + '&embed=1';
+    cardLink.setAttribute('data-modal', 'Wind');
+    DivumWXI18N.applyAttr(cardLink, 'data-title', set.chartTitle);
+    // Expands on the dashboard into a row with its chart (DivumWX-3); other
+    // pages open the modal.
+    cardLink.setAttribute('data-open', 'expand');
+    cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=' + set.chart + '&embed=1&compact=1');
+    cardLink.setAttribute('data-type', 'iframe');
+    cardLink.setAttribute('data-modal-width', '1400px');
+    cardLink.setAttribute('data-modal-height', '700px');
+    cardLink.setAttribute('data-url', 'charts-d3.html?type=' + set.chart + '&embed=1');
+    cardLink.style.position = 'absolute';
+    cardLink.style.top = '-20px';
+    cardLink.style.left = '0';
+    cardLink.style.right = '0';
+    cardLink.style.bottom = '0';
+    cardLink.style.display = 'block';
+    mount.appendChild(cardLink);
+
+    var ARC_BANDS = [
+      [0, 0.3, '#85a3aa'], [0.3, 1.5, '#7e98bb'], [1.5, 3.3, '#6e90d0'],
+      [3.3, 5.4, '#0f94a7'], [5.4, 7.9, '#39a239'], [7.9, 10.7, '#c2863e'],
+      [10.7, 13.8, '#c8420d'], [13.8, 17.1, '#d20032'], [17.1, 20.7, '#af5088'],
+      [20.7, 24.4, '#754a92'], [24.4, 28.4, '#45698d'], [28.4, 32.6, '#c1fc77'],
+      [32.6, 36.0, '#f1ff6c']
+    ];
+
+    var W = 180, H = 175, cx = 90, cy = 81, R = 54;
+    var ICON_BASE = './meteocons/fill/svg/';
+
+    // ---- Damped-spring needle animation ----------------------------------
+
+    function createNeedleSpring(applyAngle, opts){
+      opts = opts || {};
+      var zeta = opts.zeta || 0.8;
+      var omega = opts.omega || 4;
+      var k = omega * omega;
+      var c = 2 * zeta * omega;
+      var wrap = !!opts.wrap;
+
+      var angle = (typeof opts.initial === 'number') ? opts.initial : 0;
+      var vel = 0;
+      var target = angle;
+      var lastT = null;
+      var rafId = null;
+
+      function tick(now){
+        rafId = null;
+        if (lastT === null) lastT = now;
+        var dt = Math.min((now - lastT) / 1000, 0.1);
+        lastT = now;
+
+        var delta = target - angle;
+        if (wrap){
+
+          delta = ((delta + 180) % 360 + 360) % 360 - 180;
+        }
+        var accel = k * delta - c * vel;
+        vel += accel * dt;
+        angle += vel * dt;
+
+        applyAngle(angle);
+
+        if (Math.abs(delta) > 0.02 || Math.abs(vel) > 0.02){
+          rafId = requestAnimationFrame(tick);
         }
       }
 
-      for (var i = 0; i <= tickCount - 1; i++){
-        var tv = (gaugeDomain / (tickCount - 1)) * i;
-        var ang = (arcScale(tv) - 90) * Math.PI / 180;
-        var x1 = Math.cos(ang) * (R + 3), y1 = Math.sin(ang) * (R + 3);
-        var x2 = Math.cos(ang) * (R + 7), y2 = Math.sin(ang) * (R + 7);
-        var xt = Math.cos(ang) * (R + 11), yt = Math.sin(ang) * (R + 11);
-        tickG.append('line').attr('x1', x1).attr('y1', y1).attr('x2', x2).attr('y2', y2)
-          .style('stroke', 'var(--bs-secondary-color)').style('stroke-width', 1);
-        tickG.append('text').attr('x', xt).attr('y', yt).attr('dy', '0.32em')
-          .style('text-anchor', 'middle').style('font-size', '6.5px').style('fill', overlayTextColor)
-          .text(Math.round(tv));
-      }
-    }
-
-    var needleG = svg.select('g.a-needle');
-    if (needleG.empty()){
-      needleG = svg.append('g').attr('class', 'a-needle');
-      needleG.append('polygon')
-        .attr('points', '0,' + (-(R - 6)) + ' 2.2,10 -2.2,10')
-        .style('fill', 'red');
-      svg.append('circle').attr('cx', cx).attr('cy', cy).attr('r', 4).style('fill', 'red');
-    }
-    if (!needleSpring){
-
-      needleSpring = createNeedleSpring(function(deg){
-        needleG.attr('transform', 'translate(' + cx + ',' + cy + ') rotate(' + deg + ')');
-      }, { zeta: 0.8, omega: 4, wrap: false, initial: -135 });
-    }
-    needleSpring.setTarget(arcScale(windFromMS(v.windSpeed)));
-
-    svg.selectAll('.a-dynamic').remove();
-    var dynG = svg.append('g').attr('class', 'a-dynamic');
-
-    var gustAngle = arcScale(windFromMS(v.windGust));
-    dynG.append('line')
-      .attr('transform', 'translate(' + cx + ',' + cy + ') rotate(' + gustAngle + ')')
-      .attr('x1', 0).attr('y1', -(R)).attr('x2', 0).attr('y2', -(R + 7))
-      .style('stroke', '#2e8b57').style('stroke-width', 2);
-    var maxGustAngle = arcScale(windFromMS(v.gustMax));
-    dynG.append('line')
-      .attr('transform', 'translate(' + cx + ',' + cy + ') rotate(' + maxGustAngle + ')')
-      .attr('x1', 0).attr('y1', -(R)).attr('x2', 0).attr('y2', -(R + 7))
-      .style('stroke', '#ff6347').style('stroke-width', 2);
-
-    var iconSize = 24.3;
-
-    var windIconFilter = document.body.classList.contains('light')
-      ? 'brightness(0) saturate(100%) opacity(0.6)'
-      : 'brightness(0) invert(1) opacity(0.9)';
-    dynG.append('image')
-      .attr('xlink:href', ICON_BASE + 'wind.svg')
-      .attr('x', cx - iconSize / 2).attr('y', cy + R - iconSize / 2)
-      .attr('width', iconSize).attr('height', iconSize)
-      .style('filter', windIconFilter);
-
-    dynG.append('text').attr('x', cx).attr('y', H - 19).style('text-anchor', 'middle')
-      .style('font-family', '"IBM Plex Mono", ui-monospace, monospace').style('font-size', '13px').style('fill', 'var(--bw-accent)')
-      .text(windLabel(v.windSpeed));
-    dynG.append('text').attr('x', cx).attr('y', H - 8).style('text-anchor', 'middle')
-      .style('font-family', '"IBM Plex Mono", ui-monospace, monospace').style('font-size', '9.5px').style('fill', 'var(--bw-accent)')
-      .text(DivumWXI18N.t('Gust') + ' ' + windLabel(v.windGust));
-
-    // ---- Right pane: 5 readouts as label/value chip rows ----
-    maxGustText.textContent = windLabel(v.gustMax) + ' (' + timeLabelFor(v.gustMaxTime) + ')';
-    bearingText.textContent = skynet(v.windDir) + '\u00B0';
-    ordinalText.textContent = toOrdinal(v.windDir);
-    beaufortText.textContent = v.beaufortScale + ' Bft (' + DivumWXI18N.t(v.beaufortDesc) + ')';
-
-    var windRunUnit = (currentUnits.wind === 'mph' || currentUnits.wind === 'kt') ? 'mi' : 'km';
-    var windRunVal = windRunUnit === 'mi' ? v.windRunMi : v.windRunMi * 1.609344;
-    windRunText.textContent = windRunVal.toFixed(1) + ' ' + windRunUnit;
-
-    // ---- Minimal mode: the hero value in place of the graphic ----
-    if (mmHero) mmHero.update({
-      text: windLabel(v.windSpeed),
-      sub: DivumWXI18N.t('Gust') + ' ' + windLabel(v.windGust),
-      bar: { bands: ARC_BANDS, lo: 0, hi: Math.max(v.speedMax, v.windSpeed), cur: v.windSpeed,
-             loText: '0', hiText: DivumWXI18N.t('Max') + ' ' + windLabel(Math.max(v.speedMax, v.windSpeed)) },
-      spark: { series: ['windSpeedScatter', 'windSpeedHourly'], bands: ARC_BANDS, now: v.windSpeed, zero: true }
-    });
-  }
-
-  var lastData = null;
-  function refresh(){
-    Promise.allSettled([
-      fetch(LOOP_JSON_URL + ((LOOP_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }),
-      fetch(ARCHIVE_JSON_URL + ((ARCHIVE_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-    ]).then(function(results){
-      var loopResult = results[0], archResult = results[1];
-      if (loopResult.status === 'rejected') console.warn('cardAnemometer: loop.json fetch failed —', loopResult.reason.message);
-      if (archResult.status === 'rejected') console.warn('cardAnemometer: archive.json fetch failed —', archResult.reason.message);
-
-      var loop = loopResult.status === 'fulfilled' ? loopResult.value : {};
-      var arch = archResult.status === 'fulfilled' ? archResult.value : {};
-      var o = loop.observations || {};
-      var wind = arch.wind || {};
-      function num(x, fallback){ return (typeof x === 'number' && !isNaN(x)) ? x : (fallback || 0); }
-
-      lastData = {
-        windDir:   num(o.windDir, 0),
-        windSpeed: num(o.windSpeed, 0),
-        windGust:  num(o.windGust, 0),
-        gustMax:   num(wind.gust_max, 0),
-        speedMax:  num(wind.speed_max, 0),
-        gustMaxTime: num(wind.gust_maxtime, 0),
-        windRunMi: num(wind.wind_run, 0),
-        beaufortScale: num(o.beaufortScale, 0),
-        beaufortDesc: o.beaufortDesc || '\u2014',
-        speedColor: o.beaufortColorSpeed || 'var(--bw-accent)',
-        gustColor: o.beaufortColorGust || 'var(--bw-accent)'
+      return {
+        setTarget: function(deg){
+          target = deg;
+          if (rafId === null){ lastT = null; rafId = requestAnimationFrame(tick); }
+        }
       };
-      renderCard(lastData);
-      setStatus(loopResult.status === 'fulfilled' && archResult.status === 'fulfilled');
-    }).catch(function(e){
-      console.warn('cardAnemometer: refresh failed —', e.message);
-      setStatus(false);
-    });
+    }
+    var needleSpring = null, lastGaugeDomain = null;
+
+    function renderCard(v){
+      titleLabel.textContent = titleWithSensor('Anemometer', set.n, v.windSensor) + ' (' + (WIND_UNIT_LABEL[currentUnits.wind] || 'km/h') + ')';
+
+      var gaugeCfg = GAUGE_CONFIG[currentUnits.wind] || GAUGE_CONFIG.kmh;
+      var gaugeDomain = gaugeCfg[0], tickCount = gaugeCfg[1];
+
+      var svgSel = d3.select(leftPane);
+      var svg = svgSel.select('svg');
+      if (svg.empty()){
+        svg = svgSel.append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%');
+      }
+
+      var colorScale = d3.scaleLinear().domain([0, 36]).range([-135, 135]);
+      var arcScale   = d3.scaleLinear().domain([0, gaugeDomain]).range([-135, 135]).clamp(true);
+
+      if (svg.select('g.a-chrome').empty() || lastGaugeDomain !== gaugeDomain){
+        lastGaugeDomain = gaugeDomain;
+        svg.select('g.a-chrome').remove();
+        var chromeG = svg.insert('g', ':first-child').attr('class', 'a-chrome');
+
+        var bgArc = d3.arc().innerRadius(R - 5).outerRadius(R);
+        chromeG.selectAll('.a-bg-arc')
+          .data(ARC_BANDS).join('path')
+          .attr('class', 'a-bg-arc')
+          .attr('transform', 'translate(' + cx + ',' + cy + ')')
+          .attr('d', function(d){ return bgArc.startAngle(colorScale(d[0]) * Math.PI / 180).endAngle(colorScale(d[1]) * Math.PI / 180)(); })
+          .style('fill', function(d){ return d[2]; });
+
+        var tickG = chromeG.append('g').attr('transform', 'translate(' + cx + ',' + cy + ')');
+
+        var MINOR_PER_INTERVAL = 4;
+        for (var mi = 0; mi <= tickCount - 2; mi++){
+          var mvStart = (gaugeDomain / (tickCount - 1)) * mi;
+          var mvEnd = (gaugeDomain / (tickCount - 1)) * (mi + 1);
+          for (var mj = 1; mj <= MINOR_PER_INTERVAL; mj++){
+            var mtv = mvStart + (mvEnd - mvStart) * (mj / (MINOR_PER_INTERVAL + 1));
+            var mang = (arcScale(mtv) - 90) * Math.PI / 180;
+            var mx1 = Math.cos(mang) * (R + 3), my1 = Math.sin(mang) * (R + 3);
+            var mx2 = Math.cos(mang) * (R + 5), my2 = Math.sin(mang) * (R + 5);
+            tickG.append('line').attr('x1', mx1).attr('y1', my1).attr('x2', mx2).attr('y2', my2)
+              .style('stroke', 'var(--bs-secondary-color)').style('stroke-width', 0.5).style('opacity', 0.55);
+          }
+        }
+
+        for (var i = 0; i <= tickCount - 1; i++){
+          var tv = (gaugeDomain / (tickCount - 1)) * i;
+          var ang = (arcScale(tv) - 90) * Math.PI / 180;
+          var x1 = Math.cos(ang) * (R + 3), y1 = Math.sin(ang) * (R + 3);
+          var x2 = Math.cos(ang) * (R + 7), y2 = Math.sin(ang) * (R + 7);
+          var xt = Math.cos(ang) * (R + 11), yt = Math.sin(ang) * (R + 11);
+          tickG.append('line').attr('x1', x1).attr('y1', y1).attr('x2', x2).attr('y2', y2)
+            .style('stroke', 'var(--bs-secondary-color)').style('stroke-width', 1);
+          tickG.append('text').attr('x', xt).attr('y', yt).attr('dy', '0.32em')
+            .style('text-anchor', 'middle').style('font-size', '6.5px').style('fill', overlayTextColor)
+            .text(Math.round(tv));
+        }
+      }
+
+      var needleG = svg.select('g.a-needle');
+      if (needleG.empty()){
+        needleG = svg.append('g').attr('class', 'a-needle');
+        needleG.append('polygon')
+          .attr('points', '0,' + (-(R - 6)) + ' 2.2,10 -2.2,10')
+          .style('fill', 'red');
+        svg.append('circle').attr('cx', cx).attr('cy', cy).attr('r', 4).style('fill', 'red');
+      }
+      if (!needleSpring){
+
+        needleSpring = createNeedleSpring(function(deg){
+          needleG.attr('transform', 'translate(' + cx + ',' + cy + ') rotate(' + deg + ')');
+        }, { zeta: 0.8, omega: 4, wrap: false, initial: -135 });
+      }
+      needleSpring.setTarget(arcScale(windFromMS(v.windSpeed)));
+
+      svg.selectAll('.a-dynamic').remove();
+      var dynG = svg.append('g').attr('class', 'a-dynamic');
+
+      var gustAngle = arcScale(windFromMS(v.windGust));
+      dynG.append('line')
+        .attr('transform', 'translate(' + cx + ',' + cy + ') rotate(' + gustAngle + ')')
+        .attr('x1', 0).attr('y1', -(R)).attr('x2', 0).attr('y2', -(R + 7))
+        .style('stroke', '#2e8b57').style('stroke-width', 2);
+      var maxGustAngle = arcScale(windFromMS(v.gustMax));
+      dynG.append('line')
+        .attr('transform', 'translate(' + cx + ',' + cy + ') rotate(' + maxGustAngle + ')')
+        .attr('x1', 0).attr('y1', -(R)).attr('x2', 0).attr('y2', -(R + 7))
+        .style('stroke', '#ff6347').style('stroke-width', 2);
+
+      var iconSize = 24.3;
+
+      var windIconFilter = document.body.classList.contains('light')
+        ? 'brightness(0) saturate(100%) opacity(0.6)'
+        : 'brightness(0) invert(1) opacity(0.9)';
+      dynG.append('image')
+        .attr('xlink:href', ICON_BASE + 'wind.svg')
+        .attr('x', cx - iconSize / 2).attr('y', cy + R - iconSize / 2)
+        .attr('width', iconSize).attr('height', iconSize)
+        .style('filter', windIconFilter);
+
+      dynG.append('text').attr('x', cx).attr('y', H - 19).style('text-anchor', 'middle')
+        .style('font-family', '"IBM Plex Mono", ui-monospace, monospace').style('font-size', '13px').style('fill', 'var(--bw-accent)')
+        .text(windLabel(v.windSpeed));
+      dynG.append('text').attr('x', cx).attr('y', H - 8).style('text-anchor', 'middle')
+        .style('font-family', '"IBM Plex Mono", ui-monospace, monospace').style('font-size', '9.5px').style('fill', 'var(--bw-accent)')
+        .text(DivumWXI18N.t('Gust') + ' ' + windLabel(v.windGust));
+
+      // ---- Right pane: 5 readouts as label/value chip rows ----
+      maxGustText.textContent = windLabel(v.gustMax) + ' (' + timeLabelFor(v.gustMaxTime) + ')';
+      bearingText.textContent = skynet(v.windDir) + '\u00B0';
+      ordinalText.textContent = toOrdinal(v.windDir);
+      beaufortText.textContent = v.beaufortScale + ' Bft (' + DivumWXI18N.t(v.beaufortDesc) + ')';
+
+      windRunEl.textContent = windRunText(v.windRunKm);
+
+      // ---- Minimal mode: the hero value in place of the graphic ----
+      if (mmHero) mmHero.update({
+        text: windLabel(v.windSpeed),
+        sub: DivumWXI18N.t('Gust') + ' ' + windLabel(v.windGust),
+        bar: { bands: ARC_BANDS, lo: 0, hi: Math.max(v.speedMax, v.windSpeed), cur: v.windSpeed,
+               loText: '0', hiText: DivumWXI18N.t('Max') + ' ' + windLabel(Math.max(v.speedMax, v.windSpeed)) },
+        spark: { series: set.spark, bands: ARC_BANDS, now: v.windSpeed, zero: true }
+      });
+    }
+
+    var lastData = null;
+    function refresh(){
+      // A second set the station doesn't show (no second sensor): its card
+      // is hidden once archive.json's card list is read; stop fetching then.
+      if (set.n === 2 && mount.classList.contains('card-not-enabled')) return;
+      Promise.allSettled([
+        fetch(LOOP_JSON_URL + ((LOOP_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }),
+        fetch(ARCHIVE_JSON_URL + ((ARCHIVE_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+      ]).then(function(results){
+        var loopResult = results[0], archResult = results[1];
+        if (loopResult.status === 'rejected') console.warn('cardAnemometer: loop.json fetch failed —', loopResult.reason.message);
+        if (archResult.status === 'rejected') console.warn('cardAnemometer: archive.json fetch failed —', archResult.reason.message);
+
+        var loop = loopResult.status === 'fulfilled' ? loopResult.value : {};
+        var arch = archResult.status === 'fulfilled' ? archResult.value : {};
+        var o = loop.observations || {};
+        var wind = arch.wind || {};
+        var windSensor = (arch.meta && arch.meta.wind_sensor) || null;
+        function num(x, fallback){ return (typeof x === 'number' && !isNaN(x)) ? x : (fallback || 0); }
+        if (set.n === 2){
+          lastData = readSet2(o, arch.wind2 || {}, num);
+          lastData.windSensor = windSensor;
+          renderCard(lastData);
+          setStatus(loopResult.status === 'fulfilled' && archResult.status === 'fulfilled' && lastData.hasLive);
+          return;
+        }
+
+        lastData = {
+          windDir:   num(o.windDir, 0),
+          windSpeed: num(o.windSpeed, 0),
+          windGust:  num(o.windGust, 0),
+          gustMax:   num(wind.gust_max, 0),
+          speedMax:  num(wind.speed_max, 0),
+          gustMaxTime: num(wind.gust_maxtime, 0),
+          windRunKm: num(wind.wind_run, 0),
+          beaufortScale: num(o.beaufortScale, 0),
+          beaufortDesc: o.beaufortDesc || '\u2014',
+          speedColor: o.beaufortColorSpeed || 'var(--bw-accent)',
+          gustColor: o.beaufortColorGust || 'var(--bw-accent)',
+          windSensor: windSensor
+        };
+        renderCard(lastData);
+        setStatus(loopResult.status === 'fulfilled' && archResult.status === 'fulfilled');
+      }).catch(function(e){
+        console.warn('cardAnemometer: refresh failed —', e.message);
+        setStatus(false);
+      });
+    }
+    refresh();
+    // Refresh as often as WeeWX writes loop.json, with the other live cards
+    // (sharedData.js); POLL_MS without it.
+    if (window.DivumWXData && window.DivumWXData.live) window.DivumWXData.live(refresh, POLL_MS);
+    else setInterval(refresh, POLL_MS);
+    renderers.push(function(){ if (lastData) renderCard(lastData); });
   }
-  refresh();
-  // Refresh as often as WeeWX writes loop.json, with the other live cards
-  // (sharedData.js); POLL_MS without it.
-  if (window.DivumWXData && window.DivumWXData.live) window.DivumWXData.live(refresh, POLL_MS);
-  else setInterval(refresh, POLL_MS);
 })();
 } catch (e) {
   console.error("cardsBundle: cardAnemometer.js failed:", e);
@@ -4125,7 +4203,10 @@ try {
 try {
 /*
 ##############################################################################################
-# cardWindCompass.js version 1.3.2
+# cardWindCompass.js version 1.4.0
+#  1.4.0: a second card (compass2Card35, cardWindCompass2) for the second wind
+#         sensor (wind_sensor = both); titles say which sensor (Piezo / Mechanical);
+#         wind run converted from km (it was taken as miles).
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -4179,12 +4260,10 @@ try {
   window.addEventListener('unitsystemchange', function(e){
     if (e.detail && e.detail.config) {
       currentUnits = e.detail.config;
-      if (lastData) renderCard(lastData);
+      rerenderAll();
     }
   });
-  window.addEventListener('i18nready', function(){
-    if (lastData) renderCard(lastData);
-  });
+  window.addEventListener('i18nready', rerenderAll);
 
   var WIND_UNIT_LABEL = { mph: 'mph', kmh: 'km/h', kt: 'kt', ms: 'm/s', bf: 'Bft' };
   function windFromMS(ms){
@@ -4202,373 +4281,449 @@ try {
     return windFromMS(ms).toFixed(1) + ' ' + (WIND_UNIT_LABEL[currentUnits.wind] || 'km/h');
   }
 
-  var mount = document.getElementById('compassCard6');
-  if (!mount || !window.d3) return;
-  mount.innerHTML = '';
-  mount.style.position = 'relative';
-  mount.style.display = 'flex';
-  mount.style.flexDirection = 'column';
-
-  mount.style.borderBottom = '0';
-
-  var overlayTextColor = 'var(--bs-body-color)';
-
-  var titleBar = document.createElement('div');
-  titleBar.style.position = 'absolute';
-  titleBar.style.top = '-20px';
-  titleBar.style.left = '0';
-  titleBar.style.right = '0';
-  titleBar.style.height = '20px';
-  titleBar.style.boxSizing = 'border-box';
-  titleBar.style.display = 'flex';
-  titleBar.style.alignItems = 'center';
-  titleBar.style.justifyContent = 'space-between';
-  titleBar.style.gap = '8px';
-  titleBar.style.padding = '0 14px';
-  titleBar.style.fontSize = '9px';
-  titleBar.style.color = overlayTextColor;
-  titleBar.style.background = 'transparent';
-
-  var titleLabel = document.createElement('span');
-  titleLabel.textContent = DivumWXI18N.t('Direction | Windspeed');
-  titleLabel.style.fontWeight = '600';
-  titleLabel.style.whiteSpace = 'nowrap';
-  titleLabel.style.overflow = 'hidden';
-  titleLabel.style.textOverflow = 'ellipsis';
-
-  var statusWrap = document.createElement('span');
-  statusWrap.style.display = 'flex';
-  statusWrap.style.alignItems = 'center';
-  statusWrap.style.gap = '4px';
-  statusWrap.style.flexShrink = '0';
-  statusWrap.style.opacity = '0.85';
-
-  var statusDot = document.createElement('span');
-  statusDot.style.width = '6px';
-  statusDot.style.height = '6px';
-  statusDot.style.borderRadius = '50%';
-  statusDot.style.background = '#999';
-  statusDot.style.flexShrink = '0';
-
-  var statusTime = document.createElement('span');
-
-  statusWrap.appendChild(statusDot);
-  statusWrap.appendChild(statusTime);
-  titleBar.appendChild(titleLabel);
-  titleBar.appendChild(statusWrap);
-  mount.appendChild(titleBar);
-
-  function setStatus(ok){
-    statusDot.style.background = ok ? '#2ecc71' : '#e74c3c';
-    var t = stationNow();
-    statusTime.textContent = pad2(t.getUTCHours()) + ':' + pad2(t.getUTCMinutes()) + ':' + pad2(t.getUTCSeconds());
+  // ---- Which wind sensor each set shows -------------------------------
+  // archive.json meta.wind_sensor ([DivumWXCards] wind_sensor, asked by the
+  // installer): "mechanical" or "piezo" for one sensor, in WeeWX's standard
+  // wind fields; "both" for a piezo sensor there and a mechanical one in
+  // the second set (windSpeed2, windGust2, windDir2, windDir10_2,
+  // daymaxwind2), shown by the second pair of wind cards.
+  function sensorKey(setN, windSensor){
+    if (setN === 2) return 'Mechanical';
+    if (windSensor === 'mechanical') return 'Mechanical';
+    if (windSensor === 'piezo' || windSensor === 'both') return 'Piezo';
+    return null;
   }
-
-  // ---- 60:40 content split (left: compass + hero values, right: readouts) ----
-  var contentWrap = document.createElement('div');
-  contentWrap.style.height = '175px';
-  contentWrap.style.width = '100%';
-  contentWrap.style.boxSizing = 'border-box';
-  contentWrap.style.overflow = 'hidden';
-  contentWrap.style.display = 'flex';
-  contentWrap.style.alignItems = 'stretch';
-  mount.appendChild(contentWrap);
-
-  var divider = document.createElement('div');
-  divider.style.position = 'absolute';
-  divider.style.left = '60%';
-  divider.style.top = '6px';
-  divider.style.bottom = '6px';
-  divider.style.width = '1px';
-  divider.style.background = 'var(--bs-border-color)';
-  divider.style.pointerEvents = 'none';
-  mount.appendChild(divider);
-
-  var leftPane = document.createElement('div');
-  leftPane.style.flex = '0 0 60%';
-  leftPane.style.width = '60%';
-  leftPane.style.height = '175px';
-  leftPane.style.boxSizing = 'border-box';
-  leftPane.style.overflow = 'hidden';
-  leftPane.style.display = 'flex';
-  leftPane.style.alignItems = 'center';
-  leftPane.style.justifyContent = 'center';
-  contentWrap.appendChild(leftPane);
-  // Minimal mode (minimalHero.js): the hero value over the left pane
-  var mmHero = window.DivumWXMinimal ? DivumWXMinimal.attach(mount, leftPane) : null;
-
-  var rightPane = document.createElement('div');
-  rightPane.style.flex = '0 0 40%';
-  rightPane.style.width = '40%';
-  rightPane.style.boxSizing = 'border-box';
-  rightPane.style.display = 'flex';
-  rightPane.style.flexDirection = 'column';
-  rightPane.style.justifyContent = 'center';
-  rightPane.style.padding = '0 10px 0 14px';
-  contentWrap.appendChild(rightPane);
-
-  function addChipRow(label){
-    var row = document.createElement('div');
-    row.style.display = 'flex';
-    row.style.flexDirection = 'column';
-    row.style.gap = '1px';
-    row.style.padding = '3px 0';
-    row.style.borderBottom = '1px solid var(--bs-border-color)';
-
-    var labelEl = document.createElement('span');
-    DivumWXI18N.applyLabel(labelEl, label);
-    labelEl.style.fontSize = '7px';
-    labelEl.style.fontVariantCaps = 'small-caps';
-    // One line only: a long translation ends in "…" instead of wrapping
-    // and pushing the value out of its fixed-height row.
-    labelEl.style.whiteSpace = 'nowrap'; labelEl.style.overflow = 'hidden'; labelEl.style.textOverflow = 'ellipsis'; labelEl.style.maxWidth = '100%';
-    labelEl.style.letterSpacing = '.06em';
-    labelEl.style.color = 'var(--bs-body-color)';
-    labelEl.style.opacity = '0.85';
-    row.appendChild(labelEl);
-
-    var valueEl = document.createElement('span');
-    valueEl.style.fontSize = '9.5px';
-    valueEl.style.fontFamily = '"IBM Plex Mono", ui-monospace, monospace';
-    valueEl.style.color = 'var(--bw-accent)';
-    valueEl.style.whiteSpace = 'nowrap'; valueEl.style.overflow = 'hidden'; valueEl.style.textOverflow = 'ellipsis'; valueEl.style.display = 'block'; valueEl.style.width = '100%'; valueEl.style.minWidth = '0';
-    row.appendChild(valueEl);
-
-    rightPane.appendChild(row);
-    return valueEl;
+  function titleWithSensor(baseKey, setN, windSensor){
+    var k = sensorKey(setN, windSensor);
+    return DivumWXI18N.t(baseKey) + (k ? ' \u00B7 ' + DivumWXI18N.t(k) : '');
   }
-
-  var maxGustText = addChipRow('Max Gust');
-  var beaufortText = addChipRow('Beaufort');
-  var windRunText = addChipRow('Wind Run');
-  windRunText.parentElement.style.borderBottom = 'none';
-
-  var cardLink = document.createElement('a');
-  cardLink.className = 'card-whole-link';
-  cardLink.href = 'charts-d3.html?type=wind&embed=1';
-  cardLink.setAttribute('data-modal', 'Wind');
-  DivumWXI18N.applyAttr(cardLink, 'data-title', 'Wind & Gust Chart & Records');
-  // the expanded row shows the wind rose, so it is titled for it
-  cardLink.setAttribute('data-expand-title-key', 'Wind Rose');
-  // Expands on the dashboard into a row with its chart (DivumWX-3); other
-  // pages open the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=windrose&embed=1&compact=1');
-  cardLink.setAttribute('data-type', 'iframe');
-  cardLink.setAttribute('data-modal-width', '1400px');
-  cardLink.setAttribute('data-modal-height', '700px');
-  cardLink.setAttribute('data-url', 'charts-d3.html?type=wind&embed=1');
-  cardLink.style.position = 'absolute';
-  cardLink.style.top = '-20px';
-  cardLink.style.left = '0';
-  cardLink.style.right = '0';
-  cardLink.style.bottom = '0';
-  cardLink.style.display = 'block';
-  mount.appendChild(cardLink);
-
-  var W = 180, H = 175, cx = 90, cy = 74;
-  var dotR = 32, nsewR = 41, tickInnerR = 46, tickOuterR = 53, tickLabelR = 60;
-
-  // ---- Damped-spring needle animation ----------------------------------
-
-  function createNeedleSpring(applyAngle, opts){
-    opts = opts || {};
-    var zeta = opts.zeta || 0.8;
-    var omega = opts.omega || 4;
-    var k = omega * omega;
-    var c = 2 * zeta * omega;
-    var wrap = !!opts.wrap;
-
-    var angle = (typeof opts.initial === 'number') ? opts.initial : 0;
-    var vel = 0;
-    var target = angle;
-    var lastT = null;
-    var rafId = null;
-
-    function tick(now){
-      rafId = null;
-      if (lastT === null) lastT = now;
-      var dt = Math.min((now - lastT) / 1000, 0.1);
-      lastT = now;
-
-      var delta = target - angle;
-      if (wrap){
-        delta = ((delta + 180) % 360 + 360) % 360 - 180;
-      }
-      var accel = k * delta - c * vel;
-      vel += accel * dt;
-      angle += vel * dt;
-
-      applyAngle(angle);
-
-      if (Math.abs(delta) > 0.02 || Math.abs(vel) > 0.02){
-        rafId = requestAnimationFrame(tick);
-      }
-    }
-
+  function bft(ms){
+    if (typeof beaufort === 'function'){ var b = beaufort(ms); return { force: b.force, label: b.label }; }
+    return { force: 0, label: '\u2014' };
+  }
+  // The second set: the mechanical sensor's live readings from loop.json
+  // and today's figures from archive.json "wind2" (DivumWX's extras
+  // database). Its day's maximum falls back to the gateway's own
+  // daymaxwind2 until the database has a figure.
+  function readSet2(o, w2, num){
+    var speed = num(o.windSpeed2, 0);
+    var b = bft(speed);
+    var dbGust = (typeof w2.gust_max === 'number' && !isNaN(w2.gust_max)) ? w2.gust_max : null;
     return {
-      setTarget: function(deg){
-        target = deg;
-        if (rafId === null){ lastT = null; rafId = requestAnimationFrame(tick); }
-      }
+      windDir:   num(o.windDir2, 0),
+      windDir10: num(o.windDir10_2, num(o.windDir2, 0)),
+      windSpeed: speed,
+      windGust:  num(o.windGust2, 0),
+      gustMax:   dbGust !== null ? dbGust : num(o.daymaxwind2, 0),
+      gustMaxTime: dbGust !== null ? num(w2.gust_maxtime, 0) : 0,
+      speedMax:  num(w2.speed_max, speed),
+      windRunKm: num(w2.wind_run, 0),
+      beaufortScale: b.force,
+      beaufortDesc: b.label,
+      hasLive: typeof o.windSpeed2 === 'number' && !isNaN(o.windSpeed2)
     };
   }
-
-  var arrowSpring = null, arrowxSpring = null;
-
-  function ringArrowPath(ringR, len){
-    var tipY = -(ringR - len * 0.62);
-    var baseY = -(ringR + len * 0.38);
-    var backY = -(ringR + len * 0.08);
-    var w = len * 0.34;
-    var pts = [[0, tipY], [w, baseY], [0, backY], [-w, baseY]];
-    return 'M' + pts.map(function(p){ return p[0] + ',' + p[1]; }).join('L') + 'Z';
+  // Wind run: archive.json's is in km (the report's METRICWX units).
+  function windRunText(km){
+    return (currentUnits.wind === 'mph' || currentUnits.wind === 'kt')
+      ? (km * 0.621371).toFixed(1) + ' mi' : km.toFixed(1) + ' km';
   }
 
-  function renderCard(v){
-    titleLabel.textContent = DivumWXI18N.t('Direction | Windspeed') + ' (' + (WIND_UNIT_LABEL[currentUnits.wind] || 'km/h') + ')';
+  var renderers = [];
+  function rerenderAll(){ renderers.forEach(function(r){ r(); }); }
 
-    var svgSel = d3.select(leftPane);
-    var svg = svgSel.select('svg');
-    if (svg.empty()){
-      svg = svgSel.append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%');
+  // The first set is WeeWX's standard wind fields; the second, the
+  // second wind sensor's (wind_sensor = both), in its own pair of cards.
+  var SETS = [
+    { n: 1, mount: 'compassCard6', chart: 'wind', chartTitle: 'Wind & Gust Chart & Records' },
+    { n: 2, mount: 'compass2Card35', chart: 'wind2', chartTitle: 'Mechanical Wind & Gust' }
+  ];
+  SETS.forEach(function(set){
+    try { buildCard(set); }
+    catch (e) { console.error('cardWindCompass: card for set ' + set.n + ' failed:', e); }
+  });
+
+  function buildCard(set){
+    var mount = document.getElementById(set.mount);
+    if (!mount || !window.d3) return;
+    mount.innerHTML = '';
+    mount.style.position = 'relative';
+    mount.style.display = 'flex';
+    mount.style.flexDirection = 'column';
+
+    mount.style.borderBottom = '0';
+
+    var overlayTextColor = 'var(--bs-body-color)';
+
+    var titleBar = document.createElement('div');
+    titleBar.style.position = 'absolute';
+    titleBar.style.top = '-20px';
+    titleBar.style.left = '0';
+    titleBar.style.right = '0';
+    titleBar.style.height = '20px';
+    titleBar.style.boxSizing = 'border-box';
+    titleBar.style.display = 'flex';
+    titleBar.style.alignItems = 'center';
+    titleBar.style.justifyContent = 'space-between';
+    titleBar.style.gap = '8px';
+    titleBar.style.padding = '0 14px';
+    titleBar.style.fontSize = '9px';
+    titleBar.style.color = overlayTextColor;
+    titleBar.style.background = 'transparent';
+
+    var titleLabel = document.createElement('span');
+    titleLabel.textContent = DivumWXI18N.t('Direction | Windspeed');
+    titleLabel.style.fontWeight = '600';
+    titleLabel.style.whiteSpace = 'nowrap';
+    titleLabel.style.overflow = 'hidden';
+    titleLabel.style.textOverflow = 'ellipsis';
+
+    var statusWrap = document.createElement('span');
+    statusWrap.style.display = 'flex';
+    statusWrap.style.alignItems = 'center';
+    statusWrap.style.gap = '4px';
+    statusWrap.style.flexShrink = '0';
+    statusWrap.style.opacity = '0.85';
+
+    var statusDot = document.createElement('span');
+    statusDot.style.width = '6px';
+    statusDot.style.height = '6px';
+    statusDot.style.borderRadius = '50%';
+    statusDot.style.background = '#999';
+    statusDot.style.flexShrink = '0';
+
+    var statusTime = document.createElement('span');
+
+    statusWrap.appendChild(statusDot);
+    statusWrap.appendChild(statusTime);
+    titleBar.appendChild(titleLabel);
+    titleBar.appendChild(statusWrap);
+    mount.appendChild(titleBar);
+
+    function setStatus(ok){
+      statusDot.style.background = ok ? '#2ecc71' : '#e74c3c';
+      var t = stationNow();
+      statusTime.textContent = pad2(t.getUTCHours()) + ':' + pad2(t.getUTCMinutes()) + ':' + pad2(t.getUTCSeconds());
     }
 
-    svg.select('g.compass-chrome').remove();
-    var chromeG = svg.append('g').attr('class', 'compass-chrome');
+    // ---- 60:40 content split (left: compass + hero values, right: readouts) ----
+    var contentWrap = document.createElement('div');
+    contentWrap.style.height = '175px';
+    contentWrap.style.width = '100%';
+    contentWrap.style.boxSizing = 'border-box';
+    contentWrap.style.overflow = 'hidden';
+    contentWrap.style.display = 'flex';
+    contentWrap.style.alignItems = 'stretch';
+    mount.appendChild(contentWrap);
 
-    var compassG = svg.select('g.compass-static');
-    if (compassG.empty()){
-      compassG = svg.append('g').attr('class', 'compass-static').attr('transform', 'translate(' + cx + ',' + cy + ')');
+    var divider = document.createElement('div');
+    divider.style.position = 'absolute';
+    divider.style.left = '60%';
+    divider.style.top = '6px';
+    divider.style.bottom = '6px';
+    divider.style.width = '1px';
+    divider.style.background = 'var(--bs-border-color)';
+    divider.style.pointerEvents = 'none';
+    mount.appendChild(divider);
 
-      for (var deg = 0; deg < 360; deg += 2){
-        var major = (deg % 30 === 0);
-        var ang = (deg - 90) * Math.PI / 180;
-        var x1 = Math.cos(ang) * tickInnerR, y1 = Math.sin(ang) * tickInnerR;
-        var x2 = Math.cos(ang) * tickOuterR, y2 = Math.sin(ang) * tickOuterR;
-        compassG.append('line').attr('x1', x1).attr('y1', y1).attr('x2', x2).attr('y2', y2)
-          .style('stroke', major ? '#ff6347' : 'var(--bs-border-color)')
-          .style('stroke-width', major ? 1 : 0.5);
-        if (major){
-          var xt = Math.cos(ang) * tickLabelR, yt = Math.sin(ang) * tickLabelR;
-          compassG.append('text').attr('x', xt).attr('y', yt).attr('dy', '0.32em')
-            .style('text-anchor', 'middle').style('font-size', '6px')
-            .style('fill', deg === 0 ? '#ff6347' : overlayTextColor)
-            .text(deg);
+    var leftPane = document.createElement('div');
+    leftPane.style.flex = '0 0 60%';
+    leftPane.style.width = '60%';
+    leftPane.style.height = '175px';
+    leftPane.style.boxSizing = 'border-box';
+    leftPane.style.overflow = 'hidden';
+    leftPane.style.display = 'flex';
+    leftPane.style.alignItems = 'center';
+    leftPane.style.justifyContent = 'center';
+    contentWrap.appendChild(leftPane);
+    // Minimal mode (minimalHero.js): the hero value over the left pane
+    var mmHero = window.DivumWXMinimal ? DivumWXMinimal.attach(mount, leftPane) : null;
+
+    var rightPane = document.createElement('div');
+    rightPane.style.flex = '0 0 40%';
+    rightPane.style.width = '40%';
+    rightPane.style.boxSizing = 'border-box';
+    rightPane.style.display = 'flex';
+    rightPane.style.flexDirection = 'column';
+    rightPane.style.justifyContent = 'center';
+    rightPane.style.padding = '0 10px 0 14px';
+    contentWrap.appendChild(rightPane);
+
+    function addChipRow(label){
+      var row = document.createElement('div');
+      row.style.display = 'flex';
+      row.style.flexDirection = 'column';
+      row.style.gap = '1px';
+      row.style.padding = '3px 0';
+      row.style.borderBottom = '1px solid var(--bs-border-color)';
+
+      var labelEl = document.createElement('span');
+      DivumWXI18N.applyLabel(labelEl, label);
+      labelEl.style.fontSize = '7px';
+      labelEl.style.fontVariantCaps = 'small-caps';
+      // One line only: a long translation ends in "…" instead of wrapping
+      // and pushing the value out of its fixed-height row.
+      labelEl.style.whiteSpace = 'nowrap'; labelEl.style.overflow = 'hidden'; labelEl.style.textOverflow = 'ellipsis'; labelEl.style.maxWidth = '100%';
+      labelEl.style.letterSpacing = '.06em';
+      labelEl.style.color = 'var(--bs-body-color)';
+      labelEl.style.opacity = '0.85';
+      row.appendChild(labelEl);
+
+      var valueEl = document.createElement('span');
+      valueEl.style.fontSize = '9.5px';
+      valueEl.style.fontFamily = '"IBM Plex Mono", ui-monospace, monospace';
+      valueEl.style.color = 'var(--bw-accent)';
+      valueEl.style.whiteSpace = 'nowrap'; valueEl.style.overflow = 'hidden'; valueEl.style.textOverflow = 'ellipsis'; valueEl.style.display = 'block'; valueEl.style.width = '100%'; valueEl.style.minWidth = '0';
+      row.appendChild(valueEl);
+
+      rightPane.appendChild(row);
+      return valueEl;
+    }
+
+    var maxGustText = addChipRow('Max Gust');
+    var beaufortText = addChipRow('Beaufort');
+    var windRunEl = addChipRow('Wind Run');
+    windRunEl.parentElement.style.borderBottom = 'none';
+
+    var cardLink = document.createElement('a');
+    cardLink.className = 'card-whole-link';
+    cardLink.href = 'charts-d3.html?type=' + set.chart + '&embed=1';
+    cardLink.setAttribute('data-modal', 'Wind');
+    DivumWXI18N.applyAttr(cardLink, 'data-title', set.chartTitle);
+    // the expanded row shows the wind rose, so it is titled for it
+    if (set.n === 1) cardLink.setAttribute('data-expand-title-key', 'Wind Rose');
+    // Expands on the dashboard into a row with its chart (DivumWX-3); other
+    // pages open the modal.
+    cardLink.setAttribute('data-open', 'expand');
+    cardLink.setAttribute('data-expand-url', set.n === 1 ? 'charts-d3.html?type=windrose&embed=1&compact=1'
+                                                      : 'charts-d3.html?type=' + set.chart + '&embed=1&compact=1');
+    cardLink.setAttribute('data-type', 'iframe');
+    cardLink.setAttribute('data-modal-width', '1400px');
+    cardLink.setAttribute('data-modal-height', '700px');
+    cardLink.setAttribute('data-url', 'charts-d3.html?type=' + set.chart + '&embed=1');
+    cardLink.style.position = 'absolute';
+    cardLink.style.top = '-20px';
+    cardLink.style.left = '0';
+    cardLink.style.right = '0';
+    cardLink.style.bottom = '0';
+    cardLink.style.display = 'block';
+    mount.appendChild(cardLink);
+
+    var W = 180, H = 175, cx = 90, cy = 74;
+    var dotR = 32, nsewR = 41, tickInnerR = 46, tickOuterR = 53, tickLabelR = 60;
+
+    // ---- Damped-spring needle animation ----------------------------------
+
+    function createNeedleSpring(applyAngle, opts){
+      opts = opts || {};
+      var zeta = opts.zeta || 0.8;
+      var omega = opts.omega || 4;
+      var k = omega * omega;
+      var c = 2 * zeta * omega;
+      var wrap = !!opts.wrap;
+
+      var angle = (typeof opts.initial === 'number') ? opts.initial : 0;
+      var vel = 0;
+      var target = angle;
+      var lastT = null;
+      var rafId = null;
+
+      function tick(now){
+        rafId = null;
+        if (lastT === null) lastT = now;
+        var dt = Math.min((now - lastT) / 1000, 0.1);
+        lastT = now;
+
+        var delta = target - angle;
+        if (wrap){
+          delta = ((delta + 180) % 360 + 360) % 360 - 180;
+        }
+        var accel = k * delta - c * vel;
+        vel += accel * dt;
+        angle += vel * dt;
+
+        applyAngle(angle);
+
+        if (Math.abs(delta) > 0.02 || Math.abs(vel) > 0.02){
+          rafId = requestAnimationFrame(tick);
         }
       }
 
-      var numDots = 60;
-      for (var i = 0; i < numDots; i++){
-        var a2 = (i / numDots) * 2 * Math.PI;
-        compassG.append('circle')
-          .attr('cx', Math.cos(a2) * dotR).attr('cy', Math.sin(a2) * dotR)
-          .attr('r', 0.6).style('fill', 'var(--bs-border-color)');
-      }
-
-      DivumWXI18N.applyLabel(compassG.append('text').attr('x', 0).attr('y', -nsewR).attr('dy', '0.32em').style('text-anchor', 'middle')
-        .style('font-size', '9px').style('font-weight', '700').style('fill', '#ff6347').node(), 'N');
-      DivumWXI18N.applyLabel(compassG.append('text').attr('x', nsewR).attr('y', 0).attr('dy', '0.32em').style('text-anchor', 'middle')
-        .style('font-size', '8px').style('fill', overlayTextColor).node(), 'E');
-      DivumWXI18N.applyLabel(compassG.append('text').attr('x', 0).attr('y', nsewR).attr('dy', '0.32em').style('text-anchor', 'middle')
-        .style('font-size', '8px').style('fill', overlayTextColor).node(), 'S');
-      DivumWXI18N.applyLabel(compassG.append('text').attr('x', -nsewR).attr('y', 0).attr('dy', '0.32em').style('text-anchor', 'middle')
-        .style('font-size', '8px').style('fill', overlayTextColor).node(), 'W');
-
-      var arrowG = compassG.append('g').attr('class', 'arrow').attr('transform', 'rotate(0)');
-      arrowG.append('path').attr('d', ringArrowPath(tickInnerR, 15)).attr('fill', '#007fff');
-      var arrowxG = compassG.append('g').attr('class', 'arrowx').attr('transform', 'rotate(0)');
-      arrowxG.append('path').attr('d', ringArrowPath(dotR, 12)).attr('fill', '#2e8b57');
-
-      arrowSpring = createNeedleSpring(function(deg){
-        arrowG.attr('transform', 'rotate(' + deg + ')');
-      }, { zeta: 0.8, omega: 4, wrap: true, initial: 0 });
-      arrowxSpring = createNeedleSpring(function(deg){
-        arrowxG.attr('transform', 'rotate(' + deg + ')');
-      }, { zeta: 0.8, omega: 4, wrap: true, initial: 0 });
+      return {
+        setTarget: function(deg){
+          target = deg;
+          if (rafId === null){ lastT = null; rafId = requestAnimationFrame(tick); }
+        }
+      };
     }
 
-    arrowSpring.setTarget(v.windDir);
-    arrowxSpring.setTarget(v.windDir10);
+    var arrowSpring = null, arrowxSpring = null;
 
-    chromeG.append('text').attr('x', cx).attr('y', cy - 4).style('text-anchor', 'middle')
-      .style('font-family', 'inherit').style('font-size', '9px').style('fill', 'var(--bw-accent)')
-      .text(skynet(v.windDir) + '\u00B0');
-    chromeG.append('text').attr('x', cx).attr('y', cy + 8).style('text-anchor', 'middle')
-      .style('font-family', 'inherit').style('font-size', '9px').style('fill', 'var(--bw-accent)')
-      .text(toOrdinal(v.windDir));
-    chromeG.append('text').attr('x', cx).attr('y', cy + 20).style('text-anchor', 'middle')
-      .style('font-family', 'inherit').style('font-size', '9px').style('fill', 'var(--bw-accent)')
-      .text(skynet(v.windDir10) + '\u00B0');
+    function ringArrowPath(ringR, len){
+      var tipY = -(ringR - len * 0.62);
+      var baseY = -(ringR + len * 0.38);
+      var backY = -(ringR + len * 0.08);
+      var w = len * 0.34;
+      var pts = [[0, tipY], [w, baseY], [0, backY], [-w, baseY]];
+      return 'M' + pts.map(function(p){ return p[0] + ',' + p[1]; }).join('L') + 'Z';
+    }
 
-    var heroY = cy + tickLabelR + 14;
-    chromeG.append('text').attr('x', cx).attr('y', heroY).style('text-anchor', 'middle')
-      .style('font-family', '"IBM Plex Mono", ui-monospace, monospace').style('font-size', '13px').style('fill', 'var(--bw-accent)')
-      .text(DivumWXI18N.t('Currently') + ' ' + windFromMS(v.windSpeed).toFixed(1) + ' ' + (WIND_UNIT_LABEL[currentUnits.wind] || 'km/h'));
-    chromeG.append('text').attr('x', cx).attr('y', heroY + 15).style('text-anchor', 'middle')
-      .style('font-family', '"IBM Plex Mono", ui-monospace, monospace').style('font-size', '9.5px').style('fill', 'var(--bw-accent)')
-      .text(DivumWXI18N.t('Gust') + ' ' + windFromMS(v.windGust).toFixed(1) + ' ' + (WIND_UNIT_LABEL[currentUnits.wind] || 'km/h'));
+    function renderCard(v){
+      titleLabel.textContent = titleWithSensor('Direction | Windspeed', set.n, v.windSensor) + ' (' + (WIND_UNIT_LABEL[currentUnits.wind] || 'km/h') + ')';
 
-    // ---- Right pane: 3 readouts as label/value chip rows ----
-    maxGustText.textContent = windLabel(v.gustMax) + ' (' + timeLabelFor(v.gustMaxTime) + ')';
-    beaufortText.textContent = v.beaufortScale + ' Bft (' + DivumWXI18N.t(v.beaufortDesc) + ')';
+      var svgSel = d3.select(leftPane);
+      var svg = svgSel.select('svg');
+      if (svg.empty()){
+        svg = svgSel.append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%');
+      }
 
-    var windRunUnit = (currentUnits.wind === 'mph' || currentUnits.wind === 'kt') ? 'mi' : 'km';
-    var windRunVal = windRunUnit === 'mi' ? v.windRunMi : v.windRunMi * 1.609344;
-    windRunText.textContent = windRunVal.toFixed(1) + ' ' + windRunUnit;
+      svg.select('g.compass-chrome').remove();
+      var chromeG = svg.append('g').attr('class', 'compass-chrome');
 
-    // ---- Minimal mode: the hero value in place of the graphic ----
-    if (mmHero) mmHero.update({
-      value: skynet(v.windDir) + '\u00B0', unit: toOrdinal(v.windDir),
-      sub: windLabel(v.windSpeed) + ' \u00B7 ' + DivumWXI18N.t('Gust') + ' ' + windLabel(v.windGust),
-      bar: { bands: DivumWXMinimal.scales.wind, lo: 0, hi: Math.max(v.gustMax, v.windGust), cur: v.windSpeed,
-             loText: '0', hiText: DivumWXI18N.t('Max Gust') + ' ' + windLabel(Math.max(v.gustMax, v.windGust, v.windSpeed)) },
-      spark: { series: ['windDirScatter', 'windDirHourly'], kind: 'scatter', min: 0, max: 360, now: v.windDir,
-               colorBy: { series: ['windSpeedScatter', 'windSpeedHourly'], bands: DivumWXMinimal.scales.wind, now: v.windSpeed } }
-    });
+      var compassG = svg.select('g.compass-static');
+      if (compassG.empty()){
+        compassG = svg.append('g').attr('class', 'compass-static').attr('transform', 'translate(' + cx + ',' + cy + ')');
+
+        for (var deg = 0; deg < 360; deg += 2){
+          var major = (deg % 30 === 0);
+          var ang = (deg - 90) * Math.PI / 180;
+          var x1 = Math.cos(ang) * tickInnerR, y1 = Math.sin(ang) * tickInnerR;
+          var x2 = Math.cos(ang) * tickOuterR, y2 = Math.sin(ang) * tickOuterR;
+          compassG.append('line').attr('x1', x1).attr('y1', y1).attr('x2', x2).attr('y2', y2)
+            .style('stroke', major ? '#ff6347' : 'var(--bs-border-color)')
+            .style('stroke-width', major ? 1 : 0.5);
+          if (major){
+            var xt = Math.cos(ang) * tickLabelR, yt = Math.sin(ang) * tickLabelR;
+            compassG.append('text').attr('x', xt).attr('y', yt).attr('dy', '0.32em')
+              .style('text-anchor', 'middle').style('font-size', '6px')
+              .style('fill', deg === 0 ? '#ff6347' : overlayTextColor)
+              .text(deg);
+          }
+        }
+
+        var numDots = 60;
+        for (var i = 0; i < numDots; i++){
+          var a2 = (i / numDots) * 2 * Math.PI;
+          compassG.append('circle')
+            .attr('cx', Math.cos(a2) * dotR).attr('cy', Math.sin(a2) * dotR)
+            .attr('r', 0.6).style('fill', 'var(--bs-border-color)');
+        }
+
+        DivumWXI18N.applyLabel(compassG.append('text').attr('x', 0).attr('y', -nsewR).attr('dy', '0.32em').style('text-anchor', 'middle')
+          .style('font-size', '9px').style('font-weight', '700').style('fill', '#ff6347').node(), 'N');
+        DivumWXI18N.applyLabel(compassG.append('text').attr('x', nsewR).attr('y', 0).attr('dy', '0.32em').style('text-anchor', 'middle')
+          .style('font-size', '8px').style('fill', overlayTextColor).node(), 'E');
+        DivumWXI18N.applyLabel(compassG.append('text').attr('x', 0).attr('y', nsewR).attr('dy', '0.32em').style('text-anchor', 'middle')
+          .style('font-size', '8px').style('fill', overlayTextColor).node(), 'S');
+        DivumWXI18N.applyLabel(compassG.append('text').attr('x', -nsewR).attr('y', 0).attr('dy', '0.32em').style('text-anchor', 'middle')
+          .style('font-size', '8px').style('fill', overlayTextColor).node(), 'W');
+
+        var arrowG = compassG.append('g').attr('class', 'arrow').attr('transform', 'rotate(0)');
+        arrowG.append('path').attr('d', ringArrowPath(tickInnerR, 15)).attr('fill', '#007fff');
+        var arrowxG = compassG.append('g').attr('class', 'arrowx').attr('transform', 'rotate(0)');
+        arrowxG.append('path').attr('d', ringArrowPath(dotR, 12)).attr('fill', '#2e8b57');
+
+        arrowSpring = createNeedleSpring(function(deg){
+          arrowG.attr('transform', 'rotate(' + deg + ')');
+        }, { zeta: 0.8, omega: 4, wrap: true, initial: 0 });
+        arrowxSpring = createNeedleSpring(function(deg){
+          arrowxG.attr('transform', 'rotate(' + deg + ')');
+        }, { zeta: 0.8, omega: 4, wrap: true, initial: 0 });
+      }
+
+      arrowSpring.setTarget(v.windDir);
+      arrowxSpring.setTarget(v.windDir10);
+
+      chromeG.append('text').attr('x', cx).attr('y', cy - 4).style('text-anchor', 'middle')
+        .style('font-family', 'inherit').style('font-size', '9px').style('fill', 'var(--bw-accent)')
+        .text(skynet(v.windDir) + '\u00B0');
+      chromeG.append('text').attr('x', cx).attr('y', cy + 8).style('text-anchor', 'middle')
+        .style('font-family', 'inherit').style('font-size', '9px').style('fill', 'var(--bw-accent)')
+        .text(toOrdinal(v.windDir));
+      chromeG.append('text').attr('x', cx).attr('y', cy + 20).style('text-anchor', 'middle')
+        .style('font-family', 'inherit').style('font-size', '9px').style('fill', 'var(--bw-accent)')
+        .text(skynet(v.windDir10) + '\u00B0');
+
+      var heroY = cy + tickLabelR + 14;
+      chromeG.append('text').attr('x', cx).attr('y', heroY).style('text-anchor', 'middle')
+        .style('font-family', '"IBM Plex Mono", ui-monospace, monospace').style('font-size', '13px').style('fill', 'var(--bw-accent)')
+        .text(DivumWXI18N.t('Currently') + ' ' + windFromMS(v.windSpeed).toFixed(1) + ' ' + (WIND_UNIT_LABEL[currentUnits.wind] || 'km/h'));
+      chromeG.append('text').attr('x', cx).attr('y', heroY + 15).style('text-anchor', 'middle')
+        .style('font-family', '"IBM Plex Mono", ui-monospace, monospace').style('font-size', '9.5px').style('fill', 'var(--bw-accent)')
+        .text(DivumWXI18N.t('Gust') + ' ' + windFromMS(v.windGust).toFixed(1) + ' ' + (WIND_UNIT_LABEL[currentUnits.wind] || 'km/h'));
+
+      // ---- Right pane: 3 readouts as label/value chip rows ----
+      maxGustText.textContent = windLabel(v.gustMax) + ' (' + timeLabelFor(v.gustMaxTime) + ')';
+      beaufortText.textContent = v.beaufortScale + ' Bft (' + DivumWXI18N.t(v.beaufortDesc) + ')';
+
+      windRunEl.textContent = windRunText(v.windRunKm);
+
+      // ---- Minimal mode: the hero value in place of the graphic ----
+      if (mmHero) mmHero.update({
+        value: skynet(v.windDir) + '\u00B0', unit: toOrdinal(v.windDir),
+        sub: windLabel(v.windSpeed) + ' \u00B7 ' + DivumWXI18N.t('Gust') + ' ' + windLabel(v.windGust),
+        bar: { bands: DivumWXMinimal.scales.wind, lo: 0, hi: Math.max(v.gustMax, v.windGust), cur: v.windSpeed,
+               loText: '0', hiText: DivumWXI18N.t('Max Gust') + ' ' + windLabel(Math.max(v.gustMax, v.windGust, v.windSpeed)) },
+        spark: set.n !== 1 ? undefined : { series: ['windDirScatter', 'windDirHourly'], kind: 'scatter', min: 0, max: 360, now: v.windDir,
+                 colorBy: { series: ['windSpeedScatter', 'windSpeedHourly'], bands: DivumWXMinimal.scales.wind, now: v.windSpeed } }
+      });
+    }
+
+    var lastData = null;
+    function refresh(){
+      // A second set the station doesn't show (no second sensor): its card
+      // is hidden once archive.json's card list is read; stop fetching then.
+      if (set.n === 2 && mount.classList.contains('card-not-enabled')) return;
+      Promise.allSettled([
+        fetch(LOOP_JSON_URL + ((LOOP_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }),
+        fetch(ARCHIVE_JSON_URL + ((ARCHIVE_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+      ]).then(function(results){
+        var loopResult = results[0], archResult = results[1];
+        if (loopResult.status === 'rejected') console.warn('cardWindCompass: loop.json fetch failed —', loopResult.reason.message);
+        if (archResult.status === 'rejected') console.warn('cardWindCompass: archive.json fetch failed —', archResult.reason.message);
+
+        var loop = loopResult.status === 'fulfilled' ? loopResult.value : {};
+        var arch = archResult.status === 'fulfilled' ? archResult.value : {};
+        var o = loop.observations || {};
+        var wind = arch.wind || {};
+        var windSensor = (arch.meta && arch.meta.wind_sensor) || null;
+        function num(x, fallback){ return (typeof x === 'number' && !isNaN(x)) ? x : (fallback || 0); }
+        if (set.n === 2){
+          lastData = readSet2(o, arch.wind2 || {}, num);
+          lastData.windSensor = windSensor;
+          renderCard(lastData);
+          setStatus(loopResult.status === 'fulfilled' && archResult.status === 'fulfilled' && lastData.hasLive);
+          return;
+        }
+
+        lastData = {
+          windDir:   num(o.windDir, 0),
+          windDir10: num(wind.direction_10m_avg, 0),
+          windSpeed: num(o.windSpeed, 0),
+          windGust:  num(o.windGust, 0),
+          gustMax:   num(wind.gust_max, 0),
+          gustMaxTime: num(wind.gust_maxtime, 0),
+          windRunKm: num(wind.wind_run, 0),
+          beaufortScale: num(o.beaufortScale, 0),
+          beaufortDesc: o.beaufortDesc || '\u2014',
+          speedColor: o.beaufortColorSpeed || 'var(--bw-accent)',
+          gustColor: o.beaufortColorGust || 'var(--bw-accent)',
+          windSensor: windSensor
+        };
+        renderCard(lastData);
+        setStatus(loopResult.status === 'fulfilled' && archResult.status === 'fulfilled');
+      }).catch(function(e){
+        console.warn('cardWindCompass: refresh failed —', e.message);
+        setStatus(false);
+      });
+    }
+    refresh();
+    // Refresh as often as WeeWX writes loop.json, with the other live cards
+    // (sharedData.js); POLL_MS without it.
+    if (window.DivumWXData && window.DivumWXData.live) window.DivumWXData.live(refresh, POLL_MS);
+    else setInterval(refresh, POLL_MS);
+    renderers.push(function(){ if (lastData) renderCard(lastData); });
   }
-
-  var lastData = null;
-  function refresh(){
-    Promise.allSettled([
-      fetch(LOOP_JSON_URL + ((LOOP_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }),
-      fetch(ARCHIVE_JSON_URL + ((ARCHIVE_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-    ]).then(function(results){
-      var loopResult = results[0], archResult = results[1];
-      if (loopResult.status === 'rejected') console.warn('cardWindCompass: loop.json fetch failed —', loopResult.reason.message);
-      if (archResult.status === 'rejected') console.warn('cardWindCompass: archive.json fetch failed —', archResult.reason.message);
-
-      var loop = loopResult.status === 'fulfilled' ? loopResult.value : {};
-      var arch = archResult.status === 'fulfilled' ? archResult.value : {};
-      var o = loop.observations || {};
-      var wind = arch.wind || {};
-      function num(x, fallback){ return (typeof x === 'number' && !isNaN(x)) ? x : (fallback || 0); }
-
-      lastData = {
-        windDir:   num(o.windDir, 0),
-        windDir10: num(wind.direction_10m_avg, 0),
-        windSpeed: num(o.windSpeed, 0),
-        windGust:  num(o.windGust, 0),
-        gustMax:   num(wind.gust_max, 0),
-        gustMaxTime: num(wind.gust_maxtime, 0),
-        windRunMi: num(wind.wind_run, 0),
-        beaufortScale: num(o.beaufortScale, 0),
-        beaufortDesc: o.beaufortDesc || '\u2014',
-        speedColor: o.beaufortColorSpeed || 'var(--bw-accent)',
-        gustColor: o.beaufortColorGust || 'var(--bw-accent)'
-      };
-      renderCard(lastData);
-      setStatus(loopResult.status === 'fulfilled' && archResult.status === 'fulfilled');
-    }).catch(function(e){
-      console.warn('cardWindCompass: refresh failed —', e.message);
-      setStatus(false);
-    });
-  }
-  refresh();
-  // Refresh as often as WeeWX writes loop.json, with the other live cards
-  // (sharedData.js); POLL_MS without it.
-  if (window.DivumWXData && window.DivumWXData.live) window.DivumWXData.live(refresh, POLL_MS);
-  else setInterval(refresh, POLL_MS);
 })();
 } catch (e) {
   console.error("cardsBundle: cardWindCompass.js failed:", e);

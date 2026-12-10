@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# charts.html version 1.5.1
+# charts.html version 1.6.0
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -1127,6 +1127,16 @@ const RECORDS_CATEGORIES = {
       {label:'Highest Gust',  series:'windGustMax',  daySeries:'windGustHourly', agg:'max', fmt:(v,sys)=>fmtWind(v, sys.wind), withDate:true},
     ],
   },
+  // The second wind sensor (the mechanical one with wind_sensor = both),
+  // from charts.json's windSpeed2/windGust2 series: charts-d3.html?type=wind2.
+  wind2: {
+    note: 'Second wind sensor (mechanical): average wind speed, highest sustained wind, and highest gust.',
+    metrics: [
+      {label:'Average Wind', series:'windSpeed2Avg', daySeries:'windSpeed2Hourly', agg:'avg', fmt:(v,sys)=>fmtWind(v, sys.wind), withDate:false},
+      {label:'Highest Wind',  series:'windSpeed2Max', daySeries:'windSpeed2Hourly', agg:'max', fmt:(v,sys)=>fmtWind(v, sys.wind), withDate:true},
+      {label:'Highest Gust',  series:'windGust2Max',  daySeries:'windGust2Hourly', agg:'max', fmt:(v,sys)=>fmtWind(v, sys.wind), withDate:true},
+    ],
+  },
   rain: {
     note: '"Highest Rate" isn\'t available — charts.json\'s rainRate field duplicates the daily total rather than a true rate. Showing Wettest Day instead.',
     metrics: [
@@ -1385,6 +1395,21 @@ const CHART_CATEGORIES = {
     ],
     yAxes: ['wind'],
   },
+  // The second wind sensor (the second pair of wind cards): ?type=wind2.
+  wind2: {
+    note: '',
+    dailyType: 'line',
+    daily: [
+      {name:'Average Wind', series:'windSpeed2Avg', kind:'wind', color:'tempAvg'},
+      {name:'Highest Wind',  series:'windSpeed2Max', kind:'wind', color:'tempHigh'},
+      {name:'Highest Gust',  series:'windGust2Max',  kind:'wind', color:'dew'},
+    ],
+    hourly: [
+      {name:'Wind Speed', series:'windSpeed2Hourly', kind:'wind', color:'tempAvg'},
+      {name:'Gust',        series:'windGust2Hourly',  kind:'wind', color:'dew'},
+    ],
+    yAxes: ['wind'],
+  },
   rain: {
     note: 'Only a daily TOTAL is available from charts.json for Week/Month/Year/Historical — there\'s no genuine daily rain-RATE field (see Records panel below for why). The 24-hour view can show a true hourly rate, since rainRateHourly is a real, distinct field.',
     dailyType: 'bar',
@@ -1617,6 +1642,7 @@ const CATEGORY_LABELS = {
   soil: 'Soil',
   et: 'Evapotranspiration',
   wind: 'Wind & Gust',
+  wind2: 'Mechanical Wind & Gust',
   rain: 'Rain & Rain Rate',
   piezo: 'Piezo Rain',
   barometer: 'Barometer',

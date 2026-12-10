@@ -373,6 +373,12 @@ class DivumwxCards(SearchList):
             return 'wx_binding'
 
     @staticmethod
+    def _wind_sensor(cards_section):
+        """[DivumWXCards] wind_sensor -> 'mechanical', 'piezo', 'both' or None."""
+        v = str(cards_section.get('wind_sensor', '') or '').strip().lower()
+        return v if v in ('mechanical', 'piezo', 'both') else None
+
+    @staticmethod
     def _soil_settings(cards_section):
         """[DivumWXCards] soil_* -> the Soil card's sensors, one per channel:
         [{'channel', 'moisture', 'temp', 'ec', 'name'}, ...] (up to 8).
@@ -592,6 +598,15 @@ class DivumwxCards(SearchList):
             # the Piezo Rain card knows not to show the tipping bucket's
             # figures as its own when there are two gauges.
             'divumwx_rain_sensor': json.dumps(str(cards_section.get('rain_sensor', '') or '').strip().lower() or None),
+            # "mechanical", "piezo" or "both" ([DivumWXCards] wind_sensor,
+            # null when not answered yet), so the wind cards' titles say
+            # which sensor each pair shows: with "both" the first pair is the
+            # piezo sensor and the second (cardAnemometer2, cardWindCompass2)
+            # the mechanical one.
+            'divumwx_wind_sensor': json.dumps(self._wind_sensor(cards_section)),
+            # A plain bool for templates: the second wind sensor's series
+            # in charts.json only with wind_sensor = both.
+            'divumwx_has_wind2': self._wind_sensor(cards_section) == 'both',
             'divumwx_country_code': json.dumps(country_code),
             'divumwx_loop_interval': loop_interval,
             'divumwx_battery_sensors': json.dumps(battery_sensors),
