@@ -2395,6 +2395,10 @@ ECOWITT_BATTERY_COLUMNS = dict({'inTempBatteryStatus': 'wh25', 'outTempBatterySt
 ECOWITT_BATTERY_ORDER = ['wh69', 'wh65', 'ws90', 'ws85', 'ws80', 'wh68', 'ws68', 'wh40', 'wh57', 'wh26',
                          'wn32p', 'wh25', 'wn32', 'wh45', 'wh41', 'wh43', 'wn31', 'wn34', 'wn35', 'wh51',
                          'wh52', 'wh54', 'wh55']
+# Sensors that may send only a voltage (<sensor>_volt, no _batt): an early
+# WH40, WH51 soil channels on some gateways. The card reads their level
+# from the voltage.
+ECOWITT_VOLT_FIELD = re.compile(r'^((wh40|wh51|wh68)(?:_ch\d+)?)_volt$')
 ECOWITT_BINARY_BATTERIES = ('wh25', 'wh26', 'wn31', 'wn32', 'wn32p', 'wh65', 'wh69')
 ECOWITT_BATTERY_DAYS = 30
 
@@ -2449,6 +2453,13 @@ def batteries_in_loop(loop):
         if sig is not None and sig <= 0:
             continue
         found.add(key)
+    for field, value in (loop or {}).items():
+        vm = ECOWITT_VOLT_FIELD.match(field)
+        if not vm or vm.group(1) in found or _number(loop.get(vm.group(1) + '_batt')) is not None:
+            continue
+        v, sig = _number(value), _number(loop.get(vm.group(1) + '_sig'))
+        if v is not None and v > 0 and (sig is None or sig > 0):
+            found.add(vm.group(1))
     return found
 
 

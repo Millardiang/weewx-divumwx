@@ -1,6 +1,6 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.33.0
+# cardsBundleNew.js version 1.34.0
 ##############################################################################################
 */
 
@@ -14896,7 +14896,9 @@ try {
 try {
 /*
 ##############################################################################################
-# cardEcowittBatteries.js version 1.2.0
+# cardEcowittBatteries.js version 1.3.0
+#  1.3.0: sensors that send only a voltage (no _batt) are shown with it;
+#         WS68 in battery_sensors matches the gateway's wh68 fields.
 #  Copyright (C) 2026 Ian Millard
 #  GPLv3
 ##############################################################################################
@@ -14953,6 +14955,21 @@ try {
   var FIELD_RE = /^(w[hns]\d+p?)(?:_ch(\d+))?_batt$/;
   var SOIL_BATT_RE = /^soilMoistBatt(\d+)s$/;
   var COLOURS = { ok: '#2ecc71', mid: '#f39c12', low: '#e74c3c', dc: '#3498db', none: '#999999' };
+  // Sensors that send only a voltage, no battery level or signal (an early
+  // WH40, WH51 soil channels on some gateways): their cell is 1.5 V, so the
+  // level is read from the voltage, low below 1.2 V.
+  var VOLT_RE = /^(w[hns]\d+p?)(?:_ch(\d+))?_volt$/;
+  var CELL_VOLT = { wh40: 1, wh51: 1, wh68: 1 };
+  // Names typed in battery_sensors that the gateway reports under another
+  // one: the WS68's fields are wh68_*.
+  var KEY_ALIAS = { ws68: 'wh68' };
+  function voltOnly(s){
+    var v = s.volt;
+    s.dc = false; s.binary = false;
+    s.low = v < 1.2;
+    s.fill = Math.max(0.05, Math.min(1, (v - 1.0) / 0.6));
+    s.colour = s.low ? COLOURS.low : v < 1.3 ? COLOURS.mid : COLOURS.ok;
+  }
 
   function num(v){
     if (v === null || v === undefined || v === '' || v === 'None') return null;
@@ -14984,6 +15001,19 @@ try {
       if (!m) return;
       add('wh51', m[1], num(loop[k]), num(loop['wh51_ch' + m[1] + '_sig']), num(loop['soilMoistBatt' + m[1]]), false);
     });
+
+    // Voltage only (no <sensor>_batt): shown with its voltage.
+    Object.keys(loop).forEach(function(k){
+      var m = VOLT_RE.exec(k);
+      if (!m || !CELL_VOLT[m[1]]) return;
+      var base = k.slice(0, -('_volt'.length));
+      if (num(loop[base + '_batt']) !== null) return;
+      var key = m[1] + (m[2] ? '_ch' + m[2] : ''), v = num(loop[k]), sg = num(loop[base + '_sig']);
+      if (seen[key] || v === null || v <= 0 || (sg !== null && sg <= 0)) return;
+      seen[key] = 1;
+      out.push({ key: key, model: m[1], ch: m[2] ? Number(m[2]) : 0, binary: false, value: null, volt: v,
+                 sig: sg, voltonly: true });
+    });
     // The driver's standard WeeWX columns, only alongside other Ecowitt fields
     // (another station's own battery columns aren't Ecowitt sensors).
     var ecowitt = out.length > 0 || Object.keys(loop).some(function(k){ return /^w[hns]\d+p?(_ch\d+)?_sig$/.test(k); });
@@ -15007,6 +15037,7 @@ try {
   }
 
   function state(s){
+      if (s.voltonly) return voltOnly(s);
       s.dc = !s.binary && s.value === 6;
       s.low = s.binary ? s.value === 1 : (!s.dc && s.value <= 1);
       s.fill = s.binary ? (s.low ? 0.2 : 1) : (s.dc ? 1 : s.value / 5);
@@ -15035,7 +15066,9 @@ try {
         k = String(k).toLowerCase();
         var m = /^(w[hns]\d+p?)(?:_ch(\d+))?$/.exec(k);
         if (!m) return;
-        list.push(byKey[k] || { key: k, model: m[1], ch: m[2] ? Number(m[2]) : 0, nosignal: true,
+        var found = byKey[k] || (KEY_ALIAS[k] && byKey[KEY_ALIAS[k]]
+          ? Object.assign({}, byKey[KEY_ALIAS[k]], { key: k, model: m[1] }) : null);
+        list.push(found || { key: k, model: m[1], ch: m[2] ? Number(m[2]) : 0, nosignal: true,
                                 fill: 0, colour: COLOURS.none, low: false, dc: false, binary: !!BINARY[m[1]] });
       });
       sortSensors(list);
@@ -15049,6 +15082,7 @@ try {
   function nameOf(s){ return s.name || kindOf(s); }
   function readingOf(s){
     if (s.nosignal) return T('No signal');
+    if (s.voltonly) return s.volt.toFixed(2) + ' V';
     if (s.binary) return s.low ? T('Low') : T('OK');
     if (s.dc) return T('DC power');
     var t = s.value + '/5';

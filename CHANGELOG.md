@@ -1,5 +1,19 @@
 ## Unreleased
 
+### Sensor Batteries: sensors that send only a voltage (cardEcowittBatteries 1.3.0, batteries.html 1.2.0, cardsBundleNew.js 1.34.0)
+- Some sensors come from the gateway with a voltage and no battery level or
+  signal: an early WH40 (`wh40_volt` only) and WH51/WH52 soil channels
+  (`wh51_ch1_volt` ...). The card and the detail page showed them as
+  "No signal". They are now shown with their voltage, the battery filled
+  from it (a 1.5 V cell: low below 1.2 V, amber below 1.3 V).
+- `WS68` in `battery_sensors` now matches the gateway's fields, which call
+  it `wh68` (`wh68_batt`, `wh68_sig`, `wh68_volt`). It was "No signal".
+- The installer's sensor detection finds voltage-only WH40, WH51 and WH68
+  sensors too, so a re-run offers them.
+- The gateway reports a WH52 3-in-1 soil sensor as a WH51 channel
+  (`wh51_ch<n>`): list it as `WH51 #<n>` and give it a name; `wh52` has no
+  fields of its own.
+
 ### Second wind sensor: a second pair of wind cards (cardsBundleNew.js 1.33.0, cardAnemometer 1.5.0, cardWindCompass 1.4.0, charts-d3.html 1.6.0)
 - The installer asks, with the rain question: "Wind sensor: mechanical
   (cups and vane), piezo, or both?" (default mechanical). An upgrade is
