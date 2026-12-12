@@ -1,5 +1,16 @@
 ## Unreleased
 
+### Footer as wide as the last row of cards (index.html 3.1.3)
+- The footer spans the last row of cards, centred under it, at any width:
+  the grid's full width when that row is full. With one or two cards in the
+  last row it's the compact footer (DivumWX version and visitor line).
+
+### Up to 7 cards a row (index.html 3.1.2)
+- The dashboard grid now takes up to 7 cards a row on a screen wide enough
+  for them (6 from about 1,915 px, 7 from about 2,230 px), 5 or fewer on
+  narrower ones as before. The
+  header and footer follow the grid's width.
+
 ### Incomplete rows of cards centred (index.html 3.1.1)
 - A row with fewer cards than the dashboard has columns (usually the last)
   is centred as a group, at any width, with cards hidden, opened or in
