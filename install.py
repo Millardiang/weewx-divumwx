@@ -2460,6 +2460,12 @@ def batteries_in_loop(loop):
         v, sig = _number(value), _number(loop.get(vm.group(1) + '_sig'))
         if v is not None and v > 0 and (sig is None or sig > 0):
             found.add(vm.group(1))
+    # The gateway reports a WH52 (3-in-1 soil) as a soil channel, wh51_ch<n>;
+    # its EC reading (soilEC<n>) tells it from a WH51.
+    for key in [k for k in found if k.startswith('wh51_ch')]:
+        if _number((loop or {}).get('soilEC' + key[len('wh51_ch'):])) is not None:
+            found.discard(key)
+            found.add('wh52' + key[len('wh51'):])
     return found
 
 

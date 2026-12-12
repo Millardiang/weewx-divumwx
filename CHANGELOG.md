@@ -1,5 +1,14 @@
 ## Unreleased
 
+### Sensor Batteries: WH52 soil sensors (cardEcowittBatteries 1.3.1, batteries.html 1.2.1, cardsBundleNew.js 1.34.1)
+- The gateway reports a WH52 (3-in-1 soil) as a soil channel, `wh51_ch<n>`.
+  A channel with an EC reading (`soilEC<n>`) is now shown as WH52 #n,
+  "Soil (3-in-1)", on the card and the detail page.
+- In `battery_sensors`, `wh51_ch<n>` and `wh52_ch<n>` stand for each other
+  (and `wh52` alone for channel 1), so a list written either way finds the
+  sensor.
+- The installer's detection lists such channels as WH52 #n.
+
 ### Sensor Batteries: sensors that send only a voltage (cardEcowittBatteries 1.3.0, batteries.html 1.2.0, cardsBundleNew.js 1.34.0)
 - Some sensors come from the gateway with a voltage and no battery level or
   signal: an early WH40 (`wh40_volt` only) and WH51/WH52 soil channels

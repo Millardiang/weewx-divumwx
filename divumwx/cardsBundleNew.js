@@ -1,6 +1,6 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.34.0
+# cardsBundleNew.js version 1.34.1
 ##############################################################################################
 */
 
@@ -14896,7 +14896,9 @@ try {
 try {
 /*
 ##############################################################################################
-# cardEcowittBatteries.js version 1.3.0
+# cardEcowittBatteries.js version 1.3.1
+#  1.3.1: a soil channel with an EC reading is shown as a WH52 (3-in-1);
+#         wh51_ch<n> and wh52_ch<n> in battery_sensors stand for each other.
 #  1.3.0: sensors that send only a voltage (no _batt) are shown with it;
 #         WS68 in battery_sensors matches the gateway's wh68 fields.
 #  Copyright (C) 2026 Ian Millard
@@ -14961,8 +14963,22 @@ try {
   var VOLT_RE = /^(w[hns]\d+p?)(?:_ch(\d+))?_volt$/;
   var CELL_VOLT = { wh40: 1, wh51: 1, wh68: 1 };
   // Names typed in battery_sensors that the gateway reports under another
-  // one: the WS68's fields are wh68_*.
-  var KEY_ALIAS = { ws68: 'wh68' };
+  // one: the WS68's fields are wh68_*; a WH52 3-in-1 soil sensor comes as a
+  // soil channel, wh51_ch<n>, and is told from a WH51 by its EC reading
+  // (soilEC<n>), so wh51_ch<n> and wh52_ch<n> stand for each other.
+  function aliasesFor(k){
+    var m = /^wh5([12])(?:_ch(\d+))?$/.exec(k);
+    if (m) return ['wh5' + (m[1] === '1' ? '2' : '1') + '_ch' + (m[2] || '1'), 'wh5' + m[1] + '_ch' + (m[2] || '1')];
+    return k === 'ws68' ? ['wh68'] : [];
+  }
+  // A soil channel with an EC reading is a WH52 (3-in-1), not a WH51.
+  function markWh52(out, loop){
+    out.forEach(function(s){
+      if (s.model === 'wh51' && s.ch && num(loop['soilEC' + s.ch]) !== null){
+        s.model = 'wh52'; s.key = 'wh52_ch' + s.ch;
+      }
+    });
+  }
   function voltOnly(s){
     var v = s.volt;
     s.dc = false; s.binary = false;
@@ -15032,7 +15048,8 @@ try {
           add('wn31', String(n), num(loop['batteryStatus' + n]), sig('signal' + n, 'wn31_ch' + n + '_sig'), null, true);
       }
     }
-    out.forEach(state);
+    markWh52(out, loop);
+  out.forEach(state);
     return sortSensors(out);
   }
 
@@ -15066,8 +15083,11 @@ try {
         k = String(k).toLowerCase();
         var m = /^(w[hns]\d+p?)(?:_ch(\d+))?$/.exec(k);
         if (!m) return;
-        var found = byKey[k] || (KEY_ALIAS[k] && byKey[KEY_ALIAS[k]]
-          ? Object.assign({}, byKey[KEY_ALIAS[k]], { key: k, model: m[1] }) : null);
+        var found = byKey[k] || null;
+        aliasesFor(k).forEach(function(a){
+          // the sensor heard under the other name; a WS68 keeps its name
+          if (!found && byKey[a]) found = Object.assign({}, byKey[a], { key: k, model: a === 'wh68' ? m[1] : byKey[a].model });
+        });
         list.push(found || { key: k, model: m[1], ch: m[2] ? Number(m[2]) : 0, nosignal: true,
                                 fill: 0, colour: COLOURS.none, low: false, dc: false, binary: !!BINARY[m[1]] });
       });
