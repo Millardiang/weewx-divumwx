@@ -1,5 +1,29 @@
 ## Unreleased
 
+### Timelapse: smaller videos, no stalls, resets after a restart (divumwx.py)
+Reported and fixed by Alex (Belgium), with two additions.
+- **Smaller frames.** Each frame is scaled to at most `output_width`
+  (default 1280; never scaled up; 0 keeps the camera's size) and encoded
+  at `output_crf` (default 28) with `-preset veryfast`. Full-size frames
+  without a quality limit added 2-3 MB each; day.mp4 reached 1.5 GB.
+  libx264 now picks the H.264 level itself: a fixed 3.0 (or 3.1) is too
+  low for 1280x960 from a 4:3 camera.
+- **Captures no longer stall WeeWX.** The ffmpeg encode and the join of
+  the whole video ran in the main loop, taking seconds each interval, so
+  MQTT and live data fell minutes behind. They run in a thread of their
+  own; a tick while one is still running is skipped.
+- **day / week / month / year reset after a restart.** A video left from
+  an earlier period is now dated by its last change, so it is archived
+  (day) or reset (week, month, year). It used to be taken as the current
+  period's and kept growing.
+- **Videos made with other settings are set aside.** Frames are joined
+  without re-encoding, so a video can't mix frame sizes or encodings. A
+  video from before this change, or from a camera of another size, or
+  after `output_width` / `output_crf` / `output_fps` change, is kept as
+  `<name>-before-<date>.mp4` and a new one started; otherwise the joined
+  video would break, and alltime.mp4 never resets. The settings are
+  recorded in `<name>.mp4.settings`.
+
 ### Live Gauges laid out like the dashboard (gauges.html 1.2.0)
 - Gauge cards are now the dashboard's width (315 px, was about 250 px; the
   gauges scale up with them) and 4 px apart (was 16 px), up to 7 a row on a

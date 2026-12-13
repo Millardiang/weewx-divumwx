@@ -6583,6 +6583,15 @@ INSTALL
         keep_days = 3
         # Only needs changing if ffmpeg isn't on PATH for weewx's user.
         ffmpeg_path = ffmpeg
+        # Frame size and quality (Alex, beta feedback): each frame is
+        # scaled down to at most this width (never up; 0 keeps the camera's
+        # size) and encoded at this quality (libx264 CRF, 18 = near
+        # lossless ... 28 = small). At full webcam size and no quality
+        # limit each frame added 2-3 MB, so day.mp4 reached 1.5 GB.
+        # Changing either, or a camera of another size, starts each video
+        # afresh: the old one is kept as <name>-before-<date>.mp4.
+        output_width = 1280
+        output_crf = 28
         # Capture overnight too, instead of pausing between sunset and
         # sunrise (per loop.json's isDay). Off by default. Worth turning on
         # at high latitudes, where the day/night gate can remove a large
@@ -6687,6 +6696,15 @@ class TimelapseService(StdService):
         self.output_fps = max(1, int(tl_dict.get('output_fps', 8)))
         self.keep_days = int(tl_dict.get('keep_days', 3))
         self.ffmpeg_path = tl_dict.get('ffmpeg_path', 'ffmpeg')
+        # Frame size and quality (Alex, beta feedback; see the docs above).
+        self.output_width = max(0, to_int(tl_dict.get('output_width', 1280)))
+        self.output_crf = min(51, max(0, to_int(tl_dict.get('output_crf', 28))))
+        # Captures run in a thread of their own (Alex, beta feedback): the
+        # ffmpeg encode and the copy of the whole video took seconds each
+        # interval, and WeeWX handled no loop packets meanwhile (MQTT fell
+        # minutes behind). One capture at a time: a tick while one is still
+        # running is skipped.
+        self._capture_thread = None
 
         # Feature request (Alex, beta feedback): at high latitudes the
         # day/night gate removes a large fraction of the year's footage, and
@@ -6722,10 +6740,12 @@ class TimelapseService(StdService):
 
         self.bind(weewx.NEW_LOOP_PACKET, self.new_loop_packet)
         loginf(
-            "Timelapse service started: source=%s output=%s loop_json=%s buckets=%s output_fps=%s ffmpeg=%s capture_at_night=%s"
+            "Timelapse service started: source=%s output=%s loop_json=%s buckets=%s output_fps=%s "
+            "output_width=%s output_crf=%s ffmpeg=%s capture_at_night=%s"
             % (self.source_image, self.output_dir, self.loop_json,
                ','.join('%s@%ss' % (b['name'], b['interval']) for b in self.buckets),
-               self.output_fps, 'found' if self.ffmpeg_available else 'MISSING',
+               self.output_fps, self.output_width or 'source', self.output_crf,
+               'found' if self.ffmpeg_available else 'MISSING',
                self.capture_at_night)
         )
         if not os.path.isfile(self.source_image):
@@ -6742,7 +6762,22 @@ class TimelapseService(StdService):
     def new_loop_packet(self, event):
         if not self.ffmpeg_available:
             return
+        if self._capture_thread is not None and self._capture_thread.is_alive():
+            return
         now = time.time()
+        if not any(now - b['last_capture'] >= b['interval'] for b in self.buckets):
+            return   # nothing due: no thread
+        self._capture_thread = threading.Thread(
+            target=self._capture_tick, args=(now,), name='TimelapseCapture', daemon=True)
+        self._capture_thread.start()
+
+    def _capture_tick(self, now):
+        try:
+            self._capture_due(now)
+        except Exception as e:   # never let the thread die silently
+            logerr("Timelapse: capture failed: %s" % e)
+
+    def _capture_due(self, now):
         due = [b for b in self.buckets if now - b['last_capture'] >= b['interval']]
         if not due:
             return
@@ -6760,10 +6795,11 @@ class TimelapseService(StdService):
             logerr("Timelapse: couldn't read source image: %s" % e)
             return
 
+        settings = self._encode_settings(scratch_frame)
         try:
             for bucket in due:
                 try:
-                    self._capture_for_bucket(bucket, now, scratch_frame)
+                    self._capture_for_bucket(bucket, now, scratch_frame, settings)
                 except Exception as e:  # a bad frame/encode in one bucket shouldn't affect the others, or weewx itself
                     logerr("Timelapse (%s) capture failed: %s" % (bucket['name'], e))
         finally:
@@ -6775,13 +6811,16 @@ class TimelapseService(StdService):
 
     # ---- capture ----------------------------------------------------
 
-    def _capture_for_bucket(self, bucket, now, scratch_frame):
+    def _capture_for_bucket(self, bucket, now, scratch_frame, settings):
         self._rotate_bucket_if_new_period(bucket, now)
+        master = self._bucket_master_path(bucket)
+        self._set_aside_if_settings_changed(bucket, master, settings)
 
         clip = os.path.join(self.output_dir, '_capture_tmp_%s.mp4' % bucket['name'])
         try:
             self._encode_single_frame(scratch_frame, clip)
-            self._append_clip(clip, self._bucket_master_path(bucket))
+            self._append_clip(clip, master)
+            self._write_settings(master, settings)
             bucket['last_capture'] = now
         finally:
             if os.path.exists(clip):
@@ -6815,11 +6854,94 @@ class TimelapseService(StdService):
             '-loop', '1', '-i', image_path,
             '-t', '%.3f' % duration,
             '-r', str(self.output_fps),
+        ]
+        if self.output_width > 0:
+            # at most output_width wide (never scaled up), both sides even
+            # as yuv420p needs
+            cmd += ['-vf', "scale='2*trunc(min(%d,iw)/2)':-2" % self.output_width]
+        cmd += [
             '-pix_fmt', 'yuv420p',
-            '-c:v', 'libx264', '-profile:v', 'baseline', '-level', '3.0',
+            # No -level: libx264 picks the one the frame size needs. A fixed
+            # 3.0 / 3.1 is too low for 1280x960 (a 4:3 camera) and up.
+            '-c:v', 'libx264', '-profile:v', 'baseline',
+            '-preset', 'veryfast', '-crf', str(self.output_crf),
             out_path,
         ]
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+    # ---- encode settings --------------------------------------------
+    # The clips are joined without re-encoding (concat, -c copy), so every
+    # clip in a video has to share its frame size and encoding. A video made
+    # with other settings (before output_width / output_crf, or from a camera
+    # of another size) is set aside when they change, and a new one started:
+    # otherwise the joined video breaks, and alltime.mp4 never resets.
+
+    @staticmethod
+    def _jpeg_size(path):
+        """(width, height) from a JPEG's frame header, or None."""
+        try:
+            with open(path, 'rb') as f:
+                if f.read(2) != b'\xff\xd8':
+                    return None
+                while True:
+                    b = f.read(1)
+                    while b and b != b'\xff':
+                        b = f.read(1)
+                    while b == b'\xff':
+                        b = f.read(1)
+                    if not b:
+                        return None
+                    marker = b[0]
+                    if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+                        continue
+                    seg = f.read(2)
+                    if len(seg) < 2:
+                        return None
+                    length = int.from_bytes(seg, 'big')
+                    if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                        data = f.read(5)
+                        if len(data) < 5:
+                            return None
+                        return int.from_bytes(data[3:5], 'big'), int.from_bytes(data[1:3], 'big')
+                    f.seek(length - 2, 1)
+        except OSError:
+            return None
+
+    def _encode_settings(self, image_path):
+        size = self._jpeg_size(image_path)
+        return 'width=%s crf=%s fps=%s source=%s' % (
+            self.output_width or 'source', self.output_crf, self.output_fps,
+            '%dx%d' % size if size else 'unknown')
+
+    @staticmethod
+    def _settings_path(master):
+        return master + '.settings'
+
+    def _write_settings(self, master, settings):
+        try:
+            with open(self._settings_path(master), 'w') as f:
+                f.write(settings + '\n')
+        except OSError as e:
+            logerr("Timelapse: couldn't record encode settings for %s: %s" % (master, e))
+
+    def _set_aside_if_settings_changed(self, bucket, master, settings):
+        if not os.path.isfile(master):
+            return
+        try:
+            with open(self._settings_path(master)) as f:
+                recorded = f.read().strip()
+        except OSError:
+            recorded = None      # a video from before the settings were recorded
+        if recorded == settings:
+            return
+        aside = os.path.join(self.output_dir, '%s-before-%s.mp4' % (
+            bucket['name'], time.strftime('%Y%m%d-%H%M', time.localtime())))
+        try:
+            os.replace(master, aside)
+            loginf("Timelapse: %s.mp4 was made with other settings (%s, now %s); kept as %s, "
+                   "a new one started" % (bucket['name'], recorded or 'not recorded', settings, aside))
+        except OSError as e:
+            logerr("Timelapse: couldn't set %s aside: %s" % (master, e))
 
     def _append_clip(self, clip_path, master):
         if not os.path.isfile(master):
@@ -6876,13 +6998,21 @@ class TimelapseService(StdService):
             return
 
         key = self._period_key(bucket['reset_period'], now)
+        master = self._bucket_master_path(bucket)
         if bucket['current_period_key'] is None:
-            bucket['current_period_key'] = key
-            return
+            # After a restart (Alex, beta feedback): a video left from an
+            # earlier period is that period's, by its last change, so it is
+            # archived or reset now. It used to be taken as the current
+            # period's, and kept growing across days.
+            if os.path.isfile(master):
+                bucket['current_period_key'] = self._period_key(
+                    bucket['reset_period'], os.path.getmtime(master))
+            else:
+                bucket['current_period_key'] = key
+                return
         if key == bucket['current_period_key']:
             return
 
-        master = self._bucket_master_path(bucket)
         if os.path.isfile(master):
             if bucket['keep_archives']:
                 archived = os.path.join(
@@ -6891,11 +7021,15 @@ class TimelapseService(StdService):
                 try:
                     os.replace(master, archived)
                     loginf("Timelapse: archived %s to %s" % (bucket['name'], archived))
+                    if os.path.isfile(self._settings_path(master)):
+                        os.remove(self._settings_path(master))
                 except OSError as e:
                     logerr("Timelapse: couldn't archive %s: %s" % (bucket['name'], e))
             else:
                 try:
                     os.remove(master)
+                    if os.path.isfile(self._settings_path(master)):
+                        os.remove(self._settings_path(master))
                 except OSError:
                     pass
 
