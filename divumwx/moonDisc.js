@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# moonDisc.js version 1.0.0
+# moonDisc.js version 1.0.1
+#  1.0.1: the moon's unlit part in the background's colour, as it looks in the sky.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -119,6 +120,32 @@
     document.body.appendChild(sprite);
   }
 
+
+  // The unlit part of the moon is drawn in the colour behind it (the first
+  // ancestor with a background), so the moon looks as it does in the sky:
+  // only the lit part shows. Recoloured when the theme changes.
+  function backgroundBehind(el){
+    for (var n = el; n && n.nodeType === 1; n = n.parentElement){
+      var m = /rgba?\(([^)]+)\)/.exec(getComputedStyle(n).backgroundColor || '');
+      if (!m) continue;
+      var p = m[1].split(/[\s,\/]+/).filter(Boolean).map(Number);
+      if (p.length < 4 || p[3] > 0) return 'rgb(' + p[0] + ',' + p[1] + ',' + p[2] + ')';
+    }
+    return 'var(--card-bg, #111834)';
+  }
+  function recolourMoonShadows(){
+    var list = document.querySelectorAll('path.divumwx-moon-shadow');
+    for (var i = 0; i < list.length; i++) list[i].style.fill = backgroundBehind(list[i].parentNode);
+  }
+  if (!global.__divumwxMoonShadowListener){
+    global.__divumwxMoonShadowListener = true;
+    // again once the theme's colour transitions have finished
+    global.addEventListener('themechange', function(){
+      requestAnimationFrame(recolourMoonShadows);
+      setTimeout(recolourMoonShadows, 450);
+    });
+  }
+
   function ns(tag) { return document.createElementNS('http://www.w3.org/2000/svg', tag); }
 
   function getX(phase, angle, radius, centerX) {
@@ -180,12 +207,13 @@
     d += 'Z';
     var path = ns('path');
     path.setAttribute('d', d);
-    path.setAttribute('fill', 'rgba(41,46,53,0.80)');
+    path.setAttribute('class', 'divumwx-moon-shadow');
     path.style.pointerEvents = 'none';
     tiltGroup.appendChild(path);
 
     svg.appendChild(tiltGroup);
     container.appendChild(svg);
+    path.style.fill = backgroundBehind(container);
   }
 
   global.DivumWXMoonDisc = { render: render };

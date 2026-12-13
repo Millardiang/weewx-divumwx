@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.34.3
+# cardsBundleNew.js version 1.34.4
+#  1.34.4: moon unlit part in the background's colour.
 #  1.34.3: card picture fixes (VPD veins, Evapotranspiration moon).
 ##############################################################################################
 */
@@ -9024,7 +9025,8 @@ try {
 try {
 /*
 ##############################################################################################
-# cardMoonPhase.js version 1.1.1
+# cardMoonPhase.js version 1.1.2
+#  1.1.2: the moon's unlit part in the background's colour, as it looks in the sky.
 #  1.1.1: the moon disc shared as window.DivumWXMoon.draw (used by the Evapotranspiration card).
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
@@ -9225,6 +9227,31 @@ try {
     }
     return x;
   }
+
+  // The unlit part of the moon is drawn in the colour behind it (the first
+  // ancestor with a background), so the moon looks as it does in the sky:
+  // only the lit part shows. Recoloured when the theme changes.
+  function backgroundBehind(el){
+    for (var n = el; n && n.nodeType === 1; n = n.parentElement){
+      var m = /rgba?\(([^)]+)\)/.exec(getComputedStyle(n).backgroundColor || '');
+      if (!m) continue;
+      var p = m[1].split(/[\s,\/]+/).filter(Boolean).map(Number);
+      if (p.length < 4 || p[3] > 0) return 'rgb(' + p[0] + ',' + p[1] + ',' + p[2] + ')';
+    }
+    return 'var(--card-bg, #111834)';
+  }
+  function recolourMoonShadows(){
+    var list = document.querySelectorAll('path.divumwx-moon-shadow');
+    for (var i = 0; i < list.length; i++) list[i].style.fill = backgroundBehind(list[i].parentNode);
+  }
+  if (!window.__divumwxMoonShadowListener){
+    window.__divumwxMoonShadowListener = true;
+    // again once the theme's colour transitions have finished
+    window.addEventListener('themechange', function(){
+      requestAnimationFrame(recolourMoonShadows);
+      setTimeout(recolourMoonShadows, 450);
+    });
+  }
   window.DivumWXMoon = {
     draw: function(parent, cx, cy, R, phasex, tiltDeg){
       ensureMoonTextureSprite();
@@ -9240,7 +9267,8 @@ try {
         var y = R * Math.sin(i * Math.PI / 180) + cy;
         d += (i === 0 ? '' : 'L') + x.toFixed(2) + ',' + y.toFixed(2);
       }
-      g.append('path').attr('d', d + 'Z').style('fill', 'rgba(41,46,53,0.80)').style('pointer-events', 'none');
+      g.append('path').attr('d', d + 'Z').attr('class', 'divumwx-moon-shadow')
+        .style('fill', backgroundBehind(parent.node())).style('pointer-events', 'none');
       return g;
     }
   };

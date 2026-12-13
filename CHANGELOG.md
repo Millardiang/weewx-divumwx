@@ -1,5 +1,15 @@
 ## Unreleased
 
+### The moon as it looks in the sky (cardMoonPhase 1.1.2, moonDisc.js 1.0.1, cardsBundleNew.js 1.34.4)
+- Wherever the textured moon is drawn, its unlit part is now the colour of
+  the background behind it (it was a translucent dark grey over the
+  moon), so only the lit part shows, as in the sky: the Moon phase card,
+  the Evapotranspiration card at night, the Celestial modal and the
+  astronomy pages (moonDisc.js). Light and dark themes both; recoloured
+  when the theme changes.
+- moonDisc.js is loaded with a version (`?v=1.0.1`) so browsers fetch the
+  new one.
+
 ### Timelapse: smaller videos, no stalls, resets after a restart (divumwx.py)
 Reported and fixed by Alex (Belgium), with two additions.
 - **Smaller frames.** Each frame is scaled to at most `output_width`
