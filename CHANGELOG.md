@@ -1,5 +1,19 @@
 ## Unreleased
 
+### Live Gauges laid out like the dashboard (gauges.html 1.2.0)
+- Gauge cards are now the dashboard's width (315 px, was about 250 px; the
+  gauges scale up with them) and 4 px apart (was 16 px), up to 7 a row on a
+  wide enough screen, one full-width column on a phone.
+- A short last row is centred, and the Year at a Glance panel and the
+  footer are as wide as the last row and centred under it, as on the
+  dashboard (the calendar scrolls sideways when the panel is narrower).
+  The footer is now a box like the dashboard's (it was plain text, so its
+  width didn't show).
+- Year at a Glance: its title, measure buttons, calendar, legend and
+  summary are centred in the panel.
+- The menu and title span the same width as the rows of gauges (the page
+  was limited to 1,320 px).
+
 ### Footer as wide as the last row of cards (index.html 3.1.3)
 - The footer spans the last row of cards, centred under it, at any width:
   the grid's full width when that row is full. With one or two cards in the

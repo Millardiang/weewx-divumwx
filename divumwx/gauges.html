@@ -1,7 +1,11 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# gauges.html version 1.1.2
+# gauges.html version 1.2.0
+#  1.2.0: laid out like the dashboard: 315 px cards 4 px apart, up to 7 a row,
+#         a short last row centred; the Year at a Glance panel and the footer
+#         (now a box like the dashboard's) as wide as the last row.
+#         Year at a Glance contents centred.
 #  Live gauges: the CarbonSteel Series gauges, fed by DivumWX's own loop.json,
 #  archive.json and charts.json, in the DivumWX theme and unit system.
 #  Replaces the earlier Live Gauges and Range Gauges (gauges2.html) pages.
@@ -103,11 +107,56 @@ body.season-autumn { --bs-card-bg: #f2e6d8; }
 @media (prefers-reduced-motion: reduce){ .live-status-ripple.ping{ animation:none; } }
 
 footer{font-size:12px;color:var(--bs-secondary-color);font-family:'Lexend', system-ui, sans-serif;}
+/* A box like the dashboard's footer, so its width (the last row of gauges,
+   centreGaugeRows below) shows. */
+#gaugesFooter{
+  background:var(--bs-card-bg);
+  border:1px solid color-mix(in srgb, var(--bs-border-color) 70%, transparent);
+  border-radius:5px;
+  box-shadow:var(--bw-shadow);
+  padding:10px;
+  margin:16px 0 0;
+  text-align:center;
+  box-sizing:border-box;
+}
+
+/* ---------- Layout: the dashboard's grid ----------
+   Cards as wide as the dashboard's (315 px) and as far apart (4 px), up to
+   7 a row on a wide enough screen, one full-width column on a phone. The
+   page is the grid, so the menu, title and calendar span the same columns
+   as the cards; the gauges take its columns through subgrid. A short last
+   row is centred (centreGaugeRows below). */
+.gauges-page{
+  --card-width:315px;
+  display:grid;
+  justify-content:center;
+  grid-template-columns:repeat(auto-fit, var(--card-width));
+  column-gap:4px;
+  max-width:calc(var(--card-width) * 7 + 4px * 6);
+  margin:0 auto;
+}
+.gauges-page > *{ grid-column:1 / -1; min-width:0; }
+.gauges-page .cs-embed,
+.gauges-page .cs-embed .cs-layout{ display:grid; grid-template-columns:subgrid; grid-column:1 / -1; }
+.gauges-page .cs-embed .cs-layout{ row-gap:16px; }
+.gauges-page .cs-embed .cs-layout > *{ grid-column:1 / -1; min-width:0; }
+.gauges-page .cs-embed .gauges{ grid-template-columns:subgrid; gap:4px; }
+@media (max-width:660px){
+  .gauges-page{ grid-template-columns:1fr; max-width:100%; padding:0 10px; box-sizing:border-box; }
+}
+/* Year at a Glance: everything centred in the panel (title, measure
+   buttons, calendar, legend and summary). A calendar wider than the panel
+   still starts at its left edge and scrolls. */
+.gauges-page .cs-embed .panel-head,
+.gauges-page .cs-embed .cal-foot{ flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+.gauges-page .cs-embed .seg{ justify-content:center; }
+.gauges-page .cs-embed #calendar svg,
+.gauges-page .cs-embed #cal-legend svg{ margin:0 auto; }
 </style>
 </head>
 <body>
 
-<div class="container-xl">
+<div class="gauges-page">
   <div w3-include-html="navbar.html"></div>
 
   <div class="d-flex align-items-baseline justify-content-between flex-wrap gap-2 mt-1">
@@ -149,7 +198,7 @@ footer{font-size:12px;color:var(--bs-secondary-color);font-family:'Lexend', syst
     <div class="cs-tooltip" id="tooltip" role="tooltip" hidden></div>
   </div>
 
-  <footer class="text-center py-3" id="gaugesFooter">DivumWX — Gauges</footer>
+  <footer class="text-center" id="gaugesFooter">DivumWX — Gauges</footer>
 </div>
 
 <script src="cardI18n.js?v=1.1.0"></script>
@@ -264,6 +313,62 @@ window.addEventListener('storage', function(e){
 });
 
 applyTheme();
+
+// ===================== Centre a short last row =====================
+// As on the dashboard: a row with fewer gauges than the page has columns is
+// centred as a group, and the footer is as wide as the last row. The cards keep their grid places and are moved across
+// with the CSS translate property.
+function centreGaugeRows(){
+  var page = document.querySelector('.gauges-page'), grid = document.getElementById('gauges');
+  if(!page || !grid) return;
+  var cards = Array.prototype.filter.call(grid.children, function(c){
+    return c.classList.contains('card') && !c.hidden && c.offsetParent !== null;
+  });
+  var want = new Map(cards.map(function(c){ return [c, '']; }));
+  var cols = getComputedStyle(page).gridTemplateColumns.split(' ').filter(Boolean).length;
+  var footerWidth = '';
+  if(cols >= 2 && cards.length){
+    var gap = parseFloat(getComputedStyle(grid).columnGap) || 0, rows = new Map();
+    cards.forEach(function(c){
+      var top = Math.round(c.offsetTop);
+      if(!rows.has(top)) rows.set(top, []);
+      rows.get(top).push(c);
+    });
+    rows.forEach(function(row){
+      if(row.length >= cols) return;
+      var shift = (cols - row.length) * (row[0].offsetWidth + gap) / 2;
+      row.forEach(function(c){ want.set(c, shift.toFixed(1) + 'px 0'); });
+    });
+    // the footer as wide as the last row, centred under it
+    var lastTop = -Infinity;
+    rows.forEach(function(row, top){ if(top > lastTop) lastTop = top; });
+    var last = rows.get(lastTop);
+    if(last.length < cols) footerWidth = (last.length * (last[0].offsetWidth + gap) - gap).toFixed(1) + 'px';
+  }
+  want.forEach(function(v, c){ if(c.style.translate !== v) c.style.translate = v; });
+  // the Year at a Glance panel and the footer: as wide as the last row,
+  // centred under it (the calendar scrolls sideways when it's narrower)
+  ['calendar-panel', 'gaugesFooter'].forEach(function(id){
+    var el = document.getElementById(id);
+    if(!el) return;
+    if(el.style.width !== footerWidth) el.style.width = footerWidth;
+    var js = footerWidth ? 'center' : '';
+    if(el.style.justifySelf !== js) el.style.justifySelf = js;
+  });
+}
+(function(){
+  var queued = false;
+  function again(){
+    if(queued) return;
+    queued = true;
+    requestAnimationFrame(function(){ queued = false; centreGaugeRows(); });
+  }
+  var grid = document.getElementById('gauges');
+  // cards added or shown/hidden (not style: centreGaugeRows sets it)
+  if(grid) new MutationObserver(again).observe(grid, { childList:true, attributes:true, attributeFilter:['hidden', 'class'] });
+  if(window.ResizeObserver && grid) new ResizeObserver(again).observe(grid);
+  window.addEventListener('resize', again);
+})();
 
 includeHTML(function(){
   initSharedHeader();   // fills the unit selector; its changes reach the gauges as 'unitsystemchange'
