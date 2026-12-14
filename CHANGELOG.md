@@ -18,6 +18,28 @@
   `[DivumWXCards] wind_sensor` and `public_hidden_cards`, and
   `[Timelapse] output_width` and `output_crf`.
 
+### The METAR modal is wider and taller (cardsBundleNew.js 1.34.7, cardCurrent 1.2.1, charts.html 1.6.1, modalMetar.html 1.0.3)
+- It opens up to 1,400 px wide (was 900) and with no fixed height: the
+  page sizes the modal to its contents, up to 92% of the screen. The fixed
+  height (600 or 700 px) also capped it, so it never grew to fit. Each
+  section's cards stretch across the width.
+- Less to scroll: on a 1440 x 900 screen 117 px (was 422); on a 1920 x 1080
+  screen none.
+
+### Wind direction arrows point at the wind's bearing (cardWindCompass 1.4.1, cardsBundleNew.js 1.34.6)
+- Both arrows on the Direction cards (the current direction and the
+  10-minute average, on both pairs of wind cards) now point outwards at the
+  compass bearing the wind comes from, as the Live Gauges compass needle
+  does. They sat on that bearing but pointed inwards, towards the centre.
+- The forecast page's current-wind compass (divumwf.html 1.0.14) had the
+  same fault and points outwards at the bearing too. The forecast pages'
+  hourly wind badges (divumwf.js, locationforecast.html,
+  stationforecast.html) already did.
+- The METAR report's compass (modalMetar.html 1.0.3) points outwards at the
+  bearing too, and shows WSW between 236 and 259 degrees (it said West).
+  The Nearby METAR table's small arrows (nearbymetar.html 1.0.2) point at
+  the bearing the wind comes from; they pointed where it blows to.
+
 ### "Precipitation" in place of "rain" in titles and labels (cardsBundleNew.js 1.34.5)
 - English (en, en_US): card titles, charts, records, On This Day, the
   climate report, gauges, heatmaps and battery labels now say

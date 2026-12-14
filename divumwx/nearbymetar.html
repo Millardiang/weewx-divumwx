@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# nearbymetar.html version 1.0.1
+# nearbymetar.html version 1.0.2
+#  1.0.2: the wind arrows point at the bearing the wind comes from (they pointed where it blows to).
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 #
@@ -300,8 +301,9 @@ function ageText(ms){
   return fill(T('{h} h {m} min ago'), { h: Math.floor(mins / 60), m: mins % 60 });
 }
 function arrow(deg){
-  // points where the wind blows to, like the dashboard's wind cards
-  return `<svg class="nm-arrow" viewBox="-6 -6 12 12" aria-hidden="true"><path d="M0,-5 L3.2,3.5 L0,1.6 L-3.2,3.5 Z" fill="currentColor" transform="rotate(${(deg + 180) % 360})"/></svg>`;
+  // points at the bearing the wind comes from, like the dashboard's
+  // Direction cards and the Live Gauges compass
+  return `<svg class="nm-arrow" viewBox="-6 -6 12 12" aria-hidden="true"><path d="M0,-5 L3.2,3.5 L0,1.6 L-3.2,3.5 Z" fill="currentColor" transform="rotate(${((deg % 360) + 360) % 360})"/></svg>`;
 }
 function diffCell(delta, text, eps){
   if (delta == null) return '<td class="nm-diff nm-same">—</td>';

@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# modalMetar.html version 1.0.2
+# modalMetar.html version 1.0.3
+#  1.0.3: the wind arrow points outwards at the bearing; WSW (236-259 degrees) was shown as West. The cards stretch
+#         across the width (wider modal).
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -98,7 +100,9 @@ body{
 
 .metar-grid{
   display:grid;
-  grid-template-columns:repeat(auto-fill, minmax(230px, 1fr));
+  /* auto-fit: a section's cards stretch across the width (in the wider
+     modal, a row of four no longer leaves an empty fifth column) */
+  grid-template-columns:repeat(auto-fit, minmax(230px, 1fr));
   gap:12px;
 }
 .metar-card{
@@ -877,7 +881,7 @@ body{
         [11.25, 'North'], [33.75, 'NNE'], [56.25, 'NE'],
         [78.75, 'ENE'], [101.25, 'East'], [123.75, 'ESE'],
         [146.25, 'SE'], [168.75, 'SSE'], [191.25, 'South'],
-        [213.75, 'SSW'], [236.25, 'SW'], [281.25, 'West'],
+        [213.75, 'SSW'], [236.25, 'SW'], [258.75, 'WSW'], [281.25, 'West'],
         [303.75, 'WNW'], [326.25, 'NW'], [348.75, 'NNW']
       ];
       var bearingLabel = 'North';
@@ -929,7 +933,10 @@ body{
       }
 
       var poly = document.createElementNS(svgNS, 'polygon');
-      poly.setAttributeNS(null, 'points', '70,22 75,2 70,8 65,2');
+      // on the ring at the wind's bearing, pointing outwards at it (where
+      // the wind comes from), like the dashboard's Direction cards and the
+      // Live Gauges compass; it pointed in towards the centre
+      poly.setAttributeNS(null, 'points', '70,2 75,22 70,16 65,22');
       poly.setAttributeNS(null, 'fill', 'rgba(0,127,255,1)');
       poly.setAttributeNS(null, 'transform', 'rotate(' + angle + ',70,70)');
       svgEl.appendChild(poly);

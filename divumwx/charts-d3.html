@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# charts.html version 1.6.0
+# charts.html version 1.6.1
+#  1.6.1: the METAR modal opens wider and sizes its own height.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -1690,8 +1691,8 @@ applyTabLabels();
       var a = p.document.createElement('a');
       a.href = 'modalMetar.html';
       a.setAttribute('data-title', 'Nearby METAR');
-      a.setAttribute('data-modal-width', '900px');
-      a.setAttribute('data-modal-height', '700px');
+      // wide, and sized to its contents (a fixed height capped it)
+      a.setAttribute('data-modal-width', '1400px');
       p.chartModalOpen(a);
     } catch (e) {
       console.warn('charts-d3 (cloud): could not open METAR —', e.message);

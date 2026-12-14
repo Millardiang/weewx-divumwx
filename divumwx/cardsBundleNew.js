@@ -1,6 +1,8 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.34.5
+# cardsBundleNew.js version 1.34.7
+#  1.34.7: the METAR modal wider and sized to its contents.
+#  1.34.6: wind direction arrows point at the bearing.
 #  1.34.5: measurement labels say precipitation, not rain.
 #  1.34.4: moon unlit part in the background's colour.
 #  1.34.3: card picture fixes (VPD veins, Evapotranspiration moon).
@@ -1931,7 +1933,8 @@ try {
 try {
 /*
 ##############################################################################################
-# cardCurrent.js version 1.2.0
+# cardCurrent.js version 1.2.1
+#  1.2.1: the METAR modal opens as wide as the modal goes and sizes its own height.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -2289,8 +2292,10 @@ try {
   cardLink.setAttribute('data-modal', 'METAR');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Nearby METAR');
   cardLink.setAttribute('data-type', 'iframe');
-  cardLink.setAttribute('data-modal-width', '900px');
-  cardLink.setAttribute('data-modal-height', '600px');
+  // As wide as the modal goes, with no fixed height: the page sizes the
+  // modal to its contents (up to 92% of the screen), so there's less to
+  // scroll. A fixed height also capped it at that height.
+  cardLink.setAttribute('data-modal-width', '1400px');
   cardLink.setAttribute('data-url', 'modalMetar.html');
   // Expands on the dashboard into a row with the nearby METAR beside the
   // station's own readings; other pages open modalMetar.html in the modal.
@@ -4206,7 +4211,8 @@ try {
 try {
 /*
 ##############################################################################################
-# cardWindCompass.js version 1.4.0
+# cardWindCompass.js version 1.4.1
+#  1.4.1: the arrows point outwards at the wind's bearing, as the Live Gauges compass.
 #  1.4.0: a second card (compass2Card35, cardWindCompass2) for the second wind
 #         sensor (wind_sensor = both); titles say which sensor (Piezo / Mechanical);
 #         wind run converted from km (it was taken as miles).
@@ -4562,10 +4568,14 @@ try {
 
     var arrowSpring = null, arrowxSpring = null;
 
+    // An arrow on the ring at the wind's bearing, pointing outwards at it
+    // (the direction the wind comes from), as the Live Gauges compass
+    // needle does. It pointed inwards, towards the centre. Same span on
+    // the ring as before: 0.62 of its length inside, 0.38 outside.
     function ringArrowPath(ringR, len){
-      var tipY = -(ringR - len * 0.62);
-      var baseY = -(ringR + len * 0.38);
-      var backY = -(ringR + len * 0.08);
+      var tipY = -(ringR + len * 0.38);
+      var baseY = -(ringR - len * 0.62);
+      var backY = -(ringR - len * 0.32);
       var w = len * 0.34;
       var pts = [[0, tipY], [w, baseY], [0, backY], [-w, baseY]];
       return 'M' + pts.map(function(p){ return p[0] + ',' + p[1]; }).join('L') + 'Z';

@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# divumwf.html version 1.0.13
+# divumwf.html version 1.0.14
+#  1.0.14: the current-wind compass arrow points outwards at the wind's bearing.
 #  DivumWF -- Divum Weather Forecast: a mobile-first "forecast for anywhere in the world"
 #  section, sharing DivumWX's theme, navbar, unit system and i18n with the rest of the site.
 #  Copyright (C) 2026 Ian Millard
@@ -810,7 +811,10 @@ function renderHighlights(){
     <svg class="wind-mini-compass" viewBox="0 0 120 120" aria-hidden="true">
       <circle cx="60" cy="60" r="50" fill="none" stroke="var(--bs-border-color)" stroke-width="3"/>
       <g transform="rotate(${c.windDirDeg} 60 60)">
-        <path d="M52,8 L68,8 L60,24 Z" fill="var(--bw-accent)"/>
+        <!-- on the ring at the wind's bearing, pointing outwards at it (where
+             the wind comes from), like the dashboard's Direction cards and the
+             Live Gauges compass; it pointed in towards the centre -->
+        <path d="M60,4 L68,20 L52,20 Z" fill="var(--bw-accent)"/>
       </g>
       <text x="60" y="65" text-anchor="middle" font-size="15" font-weight="600" fill="var(--bs-body-color)">${windDirTxt}</text>
       <text x="60" y="80" text-anchor="middle" font-size="10.5" fill="var(--bs-secondary-color)">${Math.round(c.windDirDeg)}\u00B0</text>
