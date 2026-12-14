@@ -1,4 +1,4 @@
-# Welcome to the DivumWX skin for WeeWX Version 3.0.0
+# Welcome to the DivumWX skin for WeeWX Version 3.1.0
 Copyright :copyright: 2026 Ian Millard and Sean Balfour, [GNU GENERAL PUBLIC LICENSE Version 3](https://github.com/Millardiang/weewx-divumwx/blob/main/license.txt)
  
 # What's new in DivumWX-3 (3.0.0)

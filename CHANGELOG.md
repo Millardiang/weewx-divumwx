@@ -1,4 +1,22 @@
-## Unreleased
+## 3.1.0 — 14 December 2026
+
+### Version 3.1.0
+- `DIVUMWX_VERSION` is now `3.1.0` (release tag `ver.3.1.0`); the dashboard
+  footer, the `divumwf.html` badge, the README title and the install guide
+  say 3.1.0, and the guide's download links point at `ver.3.1.0`.
+- A minor release: new, backward-compatible features and fixes since 3.0.0,
+  below. The one removal, the LibreWXR radar, is undone on every station
+  by both the full installer and the update package (its service entry,
+  settings and files are removed; the radar card shows Windy), so nothing
+  has to be changed by hand.
+- **Run the full installer, not only the update package, to use the second
+  wind sensor:** the installer asks "Wind sensor: mechanical, piezo, or
+  both?" (once, on an upgrade), and an update package never changes
+  weewx.conf. Without the answer the dashboard works as before, with one
+  pair of wind cards and no sensor names in their titles.
+- New, optional weewx.conf settings, all with working defaults:
+  `[DivumWXCards] wind_sensor` and `public_hidden_cards`, and
+  `[Timelapse] output_width` and `output_crf`.
 
 ### "Precipitation" in place of "rain" in titles and labels (cardsBundleNew.js 1.34.5)
 - English (en, en_US): card titles, charts, records, On This Day, the
@@ -63,18 +81,18 @@ Reported and fixed by Alex (Belgium), with two additions.
 - The menu and title span the same width as the rows of gauges (the page
   was limited to 1,320 px).
 
-### Footer as wide as the last row of cards (index.html 3.1.3)
+### Footer as wide as the last row of cards
 - The footer spans the last row of cards, centred under it, at any width:
   the grid's full width when that row is full. With one or two cards in the
   last row it's the compact footer (DivumWX version and visitor line).
 
-### Up to 7 cards a row (index.html 3.1.2)
+### Up to 7 cards a row
 - The dashboard grid now takes up to 7 cards a row on a screen wide enough
   for them (6 from about 1,915 px, 7 from about 2,230 px), 5 or fewer on
   narrower ones as before. The
   header and footer follow the grid's width.
 
-### Incomplete rows of cards centred (index.html 3.1.1)
+### Incomplete rows of cards centred
 - A row with fewer cards than the dashboard has columns (usually the last)
   is centred as a group, at any width, with cards hidden, opened or in
   minimal mode. The cards keep their places in the grid and are moved
@@ -90,7 +108,7 @@ Reported and fixed by Alex (Belgium), with two additions.
 - **Moon phase (1.1.1):** its moon disc is shared as
   `window.DivumWXMoon.draw(parent, cx, cy, R, phasex, tiltDeg)`.
 
-### Cards hidden from visitors on a public address (index.html 3.1.0)
+### Cards hidden from visitors on a public address
 - Browsed from a public address, the dashboard now hides Indoor
   Temperature, Solar Energy, Solar Energy Flow and Windy Radar. On the
   station's own machine or local network (the same test as debug.html:
