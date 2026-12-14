@@ -1,3 +1,29 @@
+## Unreleased — for 3.2.0
+
+### Barometer page (new)
+- `barometer.html`: a traditional aneroid barometer, drawn with D3 and
+  updated live from `loop.json` at the station's loop interval. Brass bezel
+  and enamel dial (a dark dial in the dark theme), the dashboard's pressure
+  unit on the outer scale and inHg (or hPa, when the outer scale is inHg)
+  inside it, the weather words Stormy, Rain, Change, Fair and Very Dry, a
+  blued-steel needle, and red and blue marks for today's high and low.
+- Switches between station pressure, sea level pressure and altimeter
+  (buttons, or the values in the panel); the choice is remembered and can
+  be linked to with `barometer.html?mode=pressure|barometer|altimeter`. For
+  station pressure and altimeter the scale and words move with the
+  difference from sea level, so the words still mean what they say.
+  Where `loop.json` has no `altimeter`, it is worked out from station
+  pressure and the station's elevation with WeeWX's own (aaASOS) formula.
+- A brass set hand, set from the centre knob or the "Set hand to now"
+  button and kept per mode in the browser, shows how far the pressure has
+  moved since it was set.
+- Panel: the three pressures, trend, today's high and low (for station
+  pressure and altimeter, shown with today's difference from sea level
+  applied, marked ≈), the set hand's change and the station's elevation.
+- `navbar.html` 1.5.0: a Barometer link after Live Gauges.
+- `lang/en.conf`: the page's labels. Other languages show them in English
+  until translated.
+
 ## 3.1.0 — 14 December 2026
 
 ### Version 3.1.0
