@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.34.4
+# cardsBundleNew.js version 1.34.5
+#  1.34.5: measurement labels say precipitation, not rain.
 #  1.34.4: moon unlit part in the background's colour.
 #  1.34.3: card picture fixes (VPD veins, Evapotranspiration moon).
 ##############################################################################################
@@ -5364,7 +5365,7 @@ try {
   var cardLink = document.createElement('a');
   cardLink.className = 'card-whole-link';
   cardLink.href = 'charts-d3.html?type=piezo&embed=1';
-  cardLink.setAttribute('data-modal', 'Rain');
+  cardLink.setAttribute('data-modal', 'Precipitation');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Rain & Rain Rate Chart & Records');
   // Expands on the dashboard into a row with its chart (DivumWX-3); other
   // pages open the modal.
@@ -5859,7 +5860,7 @@ try {
   var cardLink = document.createElement('a');
   cardLink.className = 'card-whole-link';
   cardLink.href = 'charts-d3.html?type=rain&embed=1';
-  cardLink.setAttribute('data-modal', 'Rain');
+  cardLink.setAttribute('data-modal', 'Precipitation');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Rain & Rain Rate Chart & Records');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1400px');
@@ -15021,7 +15022,7 @@ try {
     wh25: 'Indoor', wn32: 'Indoor', wh26: 'Outdoor', wn32p: 'Outdoor',
     wh65: 'Sensor array', wh69: 'Sensor array', ws90: 'Sensor array',
     ws85: 'Wind & rain', ws80: 'Wind', wh68: 'Wind', ws68: 'Wind',
-    wh40: 'Rain', wh57: 'Lightning', wh45: 'CO2', wh41: 'PM2.5', wh43: 'PM2.5',
+    wh40: 'Precipitation', wh57: 'Lightning', wh45: 'CO2', wh41: 'PM2.5', wh43: 'PM2.5',
     wn31: 'Temp/Humidity', wn34: 'Temperature probe', wn35: 'Leaf wetness',
     wh51: 'Soil moisture', wh52: 'Soil (3-in-1)', wh54: 'Distance', wh55: 'Leak'
   };

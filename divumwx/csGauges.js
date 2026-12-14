@@ -103,7 +103,7 @@
     group_rain: ['mm', 'cm', 'inch'],
     group_altitude: ['meter', 'foot']
   };
-  const GROUP_NAMES = { group_temperature: 'Temperature', group_pressure: 'Barometer', group_speed: 'Wind speed', group_rain: 'Rain', group_altitude: 'Cloud base' };
+  const GROUP_NAMES = { group_temperature: 'Temperature', group_pressure: 'Barometer', group_speed: 'Wind speed', group_rain: 'Precipitation', group_altitude: 'Cloud base' };
   const RATE_OF = { mm: 'mm_per_hour', cm: 'cm_per_hour', inch: 'inch_per_hour' };
   const OBS_GROUP = {
     outTemp: 'group_temperature', inTemp: 'group_temperature', dewpoint: 'group_temperature', inDewpoint: 'group_temperature',
@@ -823,7 +823,7 @@
     { key: 'tmax', label: 'Max temp', group: 'group_temperature', scheme: 'temp' },
     { key: 'tavg', label: 'Mean temp', group: 'group_temperature', scheme: 'temp' },
     { key: 'tmin', label: 'Min temp', group: 'group_temperature', scheme: 'temp' },
-    { key: 'rain', label: 'Rain', group: 'group_rain', scheme: d3.interpolateBlues, zero: true },
+    { key: 'rain', label: 'Precipitation', group: 'group_rain', scheme: d3.interpolateBlues, zero: true },
     { key: 'gust', label: 'Max gust', group: 'group_speed', scheme: d3.interpolatePuBu },
     { key: 'hum', label: 'Humidity', group: 'group_percent', scheme: d3.interpolateGnBu },
     { key: 'uv', label: 'UV', group: 'group_uv', scheme: d3.interpolateYlOrRd },

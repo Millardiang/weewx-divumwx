@@ -1,5 +1,20 @@
 ## Unreleased
 
+### "Precipitation" in place of "rain" in titles and labels (cardsBundleNew.js 1.34.5)
+- English (en, en_US): card titles, charts, records, On This Day, the
+  climate report, gauges, heatmaps and battery labels now say
+  precipitation: Tipping Bucket Precipitation, Piezo Precipitation,
+  Precipitation Rate, Precipitation Event, Total Precipitation,
+  Precipitation & Precipitation Rate, PRECIPITATION (climate report) and so on.
+- Unchanged: weather and forecast wording ("Light rain", "Rain showers",
+  "Chance of rain", the nowcast, the barometer dial's RAIN), instrument
+  names ("rain gauge"), and all field and variable names (rain, rainRate,
+  p_rain ...).
+- Where "Rain" / "RAIN" is shared with weather wording, measurement uses
+  now take the keys `Precipitation` (already in every language file) and a
+  new `PRECIPITATION` (in every file; other languages keep their own word).
+- New English entries `Rain today` and `Rain per hour` (the gauges).
+
 ### The moon as it looks in the sky (cardMoonPhase 1.1.2, moonDisc.js 1.0.1, cardsBundleNew.js 1.34.4)
 - Wherever the textured moon is drawn, its unlit part is now the colour of
   the background behind it (it was a translucent dark grey over the

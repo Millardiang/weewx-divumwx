@@ -247,7 +247,7 @@ footer{font-size:12px;color:var(--bs-secondary-color);}
 
   <div class="otd-notes" id="otdNotes">
     <p id="otdNote1">Today's and this month's figures are provisional until the day or month ends.</p>
-    <p id="otdNote2">Monthly mean temperature and rainfall records only count complete months.</p>
+    <p id="otdNote2">Monthly mean temperature and precipitation records only count complete months.</p>
   </div>
 
   <footer class="text-center py-3" id="otdFooter">DivumWX-3 — On This Day</footer>
@@ -451,7 +451,7 @@ function renderDay(){
     group('Pressure'),
     recordRow('Highest pressure', 'pressure', phi, atWhen('p_max_time')),
     recordRow('Lowest pressure', 'pressure', plo, atWhen('p_min_time')),
-    group('Rain'),
+    group('Precipitation'),
     recordRow('Wettest', 'rain', wet, yearWhen),
     group('Wind'),
     recordRow('Windiest (mean)', 'wind', windy, r => `${r.year} · ${T('max gust')} ${fmtU('wind', r.gust_max)}`),
@@ -496,7 +496,7 @@ function renderMonth(){
     group('Pressure'),
     recordRow('Highest pressure', 'pressure', phi, dateWhen('p_max_time')),
     recordRow('Lowest pressure', 'pressure', plo, dateWhen('p_min_time')),
-    group('Rain'),
+    group('Precipitation'),
     recordRow('Wettest', 'rain', wet, yearWhen),
     recordRow('Driest', 'rain', dry, yearWhen),
     group('Wind'),
@@ -592,7 +592,7 @@ function chartRain(el, rows){
   const avg = past.length ? d3.mean(past, r => num('rain', r.rain)) : null;
 
   const col = f.svg.append('g').selectAll('g').data(rows).join('g').attr('class', 'col')
-    .attr('data-tip', r => `${r.year}|${T('Rain')}: ${fmtU('rain', r.rain)}${r.days_in_month && inProgress(r, 'month') ? ' (' + T('so far') + ')' : ''}`);
+    .attr('data-tip', r => `${r.year}|${T('Precipitation')}: ${fmtU('rain', r.rain)}${r.days_in_month && inProgress(r, 'month') ? ' (' + T('so far') + ')' : ''}`);
   col.append('rect').attr('class', 'hit')
     .attr('x', r => f.x(r.year)).attr('y', top - 12).attr('width', f.x.bandwidth()).attr('height', bottom - top + 12);
   const v = r => num('rain', r.rain), h = r => Math.max(v(r) > 0 ? 1.5 : 0, bottom - f.y(v(r)));

@@ -477,7 +477,7 @@ footer{font-size:12px;color:var(--bs-secondary-color);font-family:'Lexend', syst
   <div class="records-tabs" id="recordsTabs">
     <button class="records-tab" data-cat="temperature">Temperature</button>
     <button class="records-tab" data-cat="wind">Wind &amp; Gust</button>
-    <button class="records-tab" data-cat="rain">Rain &amp; Rain Rate</button>
+    <button class="records-tab" data-cat="rain">Precipitation &amp; Precipitation Rate</button>
     <button class="records-tab" data-cat="barometer">Barometer</button>
     <button class="records-tab" data-cat="solaruv">Solar &amp; UV</button>
     <button class="records-tab" data-cat="cloud">Cloud &amp; Visibility</button>
@@ -1417,7 +1417,7 @@ const CHART_CATEGORIES = {
       {name:'Total Rain', series:'rain', kind:'rain', color:'rain'},
     ],
     hourly: [
-      {name:'Rain', series:'rainHourly', kind:'rain', color:'rain', type:'bar'},
+      {name:'Precipitation', series:'rainHourly', kind:'rain', color:'rain', type:'bar'},
       {name:'Rate (per hr)', series:'rainRateHourly', kind:'rain', color:'rainRate', yAxisIndex:1},
     ],
     yAxes: ['rain','rain2'],
@@ -1432,7 +1432,7 @@ const CHART_CATEGORIES = {
       {name:'Total Rain', series:'prain', kind:'rain', color:'rain'},
     ],
     hourly: [
-      {name:'Rain', series:'prainHourly', kind:'rain', color:'rain', type:'bar'},
+      {name:'Precipitation', series:'prainHourly', kind:'rain', color:'rain', type:'bar'},
       {name:'Rate (per hr)', series:'prainRateHourly', kind:'rain', color:'rainRate', yAxisIndex:1},
     ],
     yAxes: ['rain','rain2'],

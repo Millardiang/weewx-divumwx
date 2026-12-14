@@ -438,10 +438,10 @@ const METRICS = [
   { base: 'windSpeed',      label: 'Wind Speed',           category: 'Wind',       family: 'wind' },
   { base: 'windGust',       label: 'Wind Gust',            category: 'Wind',       family: 'wind' },
   { base: 'windDir',        label: 'Wind Direction',       category: 'Wind',       family: 'degrees', note: '‡' },
-  { base: 'rain',           label: 'Rainfall',             category: 'Rain',       family: 'rainAmount' },
-  { base: 'rainRate',       label: 'Rain Rate',            category: 'Rain',       family: 'rainRate' },
-  { base: 'prain',          label: 'Piezo Rainfall',       category: 'Rain',       family: 'rainAmount' },
-  { base: 'prainRate',      label: 'Piezo Rain Rate',      category: 'Rain',       family: 'rainRate' },
+  { base: 'rain',           label: 'Rainfall',             category: 'Precipitation',       family: 'rainAmount' },
+  { base: 'rainRate',       label: 'Rain Rate',            category: 'Precipitation',       family: 'rainRate' },
+  { base: 'prain',          label: 'Piezo Rainfall',       category: 'Precipitation',       family: 'rainAmount' },
+  { base: 'prainRate',      label: 'Piezo Rain Rate',      category: 'Precipitation',       family: 'rainRate' },
   { base: 'solar',          label: 'Solar Energy',         category: 'Solar & UV', family: 'flagged', unit: 'MJ/m²' },
   { base: 'solarRadiation', label: 'Solar Radiation',      category: 'Solar & UV', family: 'flagged', unit: 'W/m²' },
   { base: 'solarGeneration',label: 'Solar Generation',     category: 'Solar & UV', family: 'flagged', unit: 'kWh' },
@@ -471,7 +471,7 @@ const METRICS = [
   { base: 'mugwort',        label: 'Mugwort Pollen',       category: 'Pollen',     family: 'flagged', unit: 'grains/m³' },
   { base: 'ragweed',        label: 'Ragweed Pollen',       category: 'Pollen',     family: 'flagged', unit: 'grains/m³' }
 ];
-const CATEGORY_ORDER = ['Temperature & Humidity', 'Wind', 'Rain', 'Pressure', 'Solar & UV', 'Air Quality', 'Pollen', 'Other'];
+const CATEGORY_ORDER = ['Temperature & Humidity', 'Wind', 'Precipitation', 'Pressure', 'Solar & UV', 'Air Quality', 'Pollen', 'Other'];
 
 function parseSeriesKey(key) {
   const suffixMap = [

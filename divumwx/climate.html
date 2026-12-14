@@ -209,7 +209,7 @@ footer{font-size:12px;color:var(--bs-secondary-color);font-family:'Lexend', syst
               <th rowspan="2" id="moDayHeader">DAY</th>
               <th colspan="3" class="t-tp" id="moTempHeader">TEMPERATURE</th>
               <th colspan="2" class="t-hd" id="moDegreeDaysHeader">DEGREE DAYS</th>
-              <th rowspan="2" class="t-rn" id="moRainHeader">RAIN</th>
+              <th rowspan="2" class="t-rn" id="moRainHeader">PRECIPITATION</th>
               <th colspan="2" class="t-wn" id="moWindHeader">WIND SPEED</th>
               <th colspan="2" class="t-wd" id="moWindDirHeader">WIND DIR</th>
             </tr>
@@ -237,7 +237,7 @@ footer{font-size:12px;color:var(--bs-secondary-color);font-family:'Lexend', syst
               <th id="yrMonthHeader">MONTH</th>
               <th colspan="3" class="t-tp" id="yrTempHeader">TEMPERATURE</th>
               <th colspan="2" class="t-hd" id="yrDegreeDaysHeader">DEGREE DAYS</th>
-              <th class="t-rn" id="yrRainHeader">RAIN</th>
+              <th class="t-rn" id="yrRainHeader">PRECIPITATION</th>
               <th colspan="2" class="t-wn" id="yrWindHeader">WIND</th>
               <th id="yrDataHeader">DATA</th>
             </tr>
@@ -528,11 +528,11 @@ function renderMonthly(){
   const sys = SYSTEMS[currentSystem];
   const tUnit = tempUnitLabel(sys), wUnit = windUnitLabel(sys), rUnit = rainUnitLabel(sys);
   document.getElementById('moTempHeader').textContent = `${DivumWXI18N.t('TEMPERATURE')} (${tUnit})`;
-  document.getElementById('moRainHeader').innerHTML = `${DivumWXI18N.t('RAIN')}<br>${rUnit}`;
+  document.getElementById('moRainHeader').innerHTML = `${DivumWXI18N.t('PRECIPITATION')}<br>${rUnit}`;
   document.getElementById('moWindHeader').textContent = `${DivumWXI18N.t('WIND SPEED')} (${wUnit})`;
   const monthYearStr = (monthNameFor(selMonth-1)+' '+selYear).toUpperCase();
   document.getElementById('moTitle').textContent = DivumWXI18N.t('MONTHLY CLIMATOLOGICAL SUMMARY FOR').toUpperCase()+' '+monthYearStr;
-  document.getElementById('moSub').textContent = `${DivumWXI18N.t('TEMPERATURE')} (${tUnit}) | ${DivumWXI18N.t('RAIN')} (${rUnit}) | ${DivumWXI18N.t('WIND SPEED')} (${wUnit}) | ${DivumWXI18N.t('DEGREE DAYS BASE 15.5\u00B0C').toUpperCase()}`;
+  document.getElementById('moSub').textContent = `${DivumWXI18N.t('TEMPERATURE')} (${tUnit}) | ${DivumWXI18N.t('PRECIPITATION')} (${rUnit}) | ${DivumWXI18N.t('WIND SPEED')} (${wUnit}) | ${DivumWXI18N.t('DEGREE DAYS BASE 15.5\u00B0C').toUpperCase()}`;
 
   const recs = buildDailyRecords(selYear, selMonth);
   let sMn=0,nMn=0,hiH=null,loL=null,sRn=0,sWa=0,nWa=0,hiW=null,sHdd=0,sCdd=0;
@@ -582,7 +582,7 @@ function renderYearly(){
   const sys = SYSTEMS[currentSystem];
   const tUnit = tempUnitLabel(sys), wUnit = windUnitLabel(sys), rUnit = rainUnitLabel(sys);
   document.getElementById('yrTempHeader').textContent = `${DivumWXI18N.t('TEMPERATURE')} (${tUnit})`;
-  document.getElementById('yrRainHeader').textContent = `${DivumWXI18N.t('RAIN')} (${rUnit})`;
+  document.getElementById('yrRainHeader').textContent = `${DivumWXI18N.t('PRECIPITATION')} (${rUnit})`;
   document.getElementById('yrWindHeader').textContent = `${DivumWXI18N.t('WIND')} (${wUnit})`;
   document.getElementById('yrTitle').textContent = DivumWXI18N.t('YEARLY CLIMATOLOGICAL SUMMARY FOR').toUpperCase()+' '+selYear;
 
