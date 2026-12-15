@@ -1099,6 +1099,7 @@ cards.forEach(card => {
   });
   card.addEventListener('dragend', () => {
     card.classList.remove('dragging');
+    cardOrderSave();
   });
 });
 
@@ -1159,6 +1160,79 @@ function getDragAfterElement(container, x, y) {
   const lastInRow = targetRow.elements[targetRow.elements.length - 1];
   return lastInRow.nextElementSibling;
 }
+
+// ==== SAVED CARD ORDER ====
+// The order cards are dragged into is kept in this browser and put back on
+// the next visit. Only the draggable cards move: the fixed ones (the clock,
+// the station image) keep their places, and an open card is counted at its
+// slot among the closed cards. A card added later (a new card, or one turned
+// on in weewx.conf) goes in after the card it follows in the default order.
+// The navbar's "Reset card order" goes back to the default.
+var CARD_ORDER_KEY = 'divumwxCardOrder';
+function cardOrderEntries() {
+  return [...wrapper.children].filter(el => el.dataset.cardId && (
+    (el.classList.contains('card') && !el.classList.contains('fixed')) ||
+    el.classList.contains('card-expand-slot')));
+}
+const CARD_ORDER_DEFAULT = cardOrderEntries().map(el => el.dataset.cardId);
+function cardOrderSaved() {
+  try { const v = JSON.parse(localStorage.getItem(CARD_ORDER_KEY) || 'null'); return Array.isArray(v) ? v : null; }
+  catch (err) { return null; }
+}
+function cardOrderApply(ids) {
+  const entries = cardOrderEntries();
+  const rank = new Map(ids.map((id, i) => [id, i]));
+  let prev = -1;
+  const keyed = entries.map((el, i) => {
+    const id = el.dataset.cardId;
+    const k = rank.has(id) ? (prev = rank.get(id)) : prev + 0.5;
+    return { el, k, i };
+  });
+  keyed.sort((a, b) => a.k - b.k || a.i - b.i);
+  // each draggable card takes the place of the one before it in the new order
+  const marks = entries.map(el => { const m = document.createComment(''); el.before(m); return m; });
+  marks.forEach((m, i) => m.replaceWith(keyed[i].el));
+}
+function cardOrderSave() {
+  const ids = cardOrderEntries().map(el => el.dataset.cardId);
+  try {
+    if (ids.join() === CARD_ORDER_DEFAULT.join()) localStorage.removeItem(CARD_ORDER_KEY);
+    else localStorage.setItem(CARD_ORDER_KEY, JSON.stringify(ids));
+  } catch (err) {}
+  cardOrderSyncMenu();
+}
+function cardOrderReset() {
+  cardOrderApply(CARD_ORDER_DEFAULT);
+  try { localStorage.removeItem(CARD_ORDER_KEY); } catch (err) {}
+  cardOrderSyncMenu();
+  centreIncompleteRows();
+}
+// The navbar's "Reset card order" shows while the order differs from the default.
+function cardOrderSyncMenu() {
+  const b = document.getElementById('resetCardOrderBtn');
+  if (b) b.hidden = !cardOrderSaved();
+}
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#resetCardOrderBtn')) return;
+  e.preventDefault();
+  cardOrderReset();
+});
+(function () {
+  const saved = cardOrderSaved();
+  if (saved) cardOrderApply(saved);
+  if (document.getElementById('resetCardOrderBtn')) return cardOrderSyncMenu();
+  const mo = new MutationObserver(() => {
+    if (document.getElementById('resetCardOrderBtn')) { mo.disconnect(); cardOrderSyncMenu(); }
+  });
+  mo.observe(document.documentElement, { childList: true, subtree: true });
+})();
+// Another tab of the dashboard saved or reset its order: follow it.
+window.addEventListener('storage', (e) => {
+  if (e.key !== CARD_ORDER_KEY) return;
+  cardOrderApply(cardOrderSaved() || CARD_ORDER_DEFAULT);
+  cardOrderSyncMenu();
+  centreIncompleteRows();
+});
 
 // ==== CARD HOVER TOOLTIP ====
 const cardHoverTip = document.getElementById('cardHoverTip');

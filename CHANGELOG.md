@@ -28,6 +28,17 @@
   added to every `lang/*.conf`. Right-to-left languages (Arabic, Urdu)
   show their sentences right to left.
 
+### Dashboard card order is kept
+- The order cards are dragged into is now saved in the browser and put
+  back on the next visit (the README has always said so, but the order was
+  never saved: it reset at every reload). The clock and the station image
+  stay fixed; an open card keeps its place among the closed ones; a card
+  added later goes in after the card it follows by default; other open tabs
+  of the dashboard follow a change.
+- `navbar.html` 1.6.0: "Reset card order", shown on the dashboard while the
+  order differs from the default, puts the cards back. Its labels are in
+  all 32 `lang/*.conf` files.
+
 ## 3.1.0 — 14 December 2026
 
 ### Version 3.1.0
