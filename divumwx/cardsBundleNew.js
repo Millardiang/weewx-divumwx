@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.34.7
+# cardsBundleNew.js version 1.35.0
+#  1.35.0: Aneroid Barometer card (cardAneroid.js), beside the Barometer card.
 #  1.34.7: the METAR modal wider and sized to its contents.
 #  1.34.6: wind direction arrows point at the bearing.
 #  1.34.5: measurement labels say precipitation, not rain.
@@ -5146,6 +5147,298 @@ try {
   console.error("cardsBundle: cardBarometer.js failed:", e);
 }
 
+/* ===== cardAneroid.js ===== */
+try {
+/*
+##############################################################################################
+# cardAneroid.js version 1.0.0
+#  Aneroid Barometer: an alternative to the Barometer card, with the aneroid
+#  dial of barometer.html (aneroidDial.js, compact). 1 2 3 in the title bar
+#  switch between station pressure, sea level pressure and altimeter; the
+#  title says which is shown. The brass set hand is the one set on the
+#  barometer page (kept in the browser), shown here in whichever mode.
+#  Copyright (C) 2026 Ian Millard
+#  GPLv3
+##############################################################################################
+*/
+
+// ===================== cardAneroid.js =====================
+(function(){
+  var mount = document.getElementById('aneroidCard36');
+  if (!mount || !window.d3 || !window.DivumWXAneroid) return;
+  var A = window.DivumWXAneroid;
+  var T = function(s){ return DivumWXI18N.t(s); };
+  var LOOP_JSON_URL = './jsondata/loop.json', ARCHIVE_JSON_URL = './jsondata/archive.json';
+  var POLL_MS = 30 * 1000;
+  var MODE_KEY = 'divumwxAneroidCardMode', SET_KEY = 'divumwxBaroHand';
+  var ORDER = ['pressure', 'barometer', 'altimeter'];   // buttons 1, 2, 3
+  var mode = 'barometer';
+  try { var m0 = localStorage.getItem(MODE_KEY); if (A.MODES[m0]) mode = m0; } catch (e) {}
+
+  function stationParts(date){
+    var parts = {};
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: StationTime.getTZ(), hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    }).formatToParts(date).forEach(function(p){ parts[p.type] = p.value; });
+    return parts;
+  }
+  function timeLabelFor(ms){
+    if (!ms) return '—';
+    var p = stationParts(new Date(ms));
+    return p.hour + ':' + p.minute;
+  }
+  function unitKey(){
+    var key = 'uk';
+    try { key = localStorage.getItem('dashboardUnitSystem') || 'uk'; } catch (e) {}
+    var sys = (typeof SYSTEMS !== 'undefined' && SYSTEMS[key]) || { pressure: 'hpa' };
+    return A.UNIT[sys.pressure] ? sys.pressure : 'hpa';
+  }
+  var unit = unitKey();
+  function fmt(hpa){ return hpa == null || !isFinite(hpa) ? '—' : (hpa * A.HPA_TO[unit]).toFixed(A.UNIT[unit].dp); }
+  function fmtDelta(d){
+    if (d == null || !isFinite(d)) return '—';
+    var v = d * A.HPA_TO[unit], s = Math.abs(v).toFixed(A.UNIT[unit].dp);
+    if (Number(s) === 0) return '0 ' + A.UNIT[unit].label;
+    return (v > 0 ? '▲ +' : '▼ −') + s + ' ' + A.UNIT[unit].label;
+  }
+
+  mount.innerHTML = '';
+  mount.style.position = 'relative';
+  mount.style.display = 'flex';
+  mount.style.flexDirection = 'column';
+  mount.style.borderBottom = '0';
+
+  // ---- Title bar: pressure shown (unit), 1 2 3, status ----
+  var titleBar = document.createElement('div');
+  titleBar.style.cssText = 'position:absolute;top:-20px;left:0;right:0;height:20px;box-sizing:border-box;display:flex;' +
+    'align-items:center;justify-content:space-between;gap:8px;padding:0 14px;font-size:9px;color:var(--bs-body-color);background:transparent;';
+  var titleLabel = document.createElement('span');
+  titleLabel.className = 'anr-title';
+  titleLabel.style.cssText = 'font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+  var pillWrap = document.createElement('span');
+  pillWrap.style.cssText = 'display:flex;align-items:center;gap:3px;margin-left:auto;position:relative;z-index:3;';
+  var statusWrap = document.createElement('span');
+  statusWrap.style.cssText = 'display:flex;align-items:center;gap:4px;flex-shrink:0;opacity:.85;';
+  var statusDot = document.createElement('span');
+  statusDot.style.cssText = 'width:6px;height:6px;border-radius:50%;background:#999;flex-shrink:0;';
+  var statusTime = document.createElement('span');
+  statusWrap.append(statusDot, statusTime);
+  titleBar.append(titleLabel, pillWrap, statusWrap);
+  mount.appendChild(titleBar);
+  function setStatus(ok){
+    statusDot.style.background = ok ? '#2ecc71' : '#e74c3c';
+    var p = stationParts(new Date());
+    statusTime.textContent = p.hour + ':' + p.minute + ':' + p.second;
+  }
+  function drawPills(){
+    pillWrap.innerHTML = '';
+    ORDER.forEach(function(m, i){
+      var on = m === mode;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = String(i + 1);
+      b.title = (i + 1) + ': ' + T(A.MODES[m].name);
+      b.setAttribute('aria-label', T(A.MODES[m].name));
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.style.cssText = 'all:unset;cursor:pointer;min-width:13px;height:13px;line-height:13px;padding:0 3px;box-sizing:border-box;' +
+        'border-radius:7px;text-align:center;font-size:8px;font-weight:600;font-family:inherit;' +
+        'border:1px solid ' + (on ? 'var(--bw-accent)' : 'var(--bs-border-color)') + ';' +
+        'background:' + (on ? 'var(--bw-accent)' : 'transparent') + ';color:' + (on ? 'var(--bs-body-bg,#fff)' : 'var(--bs-body-color)') + ';';
+      // a button press, not the card's link or a card drag
+      ['mousedown', 'pointerdown', 'dragstart'].forEach(function(ev){ b.addEventListener(ev, function(e){ e.stopPropagation(); }); });
+      b.addEventListener('click', function(e){
+        e.preventDefault(); e.stopPropagation();
+        if (m === mode) return;
+        mode = m;
+        try { localStorage.setItem(MODE_KEY, m); } catch (err) {}
+        dial.resetNeedle();      // the needle swings up to the new reading
+        render(true);
+      });
+      pillWrap.appendChild(b);
+    });
+  }
+
+  // ---- 60:40 content split (left: dial, right: readings) ----
+  var contentWrap = document.createElement('div');
+  contentWrap.style.cssText = 'height:175px;width:100%;box-sizing:border-box;overflow:hidden;display:flex;align-items:stretch;';
+  mount.appendChild(contentWrap);
+  var divider = document.createElement('div');
+  divider.style.cssText = 'position:absolute;left:60%;top:6px;bottom:6px;width:1px;background:var(--bs-border-color);pointer-events:none;';
+  mount.appendChild(divider);
+  var leftPane = document.createElement('div');
+  leftPane.style.cssText = 'flex:0 0 60%;width:60%;height:175px;box-sizing:border-box;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:4px;';
+  contentWrap.appendChild(leftPane);
+  var svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svgEl.setAttribute('width', '100%'); svgEl.setAttribute('height', '100%');
+  svgEl.setAttribute('role', 'img');
+  svgEl.style.display = 'block';
+  leftPane.appendChild(svgEl);
+  var dial = A.create(svgEl, { compact: true });
+  // Minimal mode (minimalHero.js): the hero value over the left pane
+  var mmHero = window.DivumWXMinimal ? DivumWXMinimal.attach(mount, leftPane) : null;
+
+  var rightPane = document.createElement('div');
+  rightPane.style.cssText = 'flex:0 0 40%;width:40%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:0 10px 0 14px;';
+  contentWrap.appendChild(rightPane);
+  var hero = document.createElement('div');
+  hero.style.cssText = 'display:flex;align-items:baseline;gap:4px;padding:0 0 4px;border-bottom:1px solid var(--bs-border-color);white-space:nowrap;overflow:hidden;';
+  var heroValue = document.createElement('span');
+  heroValue.className = 'anr-value';
+  heroValue.style.cssText = 'font-family:"IBM Plex Mono", ui-monospace, monospace;font-size:17px;color:var(--bw-accent);';
+  var heroUnit = document.createElement('span');
+  heroUnit.style.cssText = 'font-size:8px;opacity:.8;';
+  hero.append(heroValue, heroUnit);
+  rightPane.appendChild(hero);
+  var rowLabels = [];
+  function addChipRow(label){
+    var row = document.createElement('div');
+    row.style.cssText = 'display:flex;flex-direction:column;gap:1px;padding:3px 0;border-bottom:1px solid var(--bs-border-color);';
+    var labelEl = document.createElement('span');
+    labelEl.style.cssText = 'font-size:7px;font-variant-caps:small-caps;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;' +
+      'letter-spacing:.06em;color:var(--bs-body-color);opacity:.85;';
+    rowLabels.push([labelEl, label]);
+    var valueEl = document.createElement('span');
+    valueEl.className = 'anr-row';
+    valueEl.style.cssText = 'font-size:9.5px;font-family:"IBM Plex Mono", ui-monospace, monospace;color:var(--bw-accent);' +
+      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;width:100%;';
+    row.append(labelEl, valueEl);
+    rightPane.appendChild(row);
+    return valueEl;
+  }
+  var maxText = addChipRow('Max');
+  var minText = addChipRow('Min');
+  var trendText = addChipRow('Trend');
+  var setText = addChipRow('Set hand');
+  setText.parentElement.style.borderBottom = 'none';
+  function applyLabels(){ rowLabels.forEach(function(r){ DivumWXI18N.applyLabel(r[0], r[1]); }); }
+  applyLabels();
+
+  // ---- Whole-card link: the barometer chart, as on the Barometer card ----
+  var cardLink = document.createElement('a');
+  cardLink.className = 'card-whole-link';
+  cardLink.href = 'charts-d3.html?type=barometer&embed=1';
+  cardLink.setAttribute('data-modal', 'Barometer');
+  DivumWXI18N.applyAttr(cardLink, 'data-title', 'Barometer Chart & Records');
+  cardLink.setAttribute('data-open', 'expand');
+  cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=barometer&embed=1&compact=1');
+  cardLink.setAttribute('data-type', 'iframe');
+  cardLink.setAttribute('data-modal-width', '1400px');
+  cardLink.setAttribute('data-modal-height', '700px');
+  cardLink.setAttribute('data-url', 'charts-d3.html?type=barometer&embed=1');
+  cardLink.style.cssText = 'position:absolute;top:-20px;left:0;right:0;bottom:0;display:block;';
+  mount.appendChild(cardLink);
+
+  // ---- Data ----
+  var now = { pressure: null, barometer: null, altimeter: null };   // hPa
+  var day = { max: null, min: null, maxTime: 0, minTime: 0 };       // sea level, hPa
+  var trend = { code: 0, desc: null };
+  var haveData = false;
+  function offset(){
+    if (mode === 'barometer' || now[mode] == null || now.barometer == null) return 0;
+    return now[mode] - now.barometer;
+  }
+  function loadSet(){
+    try { var s = JSON.parse(localStorage.getItem(SET_KEY) || 'null'); return s && isFinite(s.sl) ? s : null; } catch (e) { return null; }
+  }
+  var shown = { unit: null, mode: null, shift: null, theme: null };
+  function render(animate){
+    if (now[mode] == null && haveData){
+      var alt = ORDER.filter(function(m){ return now[m] != null; })[0];
+      if (alt) mode = alt;
+    }
+    var off = offset(), shift = A.shiftFor(off), theme = A.isDark() ? 'dark' : 'light';
+    if (shown.unit !== unit || shown.mode !== mode || shown.shift !== shift || shown.theme !== theme){
+      shown = { unit: unit, mode: mode, shift: shift, theme: theme };
+      dial.draw({ unit: unit, mode: mode, shift: shift });
+    }
+    var s = loadSet(), v = now[mode];
+    dial.update({
+      value: v,
+      set: s ? s.sl + off : null,
+      high: day.max == null ? null : day.max + off,
+      low: day.min == null ? null : day.min + off,
+      animate: animate
+    });
+    svgEl.setAttribute('aria-label', T('Aneroid barometer'));
+    titleLabel.textContent = T(A.MODES[mode].name) + ' (' + A.UNIT[unit].label + ')';
+    drawPills();
+    heroValue.textContent = fmt(v);
+    heroUnit.textContent = A.UNIT[unit].label;
+    // today's high and low are kept for sea level pressure; the other modes
+    // show them with today's difference from sea level applied (marked ≈)
+    var approx = mode === 'barometer' ? '' : '≈ ';
+    maxText.textContent = day.max == null ? '—' : approx + fmt(day.max + off) + ' (' + timeLabelFor(day.maxTime) + ')';
+    minText.textContent = day.min == null ? '—' : approx + fmt(day.min + off) + ' (' + timeLabelFor(day.minTime) + ')';
+    var arrow = trend.code > 0 ? '➚' : trend.code < 0 ? '➘' : '➙';
+    trendText.textContent = arrow + ' ' + (trend.desc ? T(trend.desc) : T('Steady'));
+    setText.textContent = s && v != null ? fmtDelta(v - (s.sl + off)) +
+      (s.dragged ? '' : ' (' + timeLabelFor(s.at) + ')') : T('Not set');
+    if (mmHero && v != null) mmHero.update({
+      value: fmt(v), unit: A.UNIT[unit].label,
+      sub: trendText.textContent,
+      bar: (day.max != null && day.min != null) ? {
+        bands: [[940, 970, '#ff00ff'], [970, 990, '#f8d747'], [990, 1010, '#007fff'], [1010, 1030, '#2e8b57'], [1030, 1060, '#ff6347']],
+        lo: day.min, hi: day.max, cur: now.barometer,
+        loText: T('Min') + ' ' + fmt(day.min + off), hiText: T('Max') + ' ' + fmt(day.max + off) } : null,
+      spark: { series: 'baromAvgHourly', now: now.barometer }
+    });
+  }
+
+  function getJson(url){
+    return fetch(url + '?_=' + Date.now(), { cache: 'no-store' }).then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+  function num(x){ return typeof x === 'number' && isFinite(x) ? x : (typeof x === 'string' && x !== '' && isFinite(+x) ? +x : null); }
+  function refresh(){
+    Promise.allSettled([getJson(LOOP_JSON_URL), getJson(ARCHIVE_JSON_URL)]).then(function(r){
+      var loop = r[0].status === 'fulfilled' ? r[0].value : null;
+      var arch = r[1].status === 'fulfilled' ? r[1].value : null;
+      var elevM = null;
+      if (arch){
+        var meta = arch.meta || {}, b = arch.barom || {}, au = meta.barometer_units;
+        elevM = num(meta.elevation_m);
+        day.max = A.toHpa(num(b.day_max), au); day.min = A.toHpa(num(b.day_min), au);
+        day.maxTime = num(b.day_maxtime) || 0; day.minTime = num(b.day_mintime) || 0;
+        trend.code = num(b.trend_code) || 0; trend.desc = b.trend_desc || null;
+      }
+      if (loop){
+        var o = loop.observations || {}, lu = (loop.metadata && loop.metadata.units && loop.metadata.units.pressure) || 'mbar';
+        now.pressure = A.toHpa(num(o.pressure), lu);
+        now.barometer = A.toHpa(num(o.barometer), lu);
+        now.altimeter = A.toHpa(num(o.altimeter), lu);
+        if (now.altimeter == null) now.altimeter = A.altimeterFrom(now.pressure, elevM);
+        haveData = true;
+      }
+      render(true);
+      setStatus(!!loop && !!arch);
+    }).catch(function(e){
+      console.warn('cardAneroid: refresh failed —', e.message);
+      setStatus(false);
+    });
+  }
+
+  window.addEventListener('unitsystemchange', function(e){
+    var u = e.detail && e.detail.config && e.detail.config.pressure;
+    unit = A.UNIT[u] ? u : unitKey();
+    render(false);
+  });
+  window.addEventListener('i18nready', function(){ applyLabels(); render(false); });
+  // the set hand, set or moved on the barometer page in another tab
+  window.addEventListener('storage', function(e){ if (e.key === SET_KEY) render(false); });
+  // light and dark dials
+  window.addEventListener('themechange', function(){ render(false); });
+
+  render(false);
+  refresh();
+  // Refresh as often as WeeWX writes loop.json, with the other live cards
+  // (sharedData.js); POLL_MS without it.
+  if (window.DivumWXData && window.DivumWXData.live) window.DivumWXData.live(refresh, POLL_MS);
+  else setInterval(refresh, POLL_MS);
+})();
+} catch (e) {
+  console.error("cardsBundle: cardAneroid.js failed:", e);
+}
 /* ===== cardPiezoRain.js ===== */
 try {
 /*

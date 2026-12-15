@@ -2216,6 +2216,7 @@ DIVUMWX_MANDATORY_CARDS = [
 DIVUMWX_NO_SENSOR_OPTIONAL_CARDS = [
     'cardEarthDaylight', 'cardSolarDial', 'cardGeocentric', 'cardMoonPhase',
     'cardPollen', 'cardGreenhouseGas', 'cardEarthquake', 'cardWindyRadar',
+    'cardAneroid',
 ]
 
 # Automatic cards added in a release after an install's card list was first
@@ -2226,6 +2227,7 @@ DIVUMWX_NO_SENSOR_OPTIONAL_CARDS = [
 # enabled_cards by hand therefore stays removed on future upgrades.
 DIVUMWX_NEW_DEFAULT_CARDS = [
     'cardWindyRadar',   # 2.0.0
+    'cardAneroid',      # 3.2.0: the Aneroid Barometer, beside the Barometer card for now
 ]
 
 DIVUMWX_RAIN_CARD_CHOICES = {
@@ -2683,7 +2685,7 @@ def ask_solar_cards_once(cfg, ask):
 DIVUMWX_LIGHTNING_CARDS = {'other': 'cardLightning', 'boltek': 'cardBoltekLightning'}
 DIVUMWX_BOLTEK_QUESTION = "Is your lightning detector a Boltek (NexStorm)? (y/n) "
 
-DIVUMWX_CARD_TARGET_TOTAL = 33  # theoretical max (8 mandatory + 8 automatic + 2 rain "both" + 2 wind "both" + 13 optional) -- every optional card now always gets asked about
+DIVUMWX_CARD_TARGET_TOTAL = 34  # theoretical max (8 mandatory + 9 automatic + 2 rain "both" + 2 wind "both" + 13 optional) -- every optional card now always gets asked about
 
 DIVUMWX_WEBCAM_DEFAULT_TITLE = 'Webcam'
 DIVUMWX_WEBCAM_DEFAULT_IMAGE = 'img/picam.jpg'

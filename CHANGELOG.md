@@ -16,9 +16,12 @@
   difference from sea level, so the words still mean what they say.
   Where `loop.json` has no `altimeter`, it is worked out from station
   pressure and the station's elevation with WeeWX's own (aaASOS) formula.
-- A brass set hand, set from the centre knob or the "Set hand to now"
-  button and kept per mode in the browser, shows how far the pressure has
-  moved since it was set.
+- A brass set hand, kept in the browser. Tap the centre knob (or "Set hand
+  to now") to set it to the current reading, or drag it round the dial by
+  the hand or the bezel. It is one hand for all three modes, kept as a sea
+  level pressure and shown in the other modes with today's difference
+  applied, so it stays put when switching. The panel shows the change since
+  it was set, or the difference from where it was dragged to.
 - Panel: the three pressures, trend, today's high and low (for station
   pressure and altimeter, shown with today's difference from sea level
   applied, marked ≈), the set hand's change and the station's elevation.
@@ -27,6 +30,22 @@
   set hand, note) is translated into all 32 languages: its labels are
   added to every `lang/*.conf`. Right-to-left languages (Arabic, Urdu)
   show their sentences right to left.
+
+### Aneroid Barometer card (new, beside the Barometer card for now)
+- `cardAneroid` (`cardsBundleNew.js` 1.35.0): the barometer page's aneroid
+  dial on a card, with **1 2 3** in the title bar for station pressure, sea
+  level pressure and altimeter; the title says which is shown and in what
+  unit, and the choice is kept in the browser. Beside the dial: the reading,
+  today's high and low (≈ for station pressure and altimeter, as on the
+  page), the trend, and the brass set hand's change. The set hand is the
+  one set on the barometer page. Clicking the card opens the barometer
+  chart, as the Barometer card does; minimal mode shows the value.
+- The dial is drawn by a new shared file, `aneroidDial.js`, used by the card
+  (a compact version, without the text too small to read at card size) and
+  by `barometer.html` 1.2.0, which looks and works as before.
+- The installer adds the card to `enabled_cards` once on an upgrade (as it
+  did for the Windy radar); a new install gets it with the other automatic
+  cards. The Barometer card stays until one of the two is chosen.
 
 ### Dashboard card order is kept
 - The order cards are dragged into is now saved in the browser and put

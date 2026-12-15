@@ -1,0 +1,334 @@
+/*
+##############################################################################################
+# aneroidDial.js version 1.0.0
+#  The aneroid barometer dial, drawn with D3: brass bezel, enamel face, the
+#  dashboard's pressure unit on the outer scale and a second unit inside it,
+#  the weather words, today's high and low marks, a brass set hand and a
+#  blued-steel needle. Used by barometer.html (full size) and the Aneroid
+#  Barometer card (compact: the dial without the text too small to read at
+#  card size). The dial is engraved in English in every language.
+#  Copyright (C) 2026 Ian Millard
+#  GPLv3
+##############################################################################################
+#
+#  var dial = DivumWXAneroid.create(svgElement, {
+#      compact: false,          // the card's version
+#      interactive: false,      // knob and set-hand dragging (barometer.html)
+#      onKnob: function(){},    // the centre knob was tapped
+#      onTurn: function(hpa){}  // the set hand was dragged to hpa (mode's own value)
+#  });
+#  dial.draw({ unit:'hpa', mode:'barometer', shift:0 });   // when any of these change
+#  dial.update({ value:hPa, set:hPa|null, high:hPa|null, low:hPa|null, animate:true });
+#  dial.resetNeedle();          // the next update swings the needle up from its stop
+#
+#  All pressures are hPa, in the mode shown (station pressure, sea level
+#  pressure or altimeter). `shift` moves the scale and weather words with the
+#  mode's difference from sea level, in hPa.
+*/
+(function(){
+'use strict';
+if (window.DivumWXAneroid) return;
+
+var HPA_TO = { hpa:1, mbar:1, inhg:0.0295299830714, kpa:0.1, mmhg:0.750062 };
+var UNIT = {
+  hpa:  { label:'hPa',  dp:1, minor:1,    mid:5,   major:10,  ldp:0 },
+  mbar: { label:'mbar', dp:1, minor:1,    mid:5,   major:10,  ldp:0 },
+  inhg: { label:'inHg', dp:2, minor:0.05, mid:0.1, major:0.5, ldp:1 },
+  kpa:  { label:'kPa',  dp:2, minor:0.1,  mid:0.5, major:1,   ldp:0 },
+  mmhg: { label:'mmHg', dp:1, minor:1,    mid:5,   major:10,  ldp:0 }
+};
+// the inner scale is sparser
+var INNER = {
+  inhg: { minor:0.1, mid:0.5, major:0.5, ldp:1 },
+  hpa:  { minor:5,   mid:10,  major:10,  ldp:0 }
+};
+var MODES = {
+  pressure:  { name:'Station pressure',   dial:'STATION PRESSURE' },
+  barometer: { name:'Sea level pressure', dial:'SEA LEVEL PRESSURE' },
+  altimeter: { name:'Altimeter',          dial:'ALTIMETER' }
+};
+// The weather words at their usual sea level positions (28.5 to 30.5 inHg).
+var WORDS = [ [965, 'Stormy'], [982, 'Rain'], [999, 'Change'], [1016, 'Fair'], [1033, 'Very Dry'] ];
+var SL_RANGE = [950, 1050], SWEEP = 150;    // degrees each side of the top
+var C = 300;
+
+function unitKey(label){
+  var s = String(label || '').toLowerCase().replace(/[^a-z]/g, '');
+  return HPA_TO[s] ? s : (s === 'millibar' || s === 'mb' ? 'mbar' : 'hpa');
+}
+function toHpa(v, label){ return v == null || !isFinite(v) ? null : Number(v) / HPA_TO[unitKey(label)]; }
+// Altimeter setting from station pressure, WeeWX's default (aaASOS) formula,
+// for stations whose loop.json has no altimeter value.
+function altimeterFrom(stationHpa, elevM){
+  if (stationHpa == null || elevM == null || !isFinite(elevM)) return null;
+  var inHg = stationHpa * 0.0295299830714, ft = elevM * 3.28084;
+  return Math.pow(Math.pow(inHg, 0.1903) + 1.313e-5 * ft, 5.255) / 0.0295299830714;
+}
+// The scale moves in 5 hPa steps, so it stays still from one reading to the next.
+function shiftFor(offsetHpa){ return Math.round((offsetHpa || 0) / 5) * 5; }
+
+// Dark on the dashboard (body class) or on the other pages (data-bs-theme).
+function isDark(){
+  return (document.body && document.body.classList.contains('dark')) ||
+    document.documentElement.getAttribute('data-bs-theme') === 'dark';
+}
+function palette(){
+  var dark = isDark();
+  return dark ? {
+    face0:'#232741', face1:'#151829', ink:'#E8DDBF', inkSoft:'#B9AE92', red:'#D97A62', blue:'#7FA6D9',
+    brass0:'#D9B66A', brass1:'#8C6A2A', brass2:'#5C4417', steel0:'#F6F3EC', steel1:'#9AA3B2', glass:.16
+  } : {
+    face0:'#FBF6E8', face1:'#E9DEC2', ink:'#2B2418', inkSoft:'#6B5E45', red:'#9E2B1E', blue:'#1F4E8C',
+    brass0:'#F2D488', brass1:'#B38A3A', brass2:'#6E521D', steel0:'#2E4A7C', steel1:'#0E1A30', glass:.32
+  };
+}
+function ticks(loU, hiU, step){
+  var out = [], n0 = Math.ceil(loU / step - 1e-6), n1 = Math.floor(hiU / step + 1e-6);
+  for (var n = n0; n <= n1; n++) out.push(+(n * step).toFixed(6));
+  return out;
+}
+// radial numbers, turned to read from outside the dial on its lower part
+function upright(deg){ return Math.abs(deg) > 95 ? deg + 180 : deg; }
+function isMult(v, step){ var r = v / step; return Math.abs(r - Math.round(r)) < 1e-6; }
+function pol(r, deg){ var a = (deg - 90) * Math.PI / 180; return [C + r * Math.cos(a), C + r * Math.sin(a)]; }
+
+var instances = 0;
+
+function create(svgNode, opts){
+  opts = opts || {};
+  var compact = !!opts.compact;
+  var id = 'anr' + (++instances) + '-';            // gradient and path ids, one set per dial
+  var svg = d3.select(svgNode).attr('viewBox', '0 0 600 600')
+    .style('font-family', "'Cormorant Garamond', Georgia, 'Times New Roman', serif");
+  var angle = d3.scaleLinear().clamp(true);
+  var needleDeg = null;
+  var state = { unit:'hpa', mode:'barometer', shift:0 };
+  var last = {};
+  var url = function(name){ return 'url(#' + id + name + ')'; };
+
+  function defs(p){
+    var d = svg.append('defs');
+    function radial(name, stops, cx, cy, r){
+      var g = d.append('radialGradient').attr('id', id + name).attr('cx', cx || '50%').attr('cy', cy || '50%').attr('r', r || '50%');
+      stops.forEach(function(s){ g.append('stop').attr('offset', s[0]).attr('stop-color', s[1]).attr('stop-opacity', s[2] == null ? 1 : s[2]); });
+    }
+    function linear(name, stops, x1, y1, x2, y2){
+      var g = d.append('linearGradient').attr('id', id + name).attr('x1', x1).attr('y1', y1).attr('x2', x2).attr('y2', y2);
+      stops.forEach(function(s){ g.append('stop').attr('offset', s[0]).attr('stop-color', s[1]).attr('stop-opacity', s[2] == null ? 1 : s[2]); });
+    }
+    linear('bzl', [['0%', p.brass0], ['45%', p.brass1], ['70%', p.brass2], ['100%', p.brass0]], '0%', '0%', '100%', '100%');
+    linear('bzlIn', [['0%', p.brass2], ['50%', p.brass1], ['100%', p.brass0]], '0%', '0%', '100%', '100%');
+    radial('face', [['0%', p.face0], ['78%', p.face0], ['100%', p.face1]]);
+    radial('boss', [['0%', p.brass0], ['60%', p.brass1], ['100%', p.brass2]], '38%', '35%', '70%');
+    linear('steel', [['0%', p.steel0], ['100%', p.steel1]], '0%', '0%', '100%', '0%');
+    linear('brassHand', [['0%', p.brass0], ['100%', p.brass2]], '0%', '0%', '100%', '0%');
+    linear('glass', [['0%', '#fff', p.glass], ['55%', '#fff', 0]], '15%', '5%', '60%', '70%');
+    var sh = d.append('filter').attr('id', id + 'handShadow').attr('x', '-50%').attr('y', '-50%').attr('width', '200%').attr('height', '200%');
+    sh.append('feDropShadow').attr('dx', 3).attr('dy', 5).attr('stdDeviation', 2.6).attr('flood-color', '#000').attr('flood-opacity', .38);
+    var tex = d.append('filter').attr('id', id + 'paper').attr('x', 0).attr('y', 0).attr('width', '100%').attr('height', '100%');
+    tex.append('feTurbulence').attr('type', 'fractalNoise').attr('baseFrequency', .9).attr('numOctaves', 2).attr('seed', 7);
+    tex.append('feColorMatrix').attr('values', '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .05 0');
+    tex.append('feComposite').attr('in2', 'SourceGraphic').attr('operator', 'in');
+    // arc paths for the weather words: centred on each word's angle, read left to right
+    WORDS.forEach(function(w, i){ d.append('path').attr('id', id + 'wordArc' + i); });
+  }
+
+  function draw(s){
+    s = s || {};
+    state.unit = UNIT[s.unit] ? s.unit : 'hpa';
+    state.mode = MODES[s.mode] ? s.mode : 'barometer';
+    state.shift = s.shift || 0;
+    var p = palette(), unitP = state.unit, uS = unitP === 'inhg' ? 'hpa' : 'inhg', shift = state.shift;
+    var lo = SL_RANGE[0] + shift, hi = SL_RANGE[1] + shift;
+    angle.domain([lo, hi]).range([-SWEEP, SWEEP]);
+
+    svg.selectAll('*').remove();
+    defs(p);
+
+    // bezel: a turned brass ring with a lip, and the dial inside it
+    svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 296).attr('fill', url('bzl'));
+    svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 284).attr('fill', 'none').attr('stroke', p.brass2).attr('stroke-width', 1.2).attr('opacity', .6);
+    svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 272).attr('fill', url('bzlIn'));
+    svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 264).attr('fill', url('face'));
+    svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 264).attr('fill', '#000').attr('filter', url('paper'));
+    svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 263).attr('fill', 'none').attr('stroke', '#000').attr('stroke-opacity', .25).attr('stroke-width', 2);
+    if (opts.interactive){
+      // the bezel turns the set hand, as the knob on a real barometer's glass does
+      svg.append('circle').attr('class', 'bezel-grab').attr('cx', C).attr('cy', C).attr('r', 281)
+        .attr('fill', 'none').attr('stroke', 'transparent').attr('stroke-width', 30).attr('pointer-events', 'stroke');
+    }
+
+    var g = svg.append('g').attr('class', 'scale');
+    var line = function(r1, r2, deg, w, col){
+      var a = pol(r1, deg), b = pol(r2, deg);
+      g.append('line').attr('x1', a[0]).attr('y1', a[1]).attr('x2', b[0]).attr('y2', b[1]).attr('stroke', col || p.ink).attr('stroke-width', w).attr('stroke-linecap', 'butt');
+    };
+    var arc = function(r, w, col){
+      g.append('path').attr('d', d3.arc()({ innerRadius:r - w / 2, outerRadius:r + w / 2, startAngle:-SWEEP * Math.PI / 180, endAngle:SWEEP * Math.PI / 180 }))
+        .attr('transform', 'translate(' + C + ',' + C + ')').attr('fill', col || p.ink);
+    };
+
+    // outer scale, in the dashboard's unit; the card's numbers are larger, to read at its size
+    var U = UNIT[unitP], f = HPA_TO[unitP];
+    arc(250, compact ? 2 : 1.4); arc(226, compact ? 1.4 : 0.9);
+    ticks(lo * f, hi * f, U.minor).forEach(function(v){
+      var deg = angle(v / f);
+      if (isMult(v, U.major)){
+        line(250, 222, deg, compact ? 3.6 : 2.4);
+        var pt = pol(compact ? 198 : 201, deg);
+        g.append('text').attr('x', pt[0]).attr('y', pt[1]).attr('text-anchor', 'middle').attr('dominant-baseline', 'central')
+          .attr('transform', 'rotate(' + upright(deg) + ',' + pt[0] + ',' + pt[1] + ')')
+          .attr('font-size', compact ? (unitP === 'inhg' ? 30 : 31) : (unitP === 'inhg' ? 21 : 22))
+          .attr('font-weight', 700).attr('fill', p.ink).text(v.toFixed(U.ldp));
+      } else if (isMult(v, U.mid)) line(250, 232, deg, compact ? 2.2 : 1.5);
+      else line(250, 240, deg, compact ? 1.3 : 0.9);
+    });
+
+    // inner scale, the other unit (on the card: its ticks only)
+    var I = INNER[uS], fS = HPA_TO[uS];
+    arc(168, compact ? 1.4 : 0.9);
+    ticks(lo * fS, hi * fS, I.minor).forEach(function(v){
+      var deg = angle(v / fS);
+      if (isMult(v, I.major)){
+        line(168, 180, deg, compact ? 2.4 : 1.6, p.inkSoft);
+        if (!compact){
+          var pt = pol(155, deg);
+          g.append('text').attr('x', pt[0]).attr('y', pt[1]).attr('text-anchor', 'middle').attr('dominant-baseline', 'central')
+            .attr('transform', 'rotate(' + upright(deg) + ',' + pt[0] + ',' + pt[1] + ')')
+            .attr('font-size', 13.5).attr('font-weight', 600).attr('fill', p.inkSoft).text(v.toFixed(I.ldp));
+        }
+      } else line(168, 175, deg, compact ? 1.2 : 0.8, p.inkSoft);
+    });
+    // unit names at the foot of each scale
+    var units = compact ? [[UNIT[unitP].label, 214, 24, p.ink]]
+                        : [[UNIT[unitP].label, 214, 15, p.ink], [UNIT[uS].label, 158, 12, p.inkSoft]];
+    units.forEach(function(u){
+      var pt = pol(u[1], 180);
+      g.append('text').attr('x', pt[0]).attr('y', pt[1]).attr('text-anchor', 'middle').attr('dominant-baseline', 'central')
+        .attr('font-size', u[2]).attr('font-style', 'italic').attr('font-weight', 600).attr('fill', u[3]).text(u[0]);
+    });
+
+    // weather words, on an arc and spaced like engraving
+    WORDS.forEach(function(w, i){
+      var deg = angle(w[0] + shift), r = compact ? 122 : 118, span = 44;
+      var a0 = (deg - span - 90) * Math.PI / 180, a1 = (deg + span - 90) * Math.PI / 180;
+      svg.select('#' + id + 'wordArc' + i).attr('d', 'M' + (C + r * Math.cos(a0)) + ',' + (C + r * Math.sin(a0)) +
+        ' A' + r + ',' + r + ' 0 0 1 ' + (C + r * Math.cos(a1)) + ',' + (C + r * Math.sin(a1)));
+      var big = i === 0 || i === 4;
+      g.append('text').attr('font-size', compact ? (big ? 20 : 22) : (big ? 19 : 21)).attr('font-weight', 700)
+        .attr('letter-spacing', compact ? 0.8 : 2.2).attr('fill', i === 0 ? p.red : p.ink)
+        .append('textPath').attr('href', '#' + id + 'wordArc' + i).attr('startOffset', '50%').attr('text-anchor', 'middle')
+        .text(w[1].toUpperCase());
+      line(168, 160, deg, compact ? 1.8 : 1.2, i === 0 ? p.red : p.ink);
+    });
+
+    // maker's plate (on the card: the name only)
+    var plate = svg.append('g').attr('class', 'plate');
+    plate.append('text').attr('x', C).attr('y', C + (compact ? 104 : 96)).attr('text-anchor', 'middle')
+      .attr('font-size', compact ? 36 : 26).attr('font-style', 'italic').attr('font-weight', 600).attr('fill', p.ink).text('DivumWX');
+    if (!compact){
+      plate.append('text').attr('x', C).attr('y', C + 116).attr('text-anchor', 'middle').attr('font-size', 11.5).attr('letter-spacing', 3).attr('font-weight', 600).attr('fill', p.inkSoft).text('ANEROID');
+      plate.append('text').attr('class', 'dial-mode').attr('x', C).attr('y', C + 138).attr('text-anchor', 'middle').attr('font-size', 13).attr('letter-spacing', 1.6).attr('font-weight', 700).attr('fill', p.red)
+        .text(MODES[state.mode].dial);
+      plate.append('text').attr('class', 'dial-reading').attr('x', C).attr('y', C - 70).attr('text-anchor', 'middle').attr('font-size', 22).attr('font-weight', 700).attr('fill', p.ink).style('font-variant-numeric', 'tabular-nums');
+    }
+
+    // today's high and low: small markers just inside the rim
+    var mk = compact ? 'M0,-263 L-10,-247 L10,-247 Z' : 'M0,-262 L-6,-252 L6,-252 Z';
+    svg.append('path').attr('class', 'mark-high').attr('d', mk).attr('fill', p.red).attr('transform', 'translate(' + C + ',' + C + ')').style('display', 'none');
+    svg.append('path').attr('class', 'mark-low').attr('d', mk).attr('fill', p.blue).attr('transform', 'translate(' + C + ',' + C + ')').style('display', 'none');
+
+    // brass set hand, then the blued-steel needle, then the centre boss
+    var hands = svg.append('g').attr('filter', url('handShadow'));
+    var set = hands.append('g').attr('class', 'set-hand').style('display', 'none');
+    set.append('path').attr('fill', url('brassHand')).attr('stroke', p.brass2).attr('stroke-width', .6)
+      .attr('d', compact ? 'M-3.4,0 L-1.4,-212 L0,-226 L1.4,-212 L3.4,0 L3.8,30 L-3.8,30 Z'
+                         : 'M-2.2,0 L-0.9,-212 L0,-226 L0.9,-212 L2.2,0 L2.6,30 L-2.6,30 Z');
+    set.append('path').attr('fill', url('brassHand')).attr('stroke', p.brass2).attr('stroke-width', .6)
+      .attr('d', compact ? 'M0,-244 L10,-220 L0,-227 L-10,-220 Z' : 'M0,-240 L7,-222 L0,-227 L-7,-222 Z');
+    set.append('circle').attr('cy', 30).attr('r', 6).attr('fill', 'none').attr('stroke', url('brassHand')).attr('stroke-width', 3);
+    if (opts.interactive)
+      set.append('path').attr('class', 'set-grab').attr('d', 'M0,-30 L0,-242').attr('stroke', 'transparent').attr('stroke-width', 24).attr('pointer-events', 'stroke');
+    set.attr('transform', 'translate(' + C + ',' + C + ') rotate(0)');
+
+    var needle = hands.append('g').attr('class', 'needle');
+    needle.append('path').attr('fill', url('steel'))
+      .attr('d', compact ? 'M-5.5,0 L-1.6,-196 L0,-252 L1.6,-196 L5.5,0 L4.4,34 L-4.4,34 Z'
+                         : 'M-3.8,0 L-1.1,-196 L0,-250 L1.1,-196 L3.8,0 L3,34 L-3,34 Z');
+    needle.append('circle').attr('cy', -168).attr('r', compact ? 11 : 9).attr('fill', 'none').attr('stroke', url('steel')).attr('stroke-width', compact ? 5 : 3.6);
+    needle.append('circle').attr('cy', 42).attr('r', 10.5).attr('fill', 'none').attr('stroke', url('steel')).attr('stroke-width', 5);
+    needle.attr('transform', 'translate(' + C + ',' + C + ') rotate(' + (needleDeg == null ? -SWEEP : needleDeg) + ')');
+
+    var knob = svg.append('g').attr('class', 'knob');
+    if (opts.interactive){
+      knob.attr('role', 'button').attr('tabindex', 0);
+      knob.append('title');
+      knob.append('circle').attr('cx', C).attr('cy', C).attr('r', 26).attr('fill', 'transparent');
+    }
+    knob.append('circle').attr('cx', C).attr('cy', C).attr('r', compact ? 22 : 17).attr('fill', url('boss')).attr('stroke', p.brass2).attr('stroke-width', 1);
+    knob.append('circle').attr('cx', C).attr('cy', C).attr('r', compact ? 8 : 6).attr('fill', p.brass2);
+    knob.append('line').attr('x1', C - 4.5).attr('y1', C).attr('x2', C + 4.5).attr('y2', C).attr('stroke', p.brass0).attr('stroke-width', 1.6);
+
+    if (opts.interactive){
+      svg.selectAll('.set-grab, .bezel-grab').call(d3.drag()
+        .on('start', function(){ svg.classed('turning', true); })
+        .on('drag', function(e){
+          var pt = d3.pointer(e, svg.node());
+          var deg = Math.atan2(pt[0] - C, C - pt[1]) * 180 / Math.PI;
+          deg = Math.max(-SWEEP, Math.min(SWEEP, deg));
+          if (opts.onTurn) opts.onTurn(angle.invert(deg));
+        })
+        .on('end', function(){ svg.classed('turning', false); }));
+      knob.on('click', function(){ if (opts.onKnob) opts.onKnob(); })
+        .on('keydown', function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); if (opts.onKnob) opts.onKnob(); } });
+    }
+
+    // glass, with its reflection
+    svg.append('path').attr('pointer-events', 'none').attr('fill', url('glass'))
+      .attr('d', 'M' + (C - 250) + ',' + C + ' A250,250 0 0 1 ' + (C + 160) + ',' + (C - 192) + ' Q' + (C - 20) + ',' + (C - 120) + ' ' + (C - 250) + ',' + C + ' Z');
+
+    update({ value:last.value, set:last.set, high:last.high, low:last.low, animate:false });
+  }
+
+  function rotTween(from, to){
+    return function(){ var i = d3.interpolateNumber(from, to); return function(t){ return 'translate(' + C + ',' + C + ') rotate(' + i(t) + ')'; }; };
+  }
+  function update(u){
+    u = u || {};
+    last = { value:u.value, set:u.set, high:u.high, low:u.low };
+    var v = u.value;
+    if (v != null && isFinite(v)){
+      var to = angle(v), from = needleDeg == null ? -SWEEP : needleDeg;
+      needleDeg = to;
+      var n = svg.select('.needle');
+      if (u.animate && Math.abs(to - from) > 0.01) n.transition().duration(1400).ease(d3.easeCubicInOut).attrTween('transform', rotTween(from, to));
+      else n.interrupt().attr('transform', 'translate(' + C + ',' + C + ') rotate(' + to + ')');
+      svg.select('.dial-reading').text((v * HPA_TO[state.unit]).toFixed(UNIT[state.unit].dp));
+    } else svg.select('.dial-reading').text('');
+
+    var has = u.set != null && isFinite(u.set);
+    svg.select('.set-hand').style('display', has ? null : 'none')
+      .attr('transform', has ? 'translate(' + C + ',' + C + ') rotate(' + angle(u.set) + ')' : null);
+    [['.mark-high', u.high], ['.mark-low', u.low]].forEach(function(m){
+      var el = svg.select(m[0]);
+      if (m[1] == null || !isFinite(m[1]) || v == null){ el.style('display', 'none'); return; }
+      el.style('display', null).attr('transform', 'translate(' + C + ',' + C + ') rotate(' + angle(m[1]) + ')');
+    });
+  }
+
+  return {
+    draw: draw,
+    update: update,
+    resetNeedle: function(){ needleDeg = null; },
+    state: function(){ return { unit:state.unit, mode:state.mode, shift:state.shift }; },
+    knob: function(){ return svg.select('.knob'); },
+    angle: angle
+  };
+}
+
+window.DivumWXAneroid = {
+  create: create,
+  HPA_TO: HPA_TO, UNIT: UNIT, MODES: MODES, WORDS: WORDS,
+  unitKey: unitKey, toHpa: toHpa, altimeterFrom: altimeterFrom, shiftFor: shiftFor, isDark: isDark
+};
+})();
