@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# barometer.html version 1.0.0
+# barometer.html version 1.1.0
+#  1.1.0: one set hand for all three modes (it was kept per mode, so it
+#         vanished on switching); it can be dragged round the dial.
 #  A traditional aneroid barometer, drawn with D3 and fed live from loop.json:
 #  brass bezel, enamel dial with the dashboard's pressure unit on the outer
 #  scale and a second unit inside it, the weather words (Stormy, Rain,
@@ -126,6 +128,8 @@ footer{ font-size:12px; color:var(--bs-secondary-color); }
 /* dial text */
 #baroDial text{ font-family:'Cormorant Garamond', Georgia, 'Times New Roman', serif; }
 #baroDial .knob{ cursor:pointer; }
+#baroDial .set-grab, #baroDial .bezel-grab{ cursor:grab; touch-action:none; }
+#baroDial.turning, #baroDial.turning *{ cursor:grabbing; }
 </style>
 </head>
 <body>
@@ -174,7 +178,7 @@ footer{ font-size:12px; color:var(--bs-secondary-color); }
         <button type="button" id="btnSet">Set hand to now</button>
         <button type="button" id="btnClear">Clear</button>
       </div>
-      <p class="note" id="baroNote" dir="auto">As on a real barometer, the brass hand stays where it is set, so you can see how far the pressure has moved since. Tap the centre knob to set it.</p>
+      <p class="note" id="baroNote" dir="auto">As on a real barometer, the brass hand stays where it is set, so you can see how far the pressure has moved since. Tap the centre knob to set it to the current reading, or drag it round the dial.</p>
     </div>
   </div>
 
@@ -192,7 +196,7 @@ footer{ font-size:12px; color:var(--bs-secondary-color); }
 var T = function(s){ return (window.DivumWXI18N && DivumWXI18N.t) ? DivumWXI18N.t(s) : s; };
 var F = function(s, v){ return (window.DivumWXI18N && DivumWXI18N.f) ? DivumWXI18N.f(s, v) : s.replace('{time}', v.time); };
 var $ = function(id){ return document.getElementById(id); };
-var NOTE = 'As on a real barometer, the brass hand stays where it is set, so you can see how far the pressure has moved since. Tap the centre knob to set it.';
+var NOTE = 'As on a real barometer, the brass hand stays where it is set, so you can see how far the pressure has moved since. Tap the centre knob to set it to the current reading, or drag it round the dial.';
 
 // ===================== Units =====================
 // Everything is held in hPa and converted for display. The outer scale is the
@@ -352,6 +356,9 @@ function drawDial(){
   svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 264).attr('fill', 'url(#face)');
   svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 264).attr('fill', '#000').attr('filter', 'url(#paper)');
   svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 263).attr('fill', 'none').attr('stroke', '#000').attr('stroke-opacity', .25).attr('stroke-width', 2);
+  // the bezel turns the set hand, as the knob on a real barometer's glass does
+  svg.append('circle').attr('class', 'bezel-grab').attr('cx', C).attr('cy', C).attr('r', 281)
+    .attr('fill', 'none').attr('stroke', 'transparent').attr('stroke-width', 30).attr('pointer-events', 'stroke');
 
   var g = svg.append('g').attr('class', 'scale');
   var line = function(r1, r2, deg, w, col){
@@ -433,6 +440,7 @@ function drawDial(){
   set.append('path').attr('fill', 'url(#brassHand)').attr('stroke', p.brass2).attr('stroke-width', .6)
     .attr('d', 'M0,-240 L7,-222 L0,-227 L-7,-222 Z');
   set.append('circle').attr('cy', 30).attr('r', 6).attr('fill', 'none').attr('stroke', 'url(#brassHand)').attr('stroke-width', 3);
+  set.append('path').attr('class', 'set-grab').attr('d', 'M0,-30 L0,-242').attr('stroke', 'transparent').attr('stroke-width', 24).attr('pointer-events', 'stroke');
 
   var needle = hands.append('g').attr('id', 'needle');
   needle.append('path').attr('fill', 'url(#steel)')
@@ -448,6 +456,16 @@ function drawDial(){
   knob.append('circle').attr('cx', C).attr('cy', C).attr('r', 17).attr('fill', 'url(#boss)').attr('stroke', p.brass2).attr('stroke-width', 1);
   knob.append('circle').attr('cx', C).attr('cy', C).attr('r', 6).attr('fill', p.brass2);
   knob.append('line').attr('x1', C - 4.5).attr('y1', C).attr('x2', C + 4.5).attr('y2', C).attr('stroke', p.brass0).attr('stroke-width', 1.6);
+  svg.selectAll('.set-grab, .bezel-grab').call(d3.drag()
+    .on('start', function(){ svg.classed('turning', true); })
+    .on('drag', function(e){
+      var pt = d3.pointer(e, svg.node());
+      var deg = Math.atan2(pt[0] - C, C - pt[1]) * 180 / Math.PI;
+      deg = Math.max(-SWEEP, Math.min(SWEEP, deg));
+      saveSet({ sl:angle.invert(deg) - offsetHpa(), at:Date.now(), dragged:true });
+      render(false);
+    })
+    .on('end', function(){ svg.classed('turning', false); }));
   knob.on('click', setHand).on('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); setHand(); } });
 
   // glass, with its reflection
@@ -475,7 +493,7 @@ function updateHands(animate){
 
   var s = loadSet();
   d3.select('#setHand').style('display', s ? null : 'none')
-    .attr('transform', s ? 'translate(' + C + ',' + C + ') rotate(' + angle(s.hpa) + ')' : null);
+    .attr('transform', s ? 'translate(' + C + ',' + C + ') rotate(' + angle(s.sl + offsetHpa()) + ')' : null);
 
   var off = offsetHpa();
   [['#markHigh', day.max], ['#markLow', day.min]].forEach(function(m){
@@ -486,17 +504,31 @@ function updateHands(animate){
 }
 
 // ===================== Set hand =====================
-function setKey(){ return 'divumwxBaroSet.' + mode; }
+// One hand for all three modes. It is kept as a sea level pressure and shown
+// in the other modes with today's difference from sea level applied, like the
+// high and low marks.
+var SET_KEY = 'divumwxBaroHand';
+function readJson(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e){ return null; } }
+function saveSet(s){ try { localStorage.setItem(SET_KEY, JSON.stringify(s)); } catch(e){} }
 function loadSet(){
-  try { var s = JSON.parse(localStorage.getItem(setKey()) || 'null'); return s && isFinite(s.hpa) ? s : null; } catch(e){ return null; }
+  var s = readJson(SET_KEY);
+  if(s && isFinite(s.sl)) return s;
+  // 1.0.0 kept a hand per mode: carry one over
+  var old = readJson('divumwxBaroSet.barometer') || readJson('divumwxBaroSet.altimeter'), p = readJson('divumwxBaroSet.pressure');
+  if(old && isFinite(old.hpa)) s = { sl:old.hpa, at:old.at };
+  else if(p && isFinite(p.hpa) && now.barometer != null && now.pressure != null) s = { sl:p.hpa + now.barometer - now.pressure, at:p.at };
+  else return null;
+  saveSet(s);
+  try { ['barometer', 'altimeter', 'pressure'].forEach(function(m){ localStorage.removeItem('divumwxBaroSet.' + m); }); } catch(e){}
+  return s;
 }
 function setHand(){
   var v = now[mode];
   if(v == null) return;
-  try { localStorage.setItem(setKey(), JSON.stringify({ hpa:v, at:Date.now() })); } catch(e){}
+  saveSet({ sl:v - offsetHpa(), at:Date.now() });
   render(false);
 }
-function clearHand(){ try { localStorage.removeItem(setKey()); } catch(e){} render(false); }
+function clearHand(){ try { localStorage.removeItem(SET_KEY); } catch(e){} render(false); }
 
 // ===================== Panel =====================
 function timeOf(ms){
@@ -541,7 +573,9 @@ function render(animate){
   $('rowLow').textContent = day.min == null ? '—' : approx + fmtU(day.min + off, unitP) + (day.minTime ? ' · ' + timeOf(day.minTime) : '');
 
   var s = loadSet();
-  $('rowSet').textContent = s && v != null ? fmtDelta(v - s.hpa, unitP) + ' \u2068' + F('since {time}', { time:dateTimeOf(s.at) }) + '\u2069' : T('Not set');
+  // set to a reading: the change since then; dragged: the difference from it
+  $('rowSet').textContent = s && v != null ? fmtDelta(v - (s.sl + offsetHpa()), unitP) +
+    (s.dragged ? '' : ' \u2068' + F('since {time}', { time:dateTimeOf(s.at) }) + '\u2069') : T('Not set');
   $('btnClear').disabled = !s;
   $('btnSet').disabled = v == null;
   $('rowElev').textContent = elevM == null ? '—' :
@@ -668,7 +702,7 @@ window.addEventListener('divumwxloop', function(e){
 window.addEventListener('storage', function(e){
   if(e.key === 'dashboardThemeMode'){ themeMode = e.newValue || 'dark'; if(THEME_ORDER.indexOf(themeMode) < 0) themeMode = 'dark'; applyTheme(); }
   if(e.key === 'dashboardUnitSystem'){ unitP = primaryUnit(); render(false); var sel = $('unitSystem'); if(sel && e.newValue) sel.value = e.newValue; }
-  if(e.key && e.key.indexOf('divumwxBaroSet.') === 0) render(false);
+  if(e.key === SET_KEY) render(false);
 });
 root.setAttribute('data-bs-theme', resolveTheme());
 
