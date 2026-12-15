@@ -7,6 +7,8 @@
 #  scale and a second unit inside it, the weather words (Stormy, Rain,
 #  Change, Fair, Very Dry), a blued-steel needle and a brass set hand.
 #  Switches between station pressure, sea level pressure and altimeter.
+#  The dial is engraved in English, like the instrument; the panel beside it
+#  is translated.
 #  Copyright (C) 2026 Ian Millard
 #  GPLv3
 ##############################################################################################
@@ -106,7 +108,7 @@ body.season-autumn { --bs-card-bg:#f2e6d8; }
 #baroModeDesc{ font-size:13px; color:var(--bs-secondary-color); margin:-8px 0 0; }
 .rows{ display:grid; grid-template-columns:auto 1fr; gap:7px 14px; margin:0; font-size:14px; }
 .rows dt{ font-weight:400; color:var(--bs-secondary-color); }
-.rows dd{ margin:0; text-align:right; font-variant-numeric:tabular-nums; }
+.rows dd{ margin:0; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .rows .mode-link{ cursor:pointer; text-decoration:underline dotted; text-underline-offset:3px; }
 .rows .mode-link.active{ font-weight:600; text-decoration:none; color:var(--bw-accent); }
 .rows hr{ grid-column:1 / -1; margin:2px 0; opacity:.25; }
@@ -153,7 +155,7 @@ footer{ font-size:12px; color:var(--bs-secondary-color); }
         <button type="button" role="tab" data-mode="altimeter">Altimeter</button>
       </div>
       <div class="reading"><span id="baroValue">—</span><span id="baroUnit"></span></div>
-      <p id="baroModeDesc"></p>
+      <p id="baroModeDesc" dir="auto"></p>
 
       <dl class="rows">
         <dt id="lblRowStation">Station pressure</dt><dd><span class="mode-link" data-mode="pressure" id="rowStation">—</span></dd>
@@ -172,7 +174,7 @@ footer{ font-size:12px; color:var(--bs-secondary-color); }
         <button type="button" id="btnSet">Set hand to now</button>
         <button type="button" id="btnClear">Clear</button>
       </div>
-      <p class="note" id="baroNote">As on a real barometer, the brass hand stays where it is set, so you can see how far the pressure has moved since. Tap the centre knob to set it.</p>
+      <p class="note" id="baroNote" dir="auto">As on a real barometer, the brass hand stays where it is set, so you can see how far the pressure has moved since. Tap the centre knob to set it.</p>
     </div>
   </div>
 
@@ -188,7 +190,9 @@ footer{ font-size:12px; color:var(--bs-secondary-color); }
 (function(){
 'use strict';
 var T = function(s){ return (window.DivumWXI18N && DivumWXI18N.t) ? DivumWXI18N.t(s) : s; };
+var F = function(s, v){ return (window.DivumWXI18N && DivumWXI18N.f) ? DivumWXI18N.f(s, v) : s.replace('{time}', v.time); };
 var $ = function(id){ return document.getElementById(id); };
+var NOTE = 'As on a real barometer, the brass hand stays where it is set, so you can see how far the pressure has moved since. Tap the centre knob to set it.';
 
 // ===================== Units =====================
 // Everything is held in hPa and converted for display. The outer scale is the
@@ -272,7 +276,7 @@ function offsetHpa(m){
   if(m === 'barometer' || now[m] == null || now.barometer == null) return 0;
   return now[m] - now.barometer;
 }
-var shown = { shift:null, unit:null, mode:null, theme:null, lang:null };
+var shown = { shift:null, unit:null, mode:null, theme:null };
 function dialShift(){ return Math.round(offsetHpa() / 5) * 5; }
 
 // ===================== Drawing =====================
@@ -285,7 +289,7 @@ function palette(){
   var dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
   return dark ? {
     face0:'#232741', face1:'#151829', ink:'#E8DDBF', inkSoft:'#B9AE92', red:'#D97A62', blue:'#7FA6D9',
-    brass0:'#D9B66A', brass1:'#8C6A2A', brass2:'#5C4417', steel0:'#3C5684', steel1:'#141F36', glass:.16
+    brass0:'#D9B66A', brass1:'#8C6A2A', brass2:'#5C4417', steel0:'#F6F3EC', steel1:'#9AA3B2', glass:.16
   } : {
     face0:'#FBF6E8', face1:'#E9DEC2', ink:'#2B2418', inkSoft:'#6B5E45', red:'#9E2B1E', blue:'#1F4E8C',
     brass0:'#F2D488', brass1:'#B38A3A', brass2:'#6E521D', steel0:'#2E4A7C', steel1:'#0E1A30', glass:.32
@@ -337,7 +341,6 @@ function drawDial(){
   angle.domain([lo, hi]).range([-SWEEP, SWEEP]);
   shown.shift = shift; shown.unit = unitP; shown.mode = mode;
   shown.theme = document.documentElement.getAttribute('data-bs-theme');
-  shown.lang = T('Stormy');
 
   svg.selectAll('*').remove();
   defs(p);
@@ -396,7 +399,6 @@ function drawDial(){
   });
 
   // weather words, on an arc and spaced like engraving
-  var lang = document.documentElement.lang || undefined;
   WORDS.forEach(function(w, i){
     var deg = angle(w[0] + shift), r = 118, span = 44;
     var a0 = (deg - span - 90) * Math.PI / 180, a1 = (deg + span - 90) * Math.PI / 180;
@@ -406,16 +408,16 @@ function drawDial(){
     g.append('text').attr('font-size', big ? 19 : 21).attr('font-weight', 700).attr('letter-spacing', 2.2)
       .attr('fill', i === 0 ? p.red : p.ink)
       .append('textPath').attr('href', '#wordArc' + i).attr('startOffset', '50%').attr('text-anchor', 'middle')
-      .text(T(w[1]).toLocaleUpperCase(lang));
+      .text(w[1].toUpperCase());
     line(168, 160, deg, 1.2, i === 0 ? p.red : p.ink);
   });
 
   // maker's plate
   var plate = svg.append('g').attr('class', 'plate');
   plate.append('text').attr('x', C).attr('y', C + 96).attr('text-anchor', 'middle').attr('font-size', 26).attr('font-style', 'italic').attr('font-weight', 600).attr('fill', p.ink).text('DivumWX');
-  plate.append('text').attr('x', C).attr('y', C + 116).attr('text-anchor', 'middle').attr('font-size', 11.5).attr('letter-spacing', 3).attr('font-weight', 600).attr('fill', p.inkSoft).text(T('ANEROID'));
+  plate.append('text').attr('x', C).attr('y', C + 116).attr('text-anchor', 'middle').attr('font-size', 11.5).attr('letter-spacing', 3).attr('font-weight', 600).attr('fill', p.inkSoft).text('ANEROID');
   plate.append('text').attr('id', 'dialMode').attr('x', C).attr('y', C + 138).attr('text-anchor', 'middle').attr('font-size', 13).attr('letter-spacing', 1.6).attr('font-weight', 700).attr('fill', p.red)
-    .text(T(MODES[mode].name).toLocaleUpperCase(lang));
+    .text(MODES[mode].dial);
   plate.append('text').attr('id', 'dialReading').attr('x', C).attr('y', C - 70).attr('text-anchor', 'middle').attr('font-size', 22).attr('font-weight', 700).attr('fill', p.ink).style('font-variant-numeric', 'tabular-nums');
 
   // today's high and low: small markers just inside the rim
@@ -510,7 +512,7 @@ function dateTimeOf(ms){
 }
 function render(animate){
   var theme = document.documentElement.getAttribute('data-bs-theme');
-  if(shown.shift !== dialShift() || shown.unit !== unitP || shown.mode !== mode || shown.theme !== theme || shown.lang !== T('Stormy')) drawDial();
+  if(shown.shift !== dialShift() || shown.unit !== unitP || shown.mode !== mode || shown.theme !== theme) drawDial();
   else updateHands(animate);
 
   document.querySelectorAll('#baroModes button').forEach(function(b){
@@ -523,6 +525,8 @@ function render(animate){
   $('baroValue').textContent = fmt(v, unitP);
   $('baroUnit').textContent = UNIT[unitP].label;
   $('baroModeDesc').textContent = T(MODES[mode].desc);
+  $('baroNote').textContent = T(NOTE);
+  d3.select('.knob').attr('aria-label', T('Set hand to now')).select('title').text(T('Set hand to now'));
   $('rowStation').textContent = fmtU(now.pressure, unitP);
   $('rowSea').textContent = fmtU(now.barometer, unitP);
   $('rowAlt').textContent = fmtU(now.altimeter, unitP);
@@ -537,7 +541,7 @@ function render(animate){
   $('rowLow').textContent = day.min == null ? '—' : approx + fmtU(day.min + off, unitP) + (day.minTime ? ' · ' + timeOf(day.minTime) : '');
 
   var s = loadSet();
-  $('rowSet').textContent = s && v != null ? fmtDelta(v - s.hpa, unitP) + ' ' + T('since') + ' ' + dateTimeOf(s.at) : T('Not set');
+  $('rowSet').textContent = s && v != null ? fmtDelta(v - s.hpa, unitP) + ' \u2068' + F('since {time}', { time:dateTimeOf(s.at) }) + '\u2069' : T('Not set');
   $('btnClear').disabled = !s;
   $('btnSet').disabled = v == null;
   $('rowElev').textContent = elevM == null ? '—' :
@@ -624,7 +628,6 @@ function applyLabels(){
   DivumWXI18N.applyLabel($('lblElev'), 'Elevation');
   DivumWXI18N.applyLabel($('btnSet'), 'Set hand to now');
   DivumWXI18N.applyLabel($('btnClear'), 'Clear');
-  DivumWXI18N.applyLabel($('baroNote'), 'As on a real barometer, the brass hand stays where it is set, so you can see how far the pressure has moved since. Tap the centre knob to set it.');
   DivumWXI18N.applyAttr($('baroDial'), 'aria-label', 'Aneroid barometer');
 }
 applyLabels();

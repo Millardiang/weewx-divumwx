@@ -6,7 +6,9 @@
   and enamel dial (a dark dial in the dark theme), the dashboard's pressure
   unit on the outer scale and inHg (or hPa, when the outer scale is inHg)
   inside it, the weather words Stormy, Rain, Change, Fair and Very Dry, a
-  blued-steel needle, and red and blue marks for today's high and low.
+  blued-steel needle (polished nickel on the dark dial, so it shows up
+  against it), and red and blue marks for today's high and low. The dial
+  is engraved in English, like the instrument, in every language.
 - Switches between station pressure, sea level pressure and altimeter
   (buttons, or the values in the panel); the choice is remembered and can
   be linked to with `barometer.html?mode=pressure|barometer|altimeter`. For
@@ -21,8 +23,10 @@
   pressure and altimeter, shown with today's difference from sea level
   applied, marked ≈), the set hand's change and the station's elevation.
 - `navbar.html` 1.5.0: a Barometer link after Live Gauges.
-- `lang/en.conf`: the page's labels. Other languages show them in English
-  until translated.
+- The panel beside the dial (mode buttons and descriptions, readings,
+  set hand, note) is translated into all 32 languages: its labels are
+  added to every `lang/*.conf`. Right-to-left languages (Arabic, Urdu)
+  show their sentences right to left.
 
 ## 3.1.0 — 14 December 2026
 
