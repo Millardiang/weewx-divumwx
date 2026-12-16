@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# aneroidDial.js version 1.0.2
+# aneroidDial.js version 1.0.3
+#  1.0.3: the compact dial (card) shows the reading in a window below the centre.
 #  1.0.2: palette() is shared, for the Wind Instrument card's dial.
 #  1.0.1: the compact dial (card) has no maker's name.
 #  The aneroid barometer dial, drawn with D3: brass bezel, enamel face, the
@@ -226,7 +227,13 @@ function create(svgNode, opts){
 
     // maker's plate (not on the card)
     var plate = svg.append('g').attr('class', 'plate');
-    if (!compact){
+    if (compact){
+      // the reading, in a window below the centre (as on the other instrument cards)
+      plate.append('rect').attr('x', C - 74).attr('y', C + 62).attr('width', 148).attr('height', 56).attr('rx', 8)
+        .attr('fill', p.face1).attr('stroke', p.brass1).attr('stroke-width', 4);
+      plate.append('text').attr('class', 'dial-reading').attr('x', C).attr('y', C + 91).attr('text-anchor', 'middle').attr('dominant-baseline', 'central')
+        .attr('font-size', 38).attr('font-weight', 700).attr('fill', p.ink).style('font-variant-numeric', 'tabular-nums');
+    } else {
       plate.append('text').attr('x', C).attr('y', C + 96).attr('text-anchor', 'middle')
         .attr('font-size', 26).attr('font-style', 'italic').attr('font-weight', 600).attr('fill', p.ink).text('DivumWX');
       plate.append('text').attr('x', C).attr('y', C + 116).attr('text-anchor', 'middle').attr('font-size', 11.5).attr('letter-spacing', 3).attr('font-weight', 600).attr('fill', p.inkSoft).text('ANEROID');
