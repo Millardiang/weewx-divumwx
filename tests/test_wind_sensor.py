@@ -24,6 +24,18 @@ def check(c, m):
 
 W2 = I.DIVUMWX_WIND2_CARDS
 
+# Instrument dials that follow their optional card (Pyranometer, UV Meter)
+for card, base in I.DIVUMWX_COMPANION_CARDS:
+    cards = I.compute_enabled_cards('tipping', [base], 'mechanical')[0]
+    check(cards[cards.index(base) + 1] == card, 'first install: %s just after %s' % (card, base))
+    check(card not in I.compute_enabled_cards('tipping', [], 'mechanical')[0], 'first install, %s off: no %s' % (base, card))
+    c = {'DivumWXCards': {'enabled_cards': ['cardTemperature']}}
+    check(I.apply_companion_cards(c) == [], 'upgrade, %s off: %s waits' % (base, card))
+    c['DivumWXCards']['enabled_cards'].append(base)
+    check(I.apply_companion_cards(c) == [card], 'upgrade, %s turned on: %s added' % (base, card))
+    c['DivumWXCards']['enabled_cards'].remove(card)
+    check(I.apply_companion_cards(c) == [], 'removed by hand: %s stays removed' % card)
+
 # First install: the card list
 for choice in ('mechanical', 'piezo'):
     cards, n = I.compute_enabled_cards('tipping', [], choice)

@@ -1,6 +1,8 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.37.0
+# cardsBundleNew.js version 1.38.0
+#  1.38.0: Hygrometer card (cardHygrometer.js); Pyranometer and UV Meter
+#          cards (cardSunDials.js).
 #  1.37.0: Wind Instrument card (cardWindInstrument.js, mechanical sensor) and
 #          Piezo Wind card (cardWindPiezo.js, piezo sensor).
 #  1.36.1: Forecast card 2.0.1: summary and condition in the accent colour.
@@ -8566,6 +8568,335 @@ try {
   console.error("cardsBundle: cardUvIndex.js failed:", e);
 }
 
+/* ===== cardSunDials.js ===== */
+try {
+/*
+##############################################################################################
+# cardSunDials.js version 1.0.0
+#  Pyranometer (solar radiation) and UV Meter (UV index): the Solar Radiation
+#  and UV Index cards as instrument dials, in the style of the Aneroid
+#  Barometer and Hygrometer cards (brass bezel, enamel face, blued-steel
+#  needle that swings to each reading), engraved in English. Each has its
+#  card's colour bands under the scale, today's highest reading as a mark on
+#  the rim and the reading in a window on the dial; beside it, its card's six
+#  figures. The UV Meter's bands carry the risk levels' names, at the UV
+#  Index card's thresholds.
+#  Copyright (C) 2026 Ian Millard
+#  GPLv3
+##############################################################################################
+*/
+
+// ===================== cardSunDials.js =====================
+(function(){
+  if (!window.d3 || !window.DivumWXAneroid) return;
+  var A = window.DivumWXAneroid;
+  var T = function(s){ return DivumWXI18N.t(s); };
+  var LOOP_JSON_URL = './jsondata/loop.json', ARCHIVE_JSON_URL = './jsondata/archive.json', ALMANAC_JSON_URL = './jsondata/almanac.json';
+  var POLL_MS = 30 * 1000;
+  var C = 300, SWEEP = 150;
+
+  function stationParts(date){
+    var parts = {};
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: StationTime.getTZ(), hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    }).formatToParts(date).forEach(function(p){ parts[p.type] = p.value; });
+    return parts;
+  }
+  function timeLabelFor(ms){ if (!ms) return '—'; var p = stationParts(new Date(ms)); return p.hour + ':' + p.minute; }
+  function num(x){ return typeof x === 'number' && isFinite(x) ? x : null; }
+  function getJson(u){
+    return fetch(u + '?_=' + Date.now(), { cache: 'no-store' }).then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+  function riskLabel(uv, isDay){
+    if (uv >= 10) return T('Extreme');
+    if (uv >= 8)  return T('Very High');
+    if (uv >= 6)  return T('High');
+    if (uv >= 3)  return T('Moderate');
+    if (!isDay)   return T('Below Horizon');
+    return T('Low');
+  }
+  var W2 = ' W/m²';
+
+  var CARDS = [{
+    mount: 'pyranometerCard40', name: 'cardPyranometer', title: 'Pyranometer', unit: 'W/m²',
+    max: 1400, minor: 20, mid: 100, major: 200, fmtNumber: function(v){ return v; }, numberSize: 29,
+    // the Solar Radiation card's colours (its 1200-1800 colours above 1200)
+    bands: [[0, 100, '#808080'], [100, 300, '#6abc62'], [300, 600, '#f8d747'], [600, 900, '#f36633'],
+            [900, 1200, '#ff0000'], [1200, 1400, '#b8125f']],
+    reading: function(d){ return d.now == null ? '—' : String(Math.round(d.now)); },
+    rows: [
+      ['Max', function(d){ return d.dayMax == null ? '—' : Math.round(d.dayMax) + W2 + ' (' + timeLabelFor(d.dayMaxTime) + ')'; }],
+      ['All-Time Max', function(d){ return d.alltimeMax == null ? '—' : Math.round(d.alltimeMax) + W2; }],
+      ['Yesterday Max', function(d){ return d.yesterdayMax == null ? '—' : Math.round(d.yesterdayMax) + W2; }],
+      ['Month Max', function(d){ return d.monthMax == null ? '—' : Math.round(d.monthMax) + W2; }],
+      ['Sunshine Today', function(d){ var m = d.sunMinutes || 0; return Math.floor(m / 60) + 'h ' + Math.round(m % 60) + 'm'; }],
+      ['Illuminance', function(d){ return d.lux == null ? '—' : Math.round(d.lux).toLocaleString() + ' lux'; }]
+    ],
+    read: function(o, arch){
+      var s = arch.solar || {};
+      return { now: num(o.radiation) != null ? num(o.radiation) : num(s.current),
+               dayMax: num(s.day_max), dayMaxTime: num(s.day_maxtime), yesterdayMax: num(s.yesterday_max),
+               monthMax: num(s.month_max), alltimeMax: num(s.alltime_max), sunMinutes: num(s.sun_duration_minutes),
+               lux: num(s.lux) != null ? num(s.lux) : num(o.illuminance) };
+    },
+    hero: function(d, rows){ return { value: String(Math.round(d.now || 0)), unit: 'W/m²', sub: rows[5],
+      spark: { series: ['solarRadiationHourly', 'solarHourly'], now: d.now, zero: true } }; }
+  }, {
+    mount: 'uvMeterCard41', name: 'cardUvMeter', title: 'UV Meter', unit: 'UV-I',
+    max: 12, minor: 0.2, mid: 0.5, major: 1, fmtNumber: function(v){ return v; }, numberSize: 31,
+    // the UV Index card's risk levels: Moderate from 3, High 6, Very High 8, Extreme 10
+    bands: [[0, 3, '#6abc62', 'LOW'], [3, 6, '#f8d747', 'MODERATE'], [6, 8, '#f36633', 'HIGH'],
+            [8, 10, '#ff0000', 'VERY HIGH'], [10, 12, '#b8125f', 'EXTREME']],
+    reading: function(d){ return d.now == null ? '—' : d.now.toFixed(1); },
+    rows: [
+      ['Max', function(d){ return d.dayMax == null ? '—' : 'UV-I ' + d.dayMax.toFixed(0) + ' (' + timeLabelFor(d.dayMaxTime) + ')'; }],
+      ['Risk', function(d){ return riskLabel(d.now || 0, d.isDay); }],
+      ['Yesterday Max', function(d){ return d.yesterdayMax == null ? '—' : 'UV-I ' + d.yesterdayMax.toFixed(0); }],
+      ['Month Max', function(d){ return d.monthMax == null ? '—' : 'UV-I ' + d.monthMax.toFixed(0); }],
+      ['Year Max', function(d){ return d.yearMax == null ? '—' : 'UV-I ' + d.yearMax.toFixed(0); }],
+      ['All-Time Max', function(d){ return d.alltimeMax == null ? '—' : 'UV-I ' + d.alltimeMax.toFixed(0); }]
+    ],
+    read: function(o, arch){
+      var u = arch.uv || {};
+      return { now: num(o.UV) != null ? num(o.UV) : num(u.current),
+               dayMax: num(u.day_max), dayMaxTime: num(u.day_maxtime), yesterdayMax: num(u.yesterday_max),
+               monthMax: num(u.month_max), yearMax: num(u.year_max), alltimeMax: num(u.alltime_max) };
+    },
+    hero: function(d, rows){ return { value: (d.now || 0).toFixed(1), unit: 'UV-I', sub: rows[1],
+      spark: { series: 'uvHourly', now: d.now, zero: true } }; }
+  }];
+
+  CARDS.forEach(function(cfg){
+    try { build(cfg); } catch (e) { console.error('cardSunDials: ' + cfg.name + ' failed:', e); }
+  });
+
+  function build(cfg){
+    var mount = document.getElementById(cfg.mount);
+    if (!mount) return;
+    mount.innerHTML = '';
+    mount.style.position = 'relative';
+    mount.style.display = 'flex';
+    mount.style.flexDirection = 'column';
+    mount.style.borderBottom = '0';
+    var titleBar = document.createElement('div');
+    titleBar.style.cssText = 'position:absolute;top:-20px;left:0;right:0;height:20px;box-sizing:border-box;display:flex;' +
+      'align-items:center;justify-content:space-between;gap:8px;padding:0 14px;font-size:9px;color:var(--bs-body-color);background:transparent;';
+    var titleLabel = document.createElement('span');
+    titleLabel.className = 'sd-title';
+    titleLabel.style.cssText = 'font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+    var statusWrap = document.createElement('span');
+    statusWrap.style.cssText = 'display:flex;align-items:center;gap:4px;flex-shrink:0;opacity:.85;';
+    var statusDot = document.createElement('span');
+    statusDot.style.cssText = 'width:6px;height:6px;border-radius:50%;background:#999;flex-shrink:0;';
+    var statusTime = document.createElement('span');
+    statusWrap.append(statusDot, statusTime);
+    titleBar.append(titleLabel, statusWrap);
+    mount.appendChild(titleBar);
+    function setStatus(ok){
+      statusDot.style.background = ok ? '#2ecc71' : '#e74c3c';
+      var p = stationParts(new Date());
+      statusTime.textContent = p.hour + ':' + p.minute + ':' + p.second;
+    }
+    var contentWrap = document.createElement('div');
+    contentWrap.style.cssText = 'height:175px;width:100%;box-sizing:border-box;overflow:hidden;display:flex;align-items:stretch;';
+    mount.appendChild(contentWrap);
+    var divider = document.createElement('div');
+    divider.style.cssText = 'position:absolute;left:60%;top:6px;bottom:6px;width:1px;background:var(--bs-border-color);pointer-events:none;';
+    mount.appendChild(divider);
+    var leftPane = document.createElement('div');
+    leftPane.style.cssText = 'flex:0 0 60%;width:60%;height:175px;box-sizing:border-box;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:4px;';
+    contentWrap.appendChild(leftPane);
+    var svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svgEl.setAttribute('width', '148'); svgEl.setAttribute('height', '148');
+    svgEl.setAttribute('viewBox', '0 0 600 600');
+    svgEl.setAttribute('role', 'img');
+    svgEl.style.display = 'block';
+    leftPane.appendChild(svgEl);
+    var svg = d3.select(svgEl).style('font-family', "'Cormorant Garamond', Georgia, 'Times New Roman', serif");
+    var mmHero = window.DivumWXMinimal ? DivumWXMinimal.attach(mount, leftPane) : null;
+
+    var rightPane = document.createElement('div');
+    rightPane.style.cssText = 'flex:0 0 40%;width:40%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:0 10px 0 14px;';
+    contentWrap.appendChild(rightPane);
+    var rowEls = cfg.rows.map(function(r, i){
+      var row = document.createElement('div');
+      row.style.cssText = 'display:flex;flex-direction:column;gap:1px;padding:3px 0;' + (i < cfg.rows.length - 1 ? 'border-bottom:1px solid var(--bs-border-color);' : '');
+      var l = document.createElement('span');
+      l.style.cssText = 'font-size:7px;font-variant-caps:small-caps;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;' +
+        'letter-spacing:.06em;color:var(--bs-body-color);opacity:.85;';
+      DivumWXI18N.applyLabel(l, r[0]);
+      var v = document.createElement('span');
+      v.className = 'sd-row';
+      v.style.cssText = 'font-size:9.5px;font-family:"IBM Plex Mono", ui-monospace, monospace;color:var(--bw-accent);' +
+        'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;width:100%;';
+      row.append(l, v);
+      rightPane.appendChild(row);
+      return [l, v, r];
+    });
+
+    // the Solar & UV charts, as the Solar Radiation and UV Index cards
+    var cardLink = document.createElement('a');
+    cardLink.className = 'card-whole-link';
+    cardLink.href = 'charts-d3.html?type=solaruv&embed=1';
+    cardLink.setAttribute('data-modal', 'Solar');
+    DivumWXI18N.applyAttr(cardLink, 'data-title', 'Solar & UV Chart & Records');
+    cardLink.setAttribute('data-open', 'expand');
+    cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=solaruv&embed=1&compact=1');
+    cardLink.setAttribute('data-type', 'iframe');
+    cardLink.setAttribute('data-modal-width', '1400px');
+    cardLink.setAttribute('data-modal-height', '700px');
+    cardLink.setAttribute('data-url', 'charts-d3.html?type=solaruv&embed=1');
+    cardLink.style.cssText = 'position:absolute;top:-20px;left:0;right:0;bottom:0;display:block;';
+    mount.appendChild(cardLink);
+
+    // ---- the dial ----
+    var angle = d3.scaleLinear().domain([0, cfg.max]).range([-SWEEP, SWEEP]).clamp(true);
+    function pol(r, deg){ var a = (deg - 90) * Math.PI / 180; return [C + r * Math.cos(a), C + r * Math.sin(a)]; }
+    function upright(deg){ return Math.abs(deg) > 95 ? deg + 180 : deg; }
+    function isMult(v, step){ var r = v / step; return Math.abs(r - Math.round(r)) < 1e-6; }
+    var id = 'sd' + Math.random().toString(36).slice(2, 7) + '-';
+    var url = function(n){ return 'url(#' + id + n + ')'; };
+    var needleDeg = null, shownTheme = null, readingEl = null, data = null;
+
+    function drawDial(){
+      var p = A.palette();
+      shownTheme = A.isDark() ? 'dark' : 'light';
+      svg.selectAll('*').remove();
+      var d = svg.append('defs');
+      function grad(type, name, stops, attrs){
+        var g = d.append(type).attr('id', id + name);
+        Object.keys(attrs || {}).forEach(function(k){ g.attr(k, attrs[k]); });
+        stops.forEach(function(s){ g.append('stop').attr('offset', s[0]).attr('stop-color', s[1]).attr('stop-opacity', s[2] == null ? 1 : s[2]); });
+      }
+      grad('linearGradient', 'bzl', [['0%', p.brass0], ['45%', p.brass1], ['70%', p.brass2], ['100%', p.brass0]], { x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
+      grad('linearGradient', 'bzlIn', [['0%', p.brass2], ['50%', p.brass1], ['100%', p.brass0]], { x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
+      grad('radialGradient', 'face', [['0%', p.face0], ['78%', p.face0], ['100%', p.face1]], {});
+      grad('radialGradient', 'boss', [['0%', p.brass0], ['60%', p.brass1], ['100%', p.brass2]], { cx: '38%', cy: '35%', r: '70%' });
+      grad('linearGradient', 'steel', [['0%', p.steel0], ['100%', p.steel1]], { x1: '0%', y1: '0%', x2: '100%', y2: '0%' });
+      grad('linearGradient', 'glass', [['0%', '#fff', p.glass], ['55%', '#fff', 0]], { x1: '15%', y1: '5%', x2: '60%', y2: '70%' });
+      var sh = d.append('filter').attr('id', id + 'sh').attr('x', '-50%').attr('y', '-50%').attr('width', '200%').attr('height', '200%');
+      sh.append('feDropShadow').attr('dx', 3).attr('dy', 5).attr('stdDeviation', 2.6).attr('flood-color', '#000').attr('flood-opacity', .38);
+
+      svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 296).attr('fill', url('bzl'));
+      svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 284).attr('fill', 'none').attr('stroke', p.brass2).attr('stroke-width', 1.2).attr('opacity', .6);
+      svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 272).attr('fill', url('bzlIn'));
+      svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 264).attr('fill', url('face'));
+      svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 263).attr('fill', 'none').attr('stroke', '#000').attr('stroke-opacity', .25).attr('stroke-width', 2);
+
+      var g = svg.append('g');
+      function arcPath(r0, r1, a0, a1){
+        return d3.arc()({ innerRadius: r0, outerRadius: r1, startAngle: a0 * Math.PI / 180, endAngle: a1 * Math.PI / 180 });
+      }
+      g.append('path').attr('d', arcPath(249.3, 250.7, -SWEEP, SWEEP)).attr('transform', 'translate(' + C + ',' + C + ')').attr('fill', p.ink);
+      g.append('path').attr('d', arcPath(225.3, 226.7, -SWEEP, SWEEP)).attr('transform', 'translate(' + C + ',' + C + ')').attr('fill', p.ink);
+      var steps = Math.round(cfg.max / cfg.minor);
+      for (var k = 0; k <= steps; k++){
+        var v = +(k * cfg.minor).toFixed(6), deg = angle(v);
+        var major = isMult(v, cfg.major), mid = isMult(v, cfg.mid);
+        var len = major ? 28 : mid ? 18 : 10, a1 = pol(250, deg), a2 = pol(250 - len, deg);
+        g.append('line').attr('x1', a1[0]).attr('y1', a1[1]).attr('x2', a2[0]).attr('y2', a2[1])
+          .attr('stroke', p.ink).attr('stroke-width', major ? 3.6 : mid ? 2.2 : 1.3);
+        if (major){
+          var pt = pol(198, deg);
+          g.append('text').attr('x', pt[0]).attr('y', pt[1]).attr('text-anchor', 'middle').attr('dominant-baseline', 'central')
+            .attr('transform', 'rotate(' + upright(deg) + ',' + pt[0] + ',' + pt[1] + ')')
+            .attr('font-size', cfg.numberSize).attr('font-weight', 700).attr('fill', p.ink).text(cfg.fmtNumber(v));
+        }
+      }
+      // the card's colour bands, and (UV) the risk levels' names over them
+      cfg.bands.forEach(function(z, i){
+        g.append('path').attr('d', arcPath(160, 172, angle(z[0]) + (i ? .5 : 0), angle(z[1]) - (i < cfg.bands.length - 1 ? .5 : 0)))
+          .attr('transform', 'translate(' + C + ',' + C + ')').attr('fill', z[2]).attr('opacity', .85);
+        if (!z[3]) return;
+        var midDeg = angle((z[0] + z[1]) / 2), span = 40;
+        // on the lower part of the dial, the name runs the other way round,
+        // so it reads the right way up
+        var flip = Math.abs(midDeg) > 100, r = flip ? 147 : 132;
+        var aa = (midDeg - span - 90) * Math.PI / 180, ab = (midDeg + span - 90) * Math.PI / 180;
+        var p0 = flip ? ab : aa, p1 = flip ? aa : ab;
+        d.append('path').attr('id', id + 'band' + i)
+          .attr('d', 'M' + (C + r * Math.cos(p0)) + ',' + (C + r * Math.sin(p0)) + ' A' + r + ',' + r + ' 0 0 ' + (flip ? 0 : 1) + ' ' + (C + r * Math.cos(p1)) + ',' + (C + r * Math.sin(p1)));
+        g.append('text').attr('font-size', z[3].length > 6 ? 17 : 20).attr('font-weight', 700).attr('letter-spacing', .6)
+          .attr('fill', p.ink)
+          .append('textPath').attr('href', '#' + id + 'band' + i).attr('startOffset', '50%').attr('text-anchor', 'middle').text(z[3]);
+      });
+      var up = pol(214, 180);
+      g.append('text').attr('x', up[0]).attr('y', up[1]).attr('text-anchor', 'middle').attr('dominant-baseline', 'central')
+        .attr('font-size', 26).attr('font-style', 'italic').attr('font-weight', 600).attr('fill', p.ink).text(cfg.unit);
+      // the reading, in a window below the centre
+      g.append('rect').attr('x', C - 66).attr('y', C + 62).attr('width', 132).attr('height', 56).attr('rx', 8)
+        .attr('fill', p.face1).attr('stroke', p.brass1).attr('stroke-width', 4);
+      readingEl = g.append('text').attr('class', 'sd-reading').attr('x', C).attr('y', C + 91).attr('text-anchor', 'middle').attr('dominant-baseline', 'central')
+        .attr('font-size', 40).attr('font-weight', 700).attr('fill', p.ink).style('font-variant-numeric', 'tabular-nums');
+      // today's highest, just inside the rim
+      svg.append('path').attr('class', 'sd-high').attr('d', 'M0,-263 L-10,-247 L10,-247 Z').attr('fill', p.red).style('display', 'none');
+
+      var hands = svg.append('g').attr('filter', url('sh'));
+      var needle = hands.append('g').attr('class', 'sd-needle');
+      needle.append('path').attr('fill', url('steel')).attr('d', 'M-5.5,0 L-1.6,-196 L0,-252 L1.6,-196 L5.5,0 L4.4,34 L-4.4,34 Z');
+      needle.append('circle').attr('cy', -168).attr('r', 11).attr('fill', 'none').attr('stroke', url('steel')).attr('stroke-width', 5);
+      needle.append('circle').attr('cy', 42).attr('r', 10.5).attr('fill', 'none').attr('stroke', url('steel')).attr('stroke-width', 5);
+      needle.attr('transform', 'translate(' + C + ',' + C + ') rotate(' + (needleDeg == null ? -SWEEP : needleDeg) + ')');
+      svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 22).attr('fill', url('boss')).attr('stroke', p.brass2).attr('stroke-width', 1);
+      svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 8).attr('fill', p.brass2);
+      svg.append('path').attr('pointer-events', 'none').attr('fill', url('glass'))
+        .attr('d', 'M' + (C - 250) + ',' + C + ' A250,250 0 0 1 ' + (C + 160) + ',' + (C - 192) + ' Q' + (C - 20) + ',' + (C - 120) + ' ' + (C - 250) + ',' + C + ' Z');
+      update(false);
+    }
+
+    function rotTween(from, to){
+      return function(){ var i = d3.interpolateNumber(from, to); return function(t){ return 'translate(' + C + ',' + C + ') rotate(' + i(t) + ')'; }; };
+    }
+    function update(animate){
+      titleLabel.textContent = T(cfg.title) + ' (' + cfg.unit + ')';
+      svgEl.setAttribute('aria-label', T(cfg.title));
+      if (!data || data.now == null) return;
+      var to = angle(data.now), from = needleDeg == null ? -SWEEP : needleDeg;
+      needleDeg = to;
+      var n = svg.select('.sd-needle');
+      if (animate && Math.abs(to - from) > .01) n.transition().duration(1400).ease(d3.easeCubicInOut).attrTween('transform', rotTween(from, to));
+      else n.interrupt().attr('transform', 'translate(' + C + ',' + C + ') rotate(' + to + ')');
+      if (readingEl) readingEl.text(cfg.reading(data));
+      var hi = svg.select('.sd-high');
+      if (data.dayMax == null) hi.style('display', 'none');
+      else hi.style('display', null).attr('transform', 'translate(' + C + ',' + C + ') rotate(' + angle(data.dayMax) + ')');
+      var texts = rowEls.map(function(r){ var t = r[2][1](data); r[1].textContent = t; return t; });
+      if (mmHero){
+        var h = cfg.hero(data, texts);
+        h.bar = { bands: cfg.bands, lo: 0, hi: Math.max(data.dayMax || 0, data.now), cur: data.now,
+                  loText: '0', hiText: T('Max') + ' ' + cfg.reading({ now: Math.max(data.dayMax || 0, data.now) }) };
+        h.spark.bands = cfg.bands;
+        mmHero.update(h);
+      }
+    }
+    function refresh(){
+      Promise.allSettled([getJson(LOOP_JSON_URL), getJson(ARCHIVE_JSON_URL), getJson(ALMANAC_JSON_URL)]).then(function(r){
+        var loop = r[0].status === 'fulfilled' ? r[0].value : null;
+        var arch = r[1].status === 'fulfilled' ? r[1].value : {};
+        var alm = r[2].status === 'fulfilled' ? r[2].value : {};
+        var o = (loop && loop.observations) || {};
+        data = cfg.read(o, arch);
+        data.isDay = num(alm['almanac.sun.alt']) != null ? alm['almanac.sun.alt'] > 0 : o.isDay === 1;
+        update(true);
+        setStatus(!!loop && r[1].status === 'fulfilled');
+      }).catch(function(e){ console.warn('cardSunDials: refresh failed —', e.message); setStatus(false); });
+    }
+    window.addEventListener('i18nready', function(){
+      rowEls.forEach(function(r){ DivumWXI18N.applyLabel(r[0], r[2][0]); });
+      update(false);
+    });
+    window.addEventListener('themechange', function(){ if ((A.isDark() ? 'dark' : 'light') !== shownTheme) drawDial(); });
+    drawDial();
+    refresh();
+    if (window.DivumWXData && window.DivumWXData.live) window.DivumWXData.live(refresh, POLL_MS);
+    else setInterval(refresh, POLL_MS);
+  }
+})();
+} catch (e) {
+  console.error("cardsBundle: cardSunDials.js failed:", e);
+}
 /* ===== cardHumidity.js ===== */
 try {
 /*
@@ -8935,6 +9266,314 @@ try {
   console.error("cardsBundle: cardHumidity.js failed:", e);
 }
 
+/* ===== cardHygrometer.js ===== */
+try {
+/*
+##############################################################################################
+# cardHygrometer.js version 1.0.0
+#  Hygrometer: the humidity as a traditional dial hygrometer, in the style of
+#  the Aneroid Barometer card (brass bezel, enamel face, blued-steel needle),
+#  engraved in English like the barometer. 0 to 100 % relative humidity, the
+#  zones DRY, COMFORTABLE and HUMID (the Humidity card's 30 % and 70 %) with
+#  a coloured band under them, today's high and low marks, and the reading in
+#  a window on the dial. Beside it: the Humidity card's figures and the wet
+#  bulb temperature.
+#  Copyright (C) 2026 Ian Millard
+#  GPLv3
+##############################################################################################
+*/
+
+// ===================== cardHygrometer.js =====================
+(function(){
+  var mount = document.getElementById('hygrometerCard39');
+  if (!mount || !window.d3 || !window.DivumWXAneroid) return;
+  var A = window.DivumWXAneroid;
+  var T = function(s){ return DivumWXI18N.t(s); };
+  var LOOP_JSON_URL = './jsondata/loop.json', ARCHIVE_JSON_URL = './jsondata/archive.json';
+  var POLL_MS = 30 * 1000;
+  var C = 300, SWEEP = 150;
+  var ZONES = [[0, 30, '#ff6347', 'DRY'], [30, 70, '#2e8b57', 'COMFORTABLE'], [70, 100, '#007fff', 'HUMID']];
+
+  function stationParts(date){
+    var parts = {};
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: StationTime.getTZ(), hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    }).formatToParts(date).forEach(function(p){ parts[p.type] = p.value; });
+    return parts;
+  }
+  function timeLabelFor(ms){ if (!ms) return '—'; var p = stationParts(new Date(ms)); return p.hour + ':' + p.minute; }
+  var units = loadUnits();
+  function loadUnits(){
+    try { var key = localStorage.getItem('dashboardUnitSystem') || 'uk';
+          if (typeof SYSTEMS !== 'undefined' && SYSTEMS[key]) return SYSTEMS[key]; } catch (e) {}
+    return { temp: 'C' };
+  }
+  // loop.json temperatures are °C (the report's METRICWX units)
+  function tempLabel(c){ return (units.temp === 'F' ? c * 9 / 5 + 32 : c).toFixed(1) + '°' + (units.temp === 'F' ? 'F' : 'C'); }
+  function zoneName(h){ return h < 30 ? T('Very Dry') : h < 70 ? T('Comfortable') : T('Very Humid'); }
+  function trendInfo(t){
+    if (t > 0.5) return '➚ ' + T('Rising');
+    if (t < -0.5) return '➘ ' + T('Falling');
+    return '➙ ' + T('Steady');
+  }
+
+  // ---- card frame ----
+  mount.innerHTML = '';
+  mount.style.position = 'relative';
+  mount.style.display = 'flex';
+  mount.style.flexDirection = 'column';
+  mount.style.borderBottom = '0';
+  var titleBar = document.createElement('div');
+  titleBar.style.cssText = 'position:absolute;top:-20px;left:0;right:0;height:20px;box-sizing:border-box;display:flex;' +
+    'align-items:center;justify-content:space-between;gap:8px;padding:0 14px;font-size:9px;color:var(--bs-body-color);background:transparent;';
+  var titleLabel = document.createElement('span');
+  titleLabel.className = 'hy-title';
+  titleLabel.style.cssText = 'font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+  var statusWrap = document.createElement('span');
+  statusWrap.style.cssText = 'display:flex;align-items:center;gap:4px;flex-shrink:0;opacity:.85;';
+  var statusDot = document.createElement('span');
+  statusDot.style.cssText = 'width:6px;height:6px;border-radius:50%;background:#999;flex-shrink:0;';
+  var statusTime = document.createElement('span');
+  statusWrap.append(statusDot, statusTime);
+  titleBar.append(titleLabel, statusWrap);
+  mount.appendChild(titleBar);
+  function setStatus(ok){
+    statusDot.style.background = ok ? '#2ecc71' : '#e74c3c';
+    var p = stationParts(new Date());
+    statusTime.textContent = p.hour + ':' + p.minute + ':' + p.second;
+  }
+  var contentWrap = document.createElement('div');
+  contentWrap.style.cssText = 'height:175px;width:100%;box-sizing:border-box;overflow:hidden;display:flex;align-items:stretch;';
+  mount.appendChild(contentWrap);
+  var divider = document.createElement('div');
+  divider.style.cssText = 'position:absolute;left:60%;top:6px;bottom:6px;width:1px;background:var(--bs-border-color);pointer-events:none;';
+  mount.appendChild(divider);
+  var leftPane = document.createElement('div');
+  leftPane.style.cssText = 'flex:0 0 60%;width:60%;height:175px;box-sizing:border-box;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:4px;';
+  contentWrap.appendChild(leftPane);
+  var svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svgEl.setAttribute('width', '148'); svgEl.setAttribute('height', '148');
+  svgEl.setAttribute('viewBox', '0 0 600 600');
+  svgEl.setAttribute('role', 'img');
+  svgEl.style.display = 'block';
+  leftPane.appendChild(svgEl);
+  var svg = d3.select(svgEl).style('font-family', "'Cormorant Garamond', Georgia, 'Times New Roman', serif");
+  var mmHero = window.DivumWXMinimal ? DivumWXMinimal.attach(mount, leftPane) : null;
+
+  // seven readings: the Humidity card's six and the wet bulb
+  var rightPane = document.createElement('div');
+  rightPane.style.cssText = 'flex:0 0 40%;width:40%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:0 10px 0 14px;';
+  contentWrap.appendChild(rightPane);
+  var rowLabels = [];
+  function addRow(label){
+    var row = document.createElement('div');
+    row.style.cssText = 'display:flex;flex-direction:column;gap:0;padding:1.5px 0;border-bottom:1px solid var(--bs-border-color);';
+    var l = document.createElement('span');
+    l.style.cssText = 'font-size:7px;line-height:1.15;font-variant-caps:small-caps;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;' +
+      'letter-spacing:.06em;color:var(--bs-body-color);opacity:.85;';
+    rowLabels.push([l, label]);
+    var v = document.createElement('span');
+    v.className = 'hy-row';
+    v.style.cssText = 'font-size:9.5px;line-height:1.2;font-family:"IBM Plex Mono", ui-monospace, monospace;color:var(--bw-accent);' +
+      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;width:100%;';
+    row.append(l, v);
+    rightPane.appendChild(row);
+    return v;
+  }
+  var wetText = addRow('Wet Bulb');
+  var maxText = addRow('Max');
+  var minText = addRow('Min');
+  var zoneText = addRow('Zone');
+  var vpdText = addRow('Vapour P D');
+  var etText = addRow('Evapo T');
+  var trendText = addRow('Trend');
+  trendText.parentElement.style.borderBottom = 'none';
+  function applyLabels(){ rowLabels.forEach(function(r){ DivumWXI18N.applyLabel(r[0], r[1]); }); }
+  applyLabels();
+
+  // the Humidity card's charts
+  var cardLink = document.createElement('a');
+  cardLink.className = 'card-whole-link';
+  cardLink.href = 'charts-d3.html?type=temperature&embed=1';
+  cardLink.setAttribute('data-modal', 'Humidity');
+  DivumWXI18N.applyAttr(cardLink, 'data-title', 'Humidity & Temperature Chart & Records');
+  cardLink.setAttribute('data-open', 'expand');
+  cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=humidity&embed=1&compact=1');
+  cardLink.setAttribute('data-expand-title-key', 'Humidity');
+  cardLink.setAttribute('data-type', 'iframe');
+  cardLink.setAttribute('data-modal-width', '1400px');
+  cardLink.setAttribute('data-modal-height', '700px');
+  cardLink.setAttribute('data-url', 'charts-d3.html?type=temperature&embed=1');
+  cardLink.style.cssText = 'position:absolute;top:-20px;left:0;right:0;bottom:0;display:block;';
+  mount.appendChild(cardLink);
+
+  // ---- the dial ----
+  var angle = d3.scaleLinear().domain([0, 100]).range([-SWEEP, SWEEP]).clamp(true);
+  function pol(r, deg){ var a = (deg - 90) * Math.PI / 180; return [C + r * Math.cos(a), C + r * Math.sin(a)]; }
+  function upright(deg){ return Math.abs(deg) > 95 ? deg + 180 : deg; }
+  var id = 'hy' + Math.random().toString(36).slice(2, 7) + '-';
+  var url = function(n){ return 'url(#' + id + n + ')'; };
+  var needleDeg = null, shownTheme = null, readingEl = null;
+
+  function drawDial(){
+    var p = A.palette();
+    shownTheme = A.isDark() ? 'dark' : 'light';
+    svg.selectAll('*').remove();
+    var d = svg.append('defs');
+    function grad(type, name, stops, attrs){
+      var g = d.append(type).attr('id', id + name);
+      Object.keys(attrs || {}).forEach(function(k){ g.attr(k, attrs[k]); });
+      stops.forEach(function(s){ g.append('stop').attr('offset', s[0]).attr('stop-color', s[1]).attr('stop-opacity', s[2] == null ? 1 : s[2]); });
+    }
+    grad('linearGradient', 'bzl', [['0%', p.brass0], ['45%', p.brass1], ['70%', p.brass2], ['100%', p.brass0]], { x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
+    grad('linearGradient', 'bzlIn', [['0%', p.brass2], ['50%', p.brass1], ['100%', p.brass0]], { x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
+    grad('radialGradient', 'face', [['0%', p.face0], ['78%', p.face0], ['100%', p.face1]], {});
+    grad('radialGradient', 'boss', [['0%', p.brass0], ['60%', p.brass1], ['100%', p.brass2]], { cx: '38%', cy: '35%', r: '70%' });
+    grad('linearGradient', 'steel', [['0%', p.steel0], ['100%', p.steel1]], { x1: '0%', y1: '0%', x2: '100%', y2: '0%' });
+    grad('linearGradient', 'glass', [['0%', '#fff', p.glass], ['55%', '#fff', 0]], { x1: '15%', y1: '5%', x2: '60%', y2: '70%' });
+    var sh = d.append('filter').attr('id', id + 'sh').attr('x', '-50%').attr('y', '-50%').attr('width', '200%').attr('height', '200%');
+    sh.append('feDropShadow').attr('dx', 3).attr('dy', 5).attr('stdDeviation', 2.6).attr('flood-color', '#000').attr('flood-opacity', .38);
+
+    // bezel and face, as the Aneroid Barometer
+    svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 296).attr('fill', url('bzl'));
+    svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 284).attr('fill', 'none').attr('stroke', p.brass2).attr('stroke-width', 1.2).attr('opacity', .6);
+    svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 272).attr('fill', url('bzlIn'));
+    svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 264).attr('fill', url('face'));
+    svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 263).attr('fill', 'none').attr('stroke', '#000').attr('stroke-opacity', .25).attr('stroke-width', 2);
+
+    var g = svg.append('g');
+    function arcPath(r0, r1, a0, a1){
+      return d3.arc()({ innerRadius: r0, outerRadius: r1, startAngle: a0 * Math.PI / 180, endAngle: a1 * Math.PI / 180 });
+    }
+    // the scale, 0 to 100 %: every 1, longer every 5, numbered every 10
+    g.append('path').attr('d', arcPath(249.3, 250.7, -SWEEP, SWEEP)).attr('transform', 'translate(' + C + ',' + C + ')').attr('fill', p.ink);
+    g.append('path').attr('d', arcPath(225.3, 226.7, -SWEEP, SWEEP)).attr('transform', 'translate(' + C + ',' + C + ')').attr('fill', p.ink);
+    for (var v = 0; v <= 100; v++){
+      var deg = angle(v), len = v % 10 === 0 ? 28 : v % 5 === 0 ? 18 : 10, a1 = pol(250, deg), a2 = pol(250 - len, deg);
+      g.append('line').attr('x1', a1[0]).attr('y1', a1[1]).attr('x2', a2[0]).attr('y2', a2[1])
+        .attr('stroke', p.ink).attr('stroke-width', v % 10 === 0 ? 3.6 : v % 5 === 0 ? 2.2 : 1.3);
+      if (v % 10 === 0){
+        var pt = pol(198, deg);
+        g.append('text').attr('x', pt[0]).attr('y', pt[1]).attr('text-anchor', 'middle').attr('dominant-baseline', 'central')
+          .attr('transform', 'rotate(' + upright(deg) + ',' + pt[0] + ',' + pt[1] + ')')
+          .attr('font-size', 31).attr('font-weight', 700).attr('fill', p.ink).text(v);
+      }
+    }
+    // the zones: a coloured band, and their names engraved above it
+    ZONES.forEach(function(z, i){
+      g.append('path').attr('d', arcPath(160, 172, angle(z[0]) + (i ? .6 : 0), angle(z[1]) - (i < 2 ? .6 : 0)))
+        .attr('transform', 'translate(' + C + ',' + C + ')').attr('fill', z[2]).attr('opacity', .8);
+      var mid = angle((z[0] + z[1]) / 2), r = 128, span = z[3].length > 5 ? 60 : 30;
+      var aa = (mid - span - 90) * Math.PI / 180, ab = (mid + span - 90) * Math.PI / 180;
+      d.append('path').attr('id', id + 'zone' + i)
+        .attr('d', 'M' + (C + r * Math.cos(aa)) + ',' + (C + r * Math.sin(aa)) + ' A' + r + ',' + r + ' 0 0 1 ' + (C + r * Math.cos(ab)) + ',' + (C + r * Math.sin(ab)));
+      g.append('text').attr('font-size', z[3].length > 5 ? 23 : 26).attr('font-weight', 700).attr('letter-spacing', 1)
+        .attr('fill', i === 0 ? p.red : i === 2 ? p.blue : p.ink)
+        .append('textPath').attr('href', '#' + id + 'zone' + i).attr('startOffset', '50%').attr('text-anchor', 'middle').text(z[3]);
+    });
+    // the unit at the foot of the scale
+    var up = pol(214, 180);
+    g.append('text').attr('x', up[0]).attr('y', up[1]).attr('text-anchor', 'middle').attr('dominant-baseline', 'central')
+      .attr('font-size', 26).attr('font-style', 'italic').attr('font-weight', 600).attr('fill', p.ink).text('% RH');
+    // the reading, in a window below the centre
+    g.append('rect').attr('x', C - 62).attr('y', C + 62).attr('width', 124).attr('height', 56).attr('rx', 8)
+      .attr('fill', p.face1).attr('stroke', p.brass1).attr('stroke-width', 4);
+    readingEl = g.append('text').attr('class', 'hy-reading').attr('x', C).attr('y', C + 91).attr('text-anchor', 'middle').attr('dominant-baseline', 'central')
+      .attr('font-size', 40).attr('font-weight', 700).attr('fill', p.ink).style('font-variant-numeric', 'tabular-nums');
+
+    // today's high and low, just inside the rim
+    svg.append('path').attr('class', 'hy-high').attr('d', 'M0,-263 L-10,-247 L10,-247 Z').attr('fill', p.red).style('display', 'none');
+    svg.append('path').attr('class', 'hy-low').attr('d', 'M0,-263 L-10,-247 L10,-247 Z').attr('fill', p.blue).style('display', 'none');
+
+    // the needle and its boss
+    var hands = svg.append('g').attr('filter', url('sh'));
+    var needle = hands.append('g').attr('class', 'hy-needle');
+    needle.append('path').attr('fill', url('steel')).attr('d', 'M-5.5,0 L-1.6,-196 L0,-252 L1.6,-196 L5.5,0 L4.4,34 L-4.4,34 Z');
+    needle.append('circle').attr('cy', -168).attr('r', 11).attr('fill', 'none').attr('stroke', url('steel')).attr('stroke-width', 5);
+    needle.append('circle').attr('cy', 42).attr('r', 10.5).attr('fill', 'none').attr('stroke', url('steel')).attr('stroke-width', 5);
+    needle.attr('transform', 'translate(' + C + ',' + C + ') rotate(' + (needleDeg == null ? -SWEEP : needleDeg) + ')');
+    svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 22).attr('fill', url('boss')).attr('stroke', p.brass2).attr('stroke-width', 1);
+    svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 8).attr('fill', p.brass2);
+
+    // glass, with its reflection
+    svg.append('path').attr('pointer-events', 'none').attr('fill', url('glass'))
+      .attr('d', 'M' + (C - 250) + ',' + C + ' A250,250 0 0 1 ' + (C + 160) + ',' + (C - 192) + ' Q' + (C - 20) + ',' + (C - 120) + ' ' + (C - 250) + ',' + C + ' Z');
+    update(false);
+  }
+
+  // ---- data ----
+  var data = null;
+  function num(x){ return typeof x === 'number' && isFinite(x) ? x : null; }
+  function rotTween(from, to){
+    return function(){ var i = d3.interpolateNumber(from, to); return function(t){ return 'translate(' + C + ',' + C + ') rotate(' + i(t) + ')'; }; };
+  }
+  function update(animate){
+    titleLabel.textContent = T('Hygrometer') + ' (%)';
+    svgEl.setAttribute('aria-label', T('Hygrometer'));
+    if (!data || data.rh == null) return;
+    var to = angle(data.rh), from = needleDeg == null ? -SWEEP : needleDeg;
+    needleDeg = to;
+    var n = svg.select('.hy-needle');
+    if (animate && Math.abs(to - from) > .01) n.transition().duration(1400).ease(d3.easeCubicInOut).attrTween('transform', rotTween(from, to));
+    else n.interrupt().attr('transform', 'translate(' + C + ',' + C + ') rotate(' + to + ')');
+    if (readingEl) readingEl.text(Math.round(data.rh) + '%');
+    [['.hy-high', data.max], ['.hy-low', data.min]].forEach(function(m){
+      var el = svg.select(m[0]);
+      if (m[1] == null) el.style('display', 'none');
+      else el.style('display', null).attr('transform', 'translate(' + C + ',' + C + ') rotate(' + angle(m[1]) + ')');
+    });
+    wetText.textContent = data.wet == null ? '—' : tempLabel(data.wet);
+    maxText.textContent = data.max == null ? '—' : Math.round(data.max) + ' % (' + timeLabelFor(data.maxTime) + ')';
+    minText.textContent = data.min == null ? '—' : Math.round(data.min) + ' % (' + timeLabelFor(data.minTime) + ')';
+    zoneText.textContent = zoneName(data.rh);
+    vpdText.textContent = data.vpd == null ? '—' : data.vpd.toFixed(2) + ' kPa';
+    etText.textContent = data.et == null ? '—' : data.et.toFixed(2) + ' mm';
+    trendText.textContent = trendInfo(data.trend || 0);
+    if (mmHero) mmHero.update({
+      value: String(Math.round(data.rh)), unit: '%',
+      sub: T('Wet Bulb') + ' ' + wetText.textContent,
+      bar: { bands: ZONES, lo: data.min == null ? data.rh : data.min, hi: data.max == null ? data.rh : data.max, cur: data.rh,
+             loText: T('Min') + ' ' + Math.round(Math.min(data.min == null ? data.rh : data.min, data.rh)) + ' %',
+             hiText: T('Max') + ' ' + Math.round(Math.max(data.max == null ? data.rh : data.max, data.rh)) + ' %' },
+      spark: { series: 'outHumidHourly', bands: ZONES, now: data.rh }
+    });
+  }
+  function getJson(u){
+    return fetch(u + '?_=' + Date.now(), { cache: 'no-store' }).then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+  function refresh(){
+    Promise.allSettled([getJson(LOOP_JSON_URL), getJson(ARCHIVE_JSON_URL)]).then(function(r){
+      var loop = r[0].status === 'fulfilled' ? r[0].value : null;
+      var arch = r[1].status === 'fulfilled' ? r[1].value : {};
+      var o = (loop && loop.observations) || {}, h = arch.humid || {};
+      data = {
+        rh: num(o.outHumidity) != null ? num(o.outHumidity) : num(h.current),
+        wet: num(o.wetbulbTemp),
+        max: num(h.day_max), maxTime: num(h.day_maxtime),
+        min: num(h.day_min), minTime: num(h.day_mintime),
+        trend: num(h.trend),
+        vpd: num(o.vpd) != null ? num(o.vpd) : num((arch.vpd || {}).current),
+        et: num((arch.et || {}).day)
+      };
+      update(true);
+      setStatus(!!loop && r[1].status === 'fulfilled');
+    }).catch(function(e){ console.warn('cardHygrometer: refresh failed —', e.message); setStatus(false); });
+  }
+
+  window.addEventListener('unitsystemchange', function(e){ if (e.detail && e.detail.config){ units = e.detail.config; update(false); } });
+  window.addEventListener('i18nready', function(){ applyLabels(); update(false); });
+  window.addEventListener('themechange', function(){ if ((A.isDark() ? 'dark' : 'light') !== shownTheme) drawDial(); });
+
+  drawDial();
+  refresh();
+  if (window.DivumWXData && window.DivumWXData.live) window.DivumWXData.live(refresh, POLL_MS);
+  else setInterval(refresh, POLL_MS);
+})();
+} catch (e) {
+  console.error("cardsBundle: cardHygrometer.js failed:", e);
+}
 /* ===== cardEarthDaylight.js ===== */
 try {
 /*

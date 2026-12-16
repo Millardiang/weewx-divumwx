@@ -1,5 +1,40 @@
 ## Unreleased — for 3.3.0
 
+### Pyranometer and UV Meter cards (new, beside the Solar Radiation and UV Index cards)
+- `cardPyranometer` and `cardUvMeter` (`cardSunDials.js`, `cardsBundleNew.js`
+  1.38.0): the Solar Radiation and UV Index cards as instrument dials, in
+  the style of the Aneroid Barometer and Hygrometer (brass bezel, enamel
+  face, a blued-steel needle that swings to each reading), engraved in
+  English. Each has its card's colour bands under the scale, today's
+  highest reading as a mark on the rim, and the reading in a window on the
+  dial; beside it, its card's six figures.
+  - Pyranometer: 0 to 1400 W/m², numbered every 200.
+  - UV Meter: UV index 0 to 12, numbered every 1, with the risk levels
+    engraved over their bands (LOW, MODERATE, HIGH, VERY HIGH, EXTREME, at
+    the UV Index card's 3, 6, 8 and 10).
+- Clicking opens the Solar & UV charts; minimal mode shows the reading.
+- `install.py`: each dial follows its card (`DIVUMWX_COMPANION_CARDS`). It
+  is added once, just after its card, when that card is on, on a new
+  install or an upgrade, or on a later run once the card is turned on;
+  removed by hand, it stays removed.
+- `lang/*.conf`: "Pyranometer" and "UV Meter" in all 32.
+
+### Hygrometer card (new, beside the Humidity card for now)
+- `cardHygrometer` (`cardsBundleNew.js` 1.38.0): the humidity as a
+  traditional dial hygrometer, in the style of the Aneroid Barometer card
+  (brass bezel, enamel face, blued-steel needle that swings to each new
+  reading), engraved in English like the barometer: 0 to 100 % in steps of
+  1, numbered every 10, the zones **DRY**, **COMFORTABLE** and **HUMID**
+  (the Humidity card's 30 % and 70 %) over a red, green and blue band,
+  today's high and low marks, and the reading in a window on the dial.
+- Beside it, the Humidity card's figures and the **wet bulb** temperature
+  (loop.json's `wetbulbTemp`, in °C or °F): Wet Bulb, Max and Min with
+  their times, Zone, Vapour P D, Evapo T and Trend. Clicking opens the
+  Humidity card's charts; minimal mode shows the humidity and wet bulb.
+- `lang/*.conf`: "Wet Bulb" and "Hygrometer" in all 32.
+- The installer adds the card to `enabled_cards` once on an upgrade, as it
+  did the Aneroid Barometer; a new install gets it with the automatic cards.
+
 ### Wind Instrument card (new, for a mechanical wind sensor)
 - `cardWindInstrument` (`cardsBundleNew.js` 1.37.0): the Anemometer and Wind
   Compass in one card, in the style of the Aneroid Barometer card. A

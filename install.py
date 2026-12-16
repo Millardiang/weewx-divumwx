@@ -2216,7 +2216,7 @@ DIVUMWX_MANDATORY_CARDS = [
 DIVUMWX_NO_SENSOR_OPTIONAL_CARDS = [
     'cardEarthDaylight', 'cardSolarDial', 'cardGeocentric', 'cardMoonPhase',
     'cardPollen', 'cardGreenhouseGas', 'cardEarthquake', 'cardWindyRadar',
-    'cardAneroid',
+    'cardAneroid', 'cardHygrometer',
 ]
 
 # Automatic cards added in a release after an install's card list was first
@@ -2228,6 +2228,7 @@ DIVUMWX_NO_SENSOR_OPTIONAL_CARDS = [
 DIVUMWX_NEW_DEFAULT_CARDS = [
     'cardWindyRadar',   # 2.0.0
     'cardAneroid',      # 3.2.0: the Aneroid Barometer, beside the Barometer card for now
+    'cardHygrometer',   # 3.3.0: the Hygrometer, beside the Humidity card for now
 ]
 
 DIVUMWX_RAIN_CARD_CHOICES = {
@@ -2284,6 +2285,15 @@ DIVUMWX_OPTIONAL_CARDS_ORDER = [
     'cardSolarRadiation', 'cardUvIndex', 'cardIndoorTemp', 'cardEcowittBatteries', 'cardLightning',
     'cardAirquality', 'cardVapourPressureDeficit', 'cardEvapoTranspiration', 'cardWebcam',
     'cardStationImage', 'cardSolarEnergy', 'cardSolarEnergyFlow', 'cardSoil',
+]
+
+# Instrument dials that go with an optional card: each is added once, just
+# after its card, when that card is on (on a first install or an upgrade,
+# or a later run once the card is turned on); removed by hand, it stays
+# removed. Recorded in [DivumWXCards] default_cards_added.
+DIVUMWX_COMPANION_CARDS = [
+    ('cardPyranometer', 'cardSolarRadiation'),   # 3.3.0
+    ('cardUvMeter', 'cardUvIndex'),              # 3.3.0
 ]
 
 # Optional cards added in a release after an install's card list was first
@@ -2693,7 +2703,7 @@ def ask_solar_cards_once(cfg, ask):
 DIVUMWX_LIGHTNING_CARDS = {'other': 'cardLightning', 'boltek': 'cardBoltekLightning'}
 DIVUMWX_BOLTEK_QUESTION = "Is your lightning detector a Boltek (NexStorm)? (y/n) "
 
-DIVUMWX_CARD_TARGET_TOTAL = 36  # theoretical max (8 mandatory + 9 automatic + 2 rain "both" + 2 wind "both" + 2 wind pictures (mechanical, piezo) + 13 optional) -- every optional card now always gets asked about
+DIVUMWX_CARD_TARGET_TOTAL = 39  # theoretical max (8 mandatory + 10 automatic + 2 solar/UV dials + 2 rain "both" + 2 wind "both" + 2 wind pictures (mechanical, piezo) + 13 optional) -- every optional card now always gets asked about
 
 DIVUMWX_WEBCAM_DEFAULT_TITLE = 'Webcam'
 DIVUMWX_WEBCAM_DEFAULT_IMAGE = 'img/picam.jpg'
@@ -2765,6 +2775,9 @@ def compute_enabled_cards(rain_choice, optional_selected, wind_choice=None):
             cards.append(DIVUMWX_LIGHTNING_CARDS['boltek'])   # Boltek card in the lightning slot
         elif c in selected_set:
             cards.append(c)
+    for card, base in DIVUMWX_COMPANION_CARDS:
+        if base in cards and card not in cards:
+            cards.insert(cards.index(base) + 1, card)
     return cards, len(cards)
 
 
@@ -3196,6 +3209,31 @@ def ask_soil_channels_once(cfg, prompt, printer, detected=None):
     if any(names):
         dc['soil_names'] = [n or 'Channel %d' % c for c, n in zip(chans, names)]
     return chans
+
+
+def apply_companion_cards(cfg):
+    """Add each DIVUMWX_COMPANION_CARDS dial just after its card, once, if
+    that card is in enabled_cards (see DIVUMWX_COMPANION_CARDS). Safe to
+    call every run. Returns the cards added."""
+    dc = cfg.get('DivumWXCards')
+    if not dc or not dc.get('enabled_cards'):
+        return []
+    cards = dc['enabled_cards']
+    cards = [cards] if isinstance(cards, str) else list(cards)
+    offered = dc.get('default_cards_added', [])
+    offered = ([offered] if offered else []) if isinstance(offered, str) else list(offered)
+    added = []
+    for card, base in DIVUMWX_COMPANION_CARDS:
+        if card in offered or base not in cards:
+            continue          # already offered, or its card is off: wait for it
+        offered.append(card)
+        if card not in cards:
+            cards.insert(cards.index(base) + 1, card)
+            added.append(card)
+    dc['enabled_cards'] = cards
+    if offered:
+        dc['default_cards_added'] = offered
+    return added
 
 
 def apply_new_default_cards(cfg):
@@ -5235,6 +5273,8 @@ class DivumwxInstaller(ExtensionInstaller):
         # only records that the new cards were already included.
         for card in apply_new_default_cards(cfg):
             printer.out(f"Added the new default card {card} to [DivumWXCards] enabled_cards.", level=1)
+        for card in apply_companion_cards(cfg):
+            printer.out(f"Added the new card {card} beside its card in [DivumWXCards] enabled_cards.", level=1)
 
         # Wind sensor(s): asked once on an upgrade from before the question
         # (a first install answered it above); every run, the answer decides
