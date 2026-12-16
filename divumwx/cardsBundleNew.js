@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.36.0
+# cardsBundleNew.js version 1.36.1
+#  1.36.1: Forecast card 2.0.1: summary and condition in the accent colour.
 #  1.36.0: Forecast card 2.0.0: one day at a time (1 2 3), with a summary.
 #  1.35.1: Aneroid Barometer card: smaller dial, no maker's name.
 #  1.35.0: Aneroid Barometer card (cardAneroid.js), beside the Barometer card.
@@ -3285,7 +3286,9 @@ try {
 try {
 /*
 ##############################################################################################
-# cardForecast.js version 2.0.0
+# cardForecast.js version 2.0.1
+#  2.0.1: the summary and the condition are in the theme's accent colour;
+#         Morning:, Afternoon: and Evening: in the ordinary text colour.
 #  2.0.0: one day at a time, chosen with 1 2 3 in the title bar (Today,
 #         Tomorrow, and the third day by name). The standard 60:40 layout: the
 #         picture on the left (weather icon, high and low, precipitation and
@@ -3426,7 +3429,7 @@ try {
   topText.style.cssText = 'display:flex;flex-direction:column;gap:2px;min-width:0;';
   var condEl = document.createElement('div');
   condEl.className = 'fc-cond';
-  condEl.style.cssText = 'font-size:10px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;';
+  condEl.style.cssText = 'font-size:10px;line-height:1.2;color:var(--bw-accent);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;';
   var tempsEl = document.createElement('div');
   tempsEl.className = 'fc-temps';
   tempsEl.style.cssText = 'font-family:"IBM Plex Mono", ui-monospace, monospace;color:var(--bw-accent);white-space:nowrap;';
@@ -3445,7 +3448,7 @@ try {
   var summaryEl = document.createElement('div');
   summaryEl.className = 'fc-summary';
   summaryEl.setAttribute('dir', 'auto');
-  summaryEl.style.cssText = 'font-size:9px;line-height:1.38;max-height:100%;overflow:hidden;';
+  summaryEl.style.cssText = 'font-size:9px;line-height:1.38;max-height:100%;overflow:hidden;color:var(--bw-accent);';
   rightPane.appendChild(summaryEl);
 
   var cardLink = document.createElement('a');
@@ -3593,7 +3596,7 @@ try {
     if (parts.length){
       var same = parts.every(function(x){ return x.c.k === parts[0].c.k; });
       if (same) out.push(F('{cond} for most of the day.', { cond: parts[0].c.label }));
-      else parts.forEach(function(x){ out.push(F(x.p.name + ': {cond}.', { cond: x.c.label })); });
+      else parts.forEach(function(x){ out.push({ text: F(x.p.name + ': {cond}.', { cond: x.c.label }), part: true }); });
     }
     // temperatures, and against the day before
     if (day.tmin != null && day.tmax != null)
@@ -3641,9 +3644,28 @@ try {
     if (fogBy[0].n >= 2 && !fogSaid) out.push(F('Fog possible {when}.', { when: T(fogBy[0].p.when) }));
     if (day.tmin != null && day.tmin <= 1) out.push(T('Frost possible.'));
     if (day.uv != null && day.uv >= 6) out.push(T('High UV around midday.'));
+    return out;
+  }
+  // The summary in the theme's accent colour, like the values on the left, with
+  // "Morning:", "Afternoon:" and "Evening:" (up to the colon, in any language)
+  // in the ordinary text colour, like the labels.
+  function showSummary(sentences){
     // Chinese and Japanese sentences run on without a space
     var lang = DivumWXI18N.getLanguage ? DivumWXI18N.getLanguage() : 'en';
-    return out.join(/^(cn|ja)$/.test(lang) ? '' : ' ');
+    var sep = /^(cn|ja)$/.test(lang) ? '' : ' ';
+    summaryEl.textContent = '';
+    sentences.forEach(function(x, i){
+      if (i) summaryEl.appendChild(document.createTextNode(sep));
+      var text = typeof x === 'string' ? x : x.text;
+      var m = x.part ? /^([^:：]*[:：])([\s\S]*)$/.exec(text) : null;
+      if (m){
+        var lab = document.createElement('span');
+        lab.className = 'fc-part';
+        lab.style.cssText = 'color:var(--bs-body-color);';
+        lab.textContent = m[1];
+        summaryEl.append(lab, document.createTextNode(m[2]));
+      } else summaryEl.appendChild(document.createTextNode(text));
+    });
   }
 
   // ---- drawing ----
@@ -3697,7 +3719,7 @@ try {
     rows.innerHTML = html;
 
     // the summary; a smaller type if a long one would not fit
-    summaryEl.textContent = summary(day, prev);
+    showSummary(summary(day, prev));
     var sizes = [9, 8.5, 8, 7.5];
     for (var s = 0; s < sizes.length; s++){
       summaryEl.style.fontSize = sizes[s] + 'px';
