@@ -1,4 +1,17 @@
-## Unreleased — for 3.2.0
+## 3.2.0 — 16 December 2026
+
+### Version 3.2.0
+- `DIVUMWX_VERSION` is now `3.2.0` (release tag `ver.3.2.0`); the dashboard
+  footer, the `divumwf.html` badge, the README title and the install guide
+  say 3.2.0, and the guide's download links point at `ver.3.2.0`.
+- A minor release: new, backward-compatible features and one fix since
+  3.1.0, below: the barometer page, the Aneroid Barometer card, and the
+  dashboard's dragged card order, which is now kept.
+- **Run the full installer, not only the update package, to see the Aneroid
+  Barometer card:** the installer adds it to `enabled_cards` (once, on an
+  upgrade), and an update package never changes weewx.conf. Or add
+  `cardAneroid` to `enabled_cards` under `[DivumWXCards]` by hand. Nothing
+  else needs the installer; there are no new weewx.conf settings.
 
 ### Barometer page (new)
 - `barometer.html`: a traditional aneroid barometer, drawn with D3 and
