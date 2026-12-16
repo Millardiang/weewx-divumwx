@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# aneroidDial.js version 1.0.1
+# aneroidDial.js version 1.0.2
+#  1.0.2: palette() is shared, for the Wind Instrument card's dial.
 #  1.0.1: the compact dial (card) has no maker's name.
 #  The aneroid barometer dial, drawn with D3: brass bezel, enamel face, the
 #  dashboard's pressure unit on the outer scale and a second unit inside it,
@@ -330,6 +331,6 @@ function create(svgNode, opts){
 window.DivumWXAneroid = {
   create: create,
   HPA_TO: HPA_TO, UNIT: UNIT, MODES: MODES, WORDS: WORDS,
-  unitKey: unitKey, toHpa: toHpa, altimeterFrom: altimeterFrom, shiftFor: shiftFor, isDark: isDark
+  unitKey: unitKey, toHpa: toHpa, altimeterFrom: altimeterFrom, shiftFor: shiftFor, isDark: isDark, palette: palette
 };
 })();

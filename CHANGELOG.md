@@ -1,5 +1,52 @@
 ## Unreleased — for 3.3.0
 
+### Wind Instrument card (new, for a mechanical wind sensor)
+- `cardWindInstrument` (`cardsBundleNew.js` 1.37.0): the Anemometer and Wind
+  Compass in one card, in the style of the Aneroid Barometer card. A
+  brass-bezelled compass dial with N (in red), E, S and W, a degree scale
+  numbered every 30° and a faint compass rose; in its centre, a bird's-eye
+  view of a **weather vane** that swings to the wind's bearing on a damped
+  spring (it overshoots and settles, and wanders a little in gusts) and a
+  **three-cup anemometer** that turns with the wind speed: about one turn a
+  second at 5 m/s, at most four, easing between readings, flickering
+  between the mean and the gust, and stopping in a calm. Nothing moves when
+  the device asks for reduced motion, and the animation pauses while the
+  card is off screen or the tab is hidden.
+- For a **mechanical** wind sensor only, since spinning cups mean nothing for
+  a piezo one: with `wind_sensor = both` it shows the mechanical sensor (the
+  second set of wind fields), with `mechanical` the standard ones, and with
+  `piezo` it is not added and stays hidden.
+- Beside the dial: speed, gust, direction (compass point and degrees),
+  Beaufort force and name, today's highest gust with its time, and today's
+  wind run (miles with mph or knots, otherwise km). Clicking
+  opens the same charts as the mechanical sensor's Wind Compass card;
+  minimal mode shows the speed.
+- `aneroidDial.js` 1.0.2 shares its colours (the card's dial matches the
+  barometer's in light and dark). `lang/*.conf`: "Direction" in all 32.
+- The installer adds the card to `enabled_cards` once, after the wind compass
+  cards, when `wind_sensor` is `mechanical` or `both` (from the wind sensor
+  answer, on a new install or an upgrade); removed by hand, it stays
+  removed. With `piezo` it takes the card out.
+
+
+### Piezo Wind card (new, for a piezo wind sensor)
+- `cardWindPiezo` (`cardsBundleNew.js` 1.37.0): the Wind Instrument's
+  counterpart for a piezo (ultrasonic) sensor such as the WS90. The Piezo
+  Precipitation card's drawing of the sensor, without its gauge cylinder and
+  scale and drawn larger to fill the picture, with the **wind's direction**
+  (compass point and degrees) on its head where the rain total was. **Wind
+  blows through the gap** between the head and the body, behind the spacer
+  posts: streaks ending in a curl, as the Meteocons wind icon draws them
+  (curling up and down in turn), whose speed, length and curls follow the wind speed (with a
+  flicker between the mean and the gust), fewer as it drops, none in a
+  calm. Still for reduced motion; paused off screen.
+- For a **piezo** sensor only: shown for `wind_sensor` `piezo` or `both`
+  (WeeWX's standard wind fields), hidden for `mechanical`. Beside the
+  drawing, as on the Wind Instrument: speed, gust, direction, Beaufort force,
+  today's highest gust and wind run; clicking opens the Wind Compass card's charts.
+- The installer adds it once, after the wind compass cards (after the Wind
+  Instrument with `both`), for `piezo` or `both`, and takes it out for
+  `mechanical`; removed by hand, it stays removed.
 ### Forecast card: one day at a time, with a summary
 - `cardForecast.js` 2.0.0 (`cardsBundleNew.js` 1.36.0). **1 2 3** in the
   title bar choose Today, Tomorrow and the day after (by name); the title

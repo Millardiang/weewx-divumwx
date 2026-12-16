@@ -1,6 +1,8 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.36.1
+# cardsBundleNew.js version 1.37.0
+#  1.37.0: Wind Instrument card (cardWindInstrument.js, mechanical sensor) and
+#          Piezo Wind card (cardWindPiezo.js, piezo sensor).
 #  1.36.1: Forecast card 2.0.1: summary and condition in the accent colour.
 #  1.36.0: Forecast card 2.0.0: one day at a time (1 2 3), with a summary.
 #  1.35.1: Aneroid Barometer card: smaller dial, no maker's name.
@@ -4843,6 +4845,775 @@ try {
   console.error("cardsBundle: cardWindCompass.js failed:", e);
 }
 
+/* ===== cardWindInstrument.js ===== */
+try {
+/*
+##############################################################################################
+# cardWindInstrument.js version 1.0.0
+#  Wind Instrument: the Anemometer and Wind Compass in one card, in the style of
+#  the Aneroid Barometer card. A brass-bezelled compass dial (N, E, S, W and a
+#  degree scale) with, in its centre, a bird's-eye view of a weather vane that
+#  swings to the wind and a three-cup anemometer that spins with the wind speed.
+#  For a mechanical sensor only (spinning cups mean nothing for a piezo one):
+#  with wind_sensor = both it shows the mechanical sensor (the second set of
+#  wind fields), with mechanical the standard fields, and with piezo the
+#  card stays hidden. Beside the dial: speed, gust, direction, Beaufort force
+#  and today's highest gust and wind run.
+#  Copyright (C) 2026 Ian Millard
+#  GPLv3
+##############################################################################################
+*/
+
+// ===================== cardWindInstrument.js =====================
+(function(){
+  var mount = document.getElementById('windInstrumentCard37');
+  if (!mount || !window.d3 || !window.DivumWXAneroid) return;
+  var A = window.DivumWXAneroid;
+  var T = function(s){ return DivumWXI18N.t(s); };
+  var LOOP_JSON_URL = './jsondata/loop.json', ARCHIVE_JSON_URL = './jsondata/archive.json';
+  var POLL_MS = 30 * 1000;
+  var C = 300;
+  var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function stationParts(date){
+    var parts = {};
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: StationTime.getTZ(), hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    }).formatToParts(date).forEach(function(p){ parts[p.type] = p.value; });
+    return parts;
+  }
+  function timeLabelFor(ms){ if (!ms) return '—'; var p = stationParts(new Date(ms)); return p.hour + ':' + p.minute; }
+
+  // ---- units (loop.json and archive.json wind are m/s) ----
+  var units = loadUnits();
+  function loadUnits(){
+    try { var key = localStorage.getItem('dashboardUnitSystem') || 'uk';
+          if (typeof SYSTEMS !== 'undefined' && SYSTEMS[key]) return SYSTEMS[key]; } catch (e) {}
+    return { wind: 'mph' };
+  }
+  var UNIT_LABEL = { mph: 'mph', kmh: 'km/h', kt: 'kt', ms: 'm/s', bf: 'Bft' };
+  function unitLabel(){ return UNIT_LABEL[units.wind] || 'km/h'; }
+  function windNum(ms){
+    switch (units.wind) {
+      case 'mph': return (ms / 0.44704).toFixed(1);
+      case 'kmh': return (ms * 3.6).toFixed(1);
+      case 'kt':  return (ms / 0.514444).toFixed(1);
+      case 'ms':  return ms.toFixed(1);
+      case 'bf':  return String(beaufort(ms).force);
+      default:    return (ms * 3.6).toFixed(1);
+    }
+  }
+  function windLabel(ms){ return windNum(ms) + ' ' + unitLabel(); }
+  var COMPASS_16 = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  function compass(deg){ return T(COMPASS_16[Math.floor(((deg % 360) + 360) % 360 / 22.5 + 0.5) % 16]); }
+  function pad3(d){ d = Math.round(((d % 360) + 360) % 360); return (d < 10 ? '00' : d < 100 ? '0' : '') + d; }
+
+  // ---- the mechanical sensor (as the Anemometer and Wind Compass cards) ----
+  // meta.wind_sensor: "mechanical" or "piezo" for one sensor in WeeWX's
+  // standard fields; "both" for piezo there and mechanical in the *2 fields.
+  var windSensor = null;
+  var setN = 1;      // 2 with wind_sensor = both
+
+  // ---- card frame ----
+  mount.innerHTML = '';
+  mount.style.position = 'relative';
+  mount.style.display = 'flex';
+  mount.style.flexDirection = 'column';
+  mount.style.borderBottom = '0';
+
+  var titleBar = document.createElement('div');
+  titleBar.style.cssText = 'position:absolute;top:-20px;left:0;right:0;height:20px;box-sizing:border-box;display:flex;' +
+    'align-items:center;justify-content:space-between;gap:8px;padding:0 14px;font-size:9px;color:var(--bs-body-color);background:transparent;';
+  var titleLabel = document.createElement('span');
+  titleLabel.className = 'wi-title';
+  titleLabel.style.cssText = 'font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+  var statusWrap = document.createElement('span');
+  statusWrap.style.cssText = 'display:flex;align-items:center;gap:4px;flex-shrink:0;opacity:.85;';
+  var statusDot = document.createElement('span');
+  statusDot.style.cssText = 'width:6px;height:6px;border-radius:50%;background:#999;flex-shrink:0;';
+  var statusTime = document.createElement('span');
+  statusWrap.append(statusDot, statusTime);
+  titleBar.append(titleLabel, statusWrap);
+  mount.appendChild(titleBar);
+  function setStatus(ok){
+    statusDot.style.background = ok ? '#2ecc71' : '#e74c3c';
+    var p = stationParts(new Date());
+    statusTime.textContent = p.hour + ':' + p.minute + ':' + p.second;
+  }
+  var contentWrap = document.createElement('div');
+  contentWrap.style.cssText = 'height:175px;width:100%;box-sizing:border-box;overflow:hidden;display:flex;align-items:stretch;';
+  mount.appendChild(contentWrap);
+  var divider = document.createElement('div');
+  divider.style.cssText = 'position:absolute;left:60%;top:6px;bottom:6px;width:1px;background:var(--bs-border-color);pointer-events:none;';
+  mount.appendChild(divider);
+  var leftPane = document.createElement('div');
+  leftPane.style.cssText = 'flex:0 0 60%;width:60%;height:175px;box-sizing:border-box;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:4px;';
+  contentWrap.appendChild(leftPane);
+  var svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svgEl.setAttribute('width', '148'); svgEl.setAttribute('height', '148');
+  svgEl.setAttribute('viewBox', '0 0 600 600');
+  svgEl.setAttribute('role', 'img');
+  svgEl.style.display = 'block';
+  leftPane.appendChild(svgEl);
+  var svg = d3.select(svgEl).style('font-family', "'Cormorant Garamond', Georgia, 'Times New Roman', serif");
+  var mmHero = window.DivumWXMinimal ? DivumWXMinimal.attach(mount, leftPane) : null;
+
+  var rightPane = document.createElement('div');
+  rightPane.style.cssText = 'flex:0 0 40%;width:40%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:0 10px 0 14px;';
+  contentWrap.appendChild(rightPane);
+  var hero = document.createElement('div');
+  hero.style.cssText = 'display:flex;align-items:baseline;gap:4px;padding:0 0 4px;border-bottom:1px solid var(--bs-border-color);white-space:nowrap;overflow:hidden;';
+  var heroValue = document.createElement('span');
+  heroValue.className = 'wi-value';
+  heroValue.style.cssText = 'font-family:"IBM Plex Mono", ui-monospace, monospace;font-size:17px;color:var(--bw-accent);';
+  var heroUnit = document.createElement('span');
+  heroUnit.style.cssText = 'font-size:8px;opacity:.8;';
+  hero.append(heroValue, heroUnit);
+  rightPane.appendChild(hero);
+  var rowLabels = [];
+  function addRow(label){
+    var row = document.createElement('div');
+    row.style.cssText = 'display:flex;flex-direction:column;gap:0;padding:2px 0;border-bottom:1px solid var(--bs-border-color);';
+    var l = document.createElement('span');
+    l.style.cssText = 'font-size:7px;font-variant-caps:small-caps;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;' +
+      'letter-spacing:.06em;color:var(--bs-body-color);opacity:.85;';
+    rowLabels.push([l, label]);
+    var v = document.createElement('span');
+    v.className = 'wi-row';
+    v.style.cssText = 'font-size:9.5px;font-family:"IBM Plex Mono", ui-monospace, monospace;color:var(--bw-accent);' +
+      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;width:100%;';
+    row.append(l, v);
+    rightPane.appendChild(row);
+    return v;
+  }
+  var gustText = addRow('Gust');
+  var dirText = addRow('Direction');
+  var bftText = addRow('Beaufort');
+  var maxText = addRow('Max Gust');
+  var runText = addRow('Wind Run');
+  runText.parentElement.style.borderBottom = 'none';
+  function applyLabels(){ rowLabels.forEach(function(r){ DivumWXI18N.applyLabel(r[0], r[1]); }); }
+  applyLabels();
+
+  var cardLink = document.createElement('a');
+  cardLink.className = 'card-whole-link';
+  cardLink.setAttribute('data-modal', 'Wind');
+  cardLink.setAttribute('data-open', 'expand');
+  cardLink.setAttribute('data-type', 'iframe');
+  cardLink.setAttribute('data-modal-width', '1400px');
+  cardLink.setAttribute('data-modal-height', '700px');
+  cardLink.style.cssText = 'position:absolute;top:-20px;left:0;right:0;bottom:0;display:block;';
+  mount.appendChild(cardLink);
+  // the same charts as the Wind Compass card of the sensor shown
+  function setLink(){
+    var chart = setN === 2 ? 'wind2' : 'wind';
+    cardLink.href = 'charts-d3.html?type=' + chart + '&embed=1';
+    cardLink.setAttribute('data-url', 'charts-d3.html?type=' + chart + '&embed=1');
+    DivumWXI18N.applyAttr(cardLink, 'data-title', setN === 2 ? 'Mechanical Wind & Gust' : 'Wind & Gust Chart & Records');
+    if (setN === 1){
+      cardLink.setAttribute('data-expand-title-key', 'Wind Rose');
+      cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=windrose&embed=1&compact=1');
+    } else {
+      cardLink.removeAttribute('data-expand-title-key');
+      cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=wind2&embed=1&compact=1');
+    }
+  }
+
+  // ---- the dial ----
+  function pol(r, deg){ var a = (deg - 90) * Math.PI / 180; return [C + r * Math.cos(a), C + r * Math.sin(a)]; }
+  function upright(deg){ return (deg > 95 && deg < 265) ? deg + 180 : deg; }
+  var vaneG = null, rotorG = null, blurC = null, shownTheme = null;
+  var id = 'wi' + Math.random().toString(36).slice(2, 7) + '-';
+  var url = function(n){ return 'url(#' + id + n + ')'; };
+
+  function drawDial(){
+    var p = A.palette();
+    shownTheme = A.isDark() ? 'dark' : 'light';
+    svg.selectAll('*').remove();
+    var d = svg.append('defs');
+    function grad(type, name, stops, attrs){
+      var g = d.append(type).attr('id', id + name);
+      Object.keys(attrs || {}).forEach(function(k){ g.attr(k, attrs[k]); });
+      stops.forEach(function(s){ g.append('stop').attr('offset', s[0]).attr('stop-color', s[1]).attr('stop-opacity', s[2] == null ? 1 : s[2]); });
+    }
+    grad('linearGradient', 'bzl', [['0%', p.brass0], ['45%', p.brass1], ['70%', p.brass2], ['100%', p.brass0]], { x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
+    grad('linearGradient', 'bzlIn', [['0%', p.brass2], ['50%', p.brass1], ['100%', p.brass0]], { x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
+    grad('radialGradient', 'face', [['0%', p.face0], ['78%', p.face0], ['100%', p.face1]], {});
+    grad('radialGradient', 'boss', [['0%', p.brass0], ['60%', p.brass1], ['100%', p.brass2]], { cx: '38%', cy: '35%', r: '70%' });
+    grad('linearGradient', 'steel', [['0%', p.steel0], ['100%', p.steel1]], { x1: '0%', y1: '0%', x2: '100%', y2: '0%' });
+    grad('linearGradient', 'brass', [['0%', p.brass0], ['100%', p.brass2]], { x1: '0%', y1: '0%', x2: '100%', y2: '100%' });
+    grad('radialGradient', 'cup', [['0%', p.brass2], ['55%', p.brass1], ['100%', p.brass0]], { cx: '50%', cy: '50%', r: '60%' });
+    grad('linearGradient', 'glass', [['0%', '#fff', p.glass], ['55%', '#fff', 0]], { x1: '15%', y1: '5%', x2: '60%', y2: '70%' });
+    var sh = d.append('filter').attr('id', id + 'sh').attr('x', '-50%').attr('y', '-50%').attr('width', '200%').attr('height', '200%');
+    sh.append('feDropShadow').attr('dx', 4).attr('dy', 6).attr('stdDeviation', 3).attr('flood-color', '#000').attr('flood-opacity', .35);
+
+    // bezel and face, as the Aneroid Barometer
+    svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 296).attr('fill', url('bzl'));
+    svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 284).attr('fill', 'none').attr('stroke', p.brass2).attr('stroke-width', 1.2).attr('opacity', .6);
+    svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 272).attr('fill', url('bzlIn'));
+    svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 264).attr('fill', url('face'));
+    svg.append('circle').attr('cx', C).attr('cy', C).attr('r', 263).attr('fill', 'none').attr('stroke', '#000').attr('stroke-opacity', .25).attr('stroke-width', 2);
+
+    var g = svg.append('g');
+    // a faint compass rose behind the instruments
+    var rose = g.append('g').attr('opacity', .13);
+    [0, 90, 180, 270].forEach(function(a){
+      rose.append('path').attr('d', 'M300,135 L318,282 L300,300 Z').attr('fill', p.ink).attr('transform', 'rotate(' + a + ',300,300)');
+      rose.append('path').attr('d', 'M300,135 L282,282 L300,300 Z').attr('fill', p.inkSoft).attr('transform', 'rotate(' + a + ',300,300)');
+    });
+    [45, 135, 225, 315].forEach(function(a){
+      rose.append('path').attr('d', 'M300,190 L311,289 L300,300 Z').attr('fill', p.ink).attr('transform', 'rotate(' + a + ',300,300)');
+      rose.append('path').attr('d', 'M300,190 L289,289 L300,300 Z').attr('fill', p.inkSoft).attr('transform', 'rotate(' + a + ',300,300)');
+    });
+    // degree scale: every 5°, longer every 10° and 30°
+    g.append('circle').attr('cx', C).attr('cy', C).attr('r', 250).attr('fill', 'none').attr('stroke', p.ink).attr('stroke-width', 2);
+    g.append('circle').attr('cx', C).attr('cy', C).attr('r', 226).attr('fill', 'none').attr('stroke', p.ink).attr('stroke-width', 1.4);
+    for (var deg = 0; deg < 360; deg += 5){
+      var len = deg % 30 === 0 ? 28 : deg % 10 === 0 ? 18 : 10, a1 = pol(250, deg), a2 = pol(250 - len, deg);
+      g.append('line').attr('x1', a1[0]).attr('y1', a1[1]).attr('x2', a2[0]).attr('y2', a2[1])
+        .attr('stroke', deg === 0 ? p.red : p.ink).attr('stroke-width', deg % 30 === 0 ? 3.6 : deg % 10 === 0 ? 2.2 : 1.3);
+    }
+    // degree numbers at 30° steps, and the cardinal points
+    [30, 60, 120, 150, 210, 240, 300, 330].forEach(function(deg){
+      var pt = pol(201, deg);
+      g.append('text').attr('x', pt[0]).attr('y', pt[1]).attr('text-anchor', 'middle').attr('dominant-baseline', 'central')
+        .attr('transform', 'rotate(' + upright(deg) + ',' + pt[0] + ',' + pt[1] + ')')
+        .attr('font-size', 30).attr('font-weight', 700).attr('fill', p.ink).text(deg);
+    });
+    [['N', 0], ['E', 90], ['S', 180], ['W', 270]].forEach(function(c){
+      var pt = pol(198, c[1]);
+      g.append('text').attr('x', pt[0]).attr('y', pt[1]).attr('text-anchor', 'middle').attr('dominant-baseline', 'central')
+        .attr('font-size', 50).attr('font-weight', 700).attr('fill', c[0] === 'N' ? p.red : p.ink).text(c[0]);
+    });
+
+    // the weather vane, seen from above: its arrow points into the wind,
+    // at the bearing the wind blows from (as the Wind Compass card's arrows)
+    vaneG = svg.append('g').attr('filter', url('sh'));
+    vaneG.append('rect').attr('x', -4).attr('y', -150).attr('width', 8).attr('height', 280).attr('rx', 3).attr('fill', url('steel'));
+    vaneG.append('path').attr('d', 'M0,-178 L22,-136 L7,-142 L7,-128 L-7,-128 L-7,-142 L-22,-136 Z').attr('fill', url('steel'));
+    vaneG.append('path').attr('d', 'M-6,82 L-44,152 L-34,168 L0,128 L34,168 L44,152 L6,82 Z')
+      .attr('fill', url('brass')).attr('stroke', p.brass2).attr('stroke-width', 1.2);
+    vaneG.append('line').attr('x1', 0).attr('y1', 92).attr('x2', 0).attr('y2', 160).attr('stroke', p.brass2).attr('stroke-width', 2);
+
+    // the three-cup anemometer on top, turning anticlockwise
+    rotorG = svg.append('g').attr('filter', url('sh'));
+    blurC = rotorG.append('circle').attr('r', 92).attr('fill', 'none').attr('stroke', p.brass1).attr('stroke-width', 34).attr('opacity', 0);
+    [0, 120, 240].forEach(function(a){
+      var arm = rotorG.append('g').attr('transform', 'rotate(' + a + ')');
+      arm.append('rect').attr('x', -4).attr('y', -92).attr('width', 8).attr('height', 92).attr('rx', 3).attr('fill', url('steel'));
+      // a cup from above: its open, hollow side faces back, against the turn
+      var cup = arm.append('g').attr('transform', 'translate(0,-92)');
+      cup.append('circle').attr('r', 31).attr('fill', url('brass')).attr('stroke', p.brass2).attr('stroke-width', 1.5);
+      cup.append('path').attr('d', 'M0,-25 A25,25 0 0 1 0,25 A12,25 0 0 0 0,-25 Z').attr('fill', url('cup')).attr('opacity', .9);
+    });
+    rotorG.append('circle').attr('r', 20).attr('fill', url('boss')).attr('stroke', p.brass2).attr('stroke-width', 1.2);
+    rotorG.append('circle').attr('r', 6).attr('fill', p.brass2);
+
+    // glass, with its reflection
+    svg.append('path').attr('pointer-events', 'none').attr('fill', url('glass'))
+      .attr('d', 'M' + (C - 250) + ',' + C + ' A250,250 0 0 1 ' + (C + 160) + ',' + (C - 192) + ' Q' + (C - 20) + ',' + (C - 120) + ' ' + (C - 250) + ',' + C + ' Z');
+    place();
+  }
+
+  // ---- motion ----
+  // The vane follows the wind's bearing on a damped spring (so it swings and
+  // settles), wandering a little with the gusts; the cups turn at a rate set
+  // by the wind speed, easing between readings and flickering between the
+  // mean and the gust.
+  var live = { speed: null, gust: null, dir: null };
+  var vane = { a: 0, v: 0, ready: false };
+  var rotor = { a: 0, w: 0 };
+  var noise = { v: 0, t: 0, d: 0 };
+  function place(){
+    if (vaneG) vaneG.attr('transform', 'translate(' + C + ',' + C + ') rotate(' + vane.a + ')');
+    if (rotorG) rotorG.attr('transform', 'translate(' + C + ',' + C + ') rotate(' + rotor.a + ')');
+    if (blurC) blurC.attr('opacity', Math.max(0, Math.min(.35, (Math.abs(rotor.w) - 500) / 2000)));
+  }
+  function shortest(from, to){ return ((to - from) % 360 + 540) % 360 - 180; }
+  var last = 0, raf = null, visible = true;
+  function frame(t){
+    raf = null;
+    var dt = last ? Math.min(.1, (t - last) / 1000) : 0;
+    last = t;
+    if (live.speed != null){
+      // a slow wander between 0 and 1, for gustiness
+      noise.t -= dt;
+      if (noise.t <= 0){ noise.d = Math.random(); noise.t = .6 + Math.random() * 1.4; }
+      noise.v += (noise.d - noise.v) * Math.min(1, dt * 1.5);
+      var spread = Math.max(0, (live.gust || live.speed) - live.speed);
+      var speed = live.speed + spread * noise.v * .8;
+      // about one turn a second at 5 m/s; at most four
+      var target = speed < .3 ? 0 : -Math.min(1440, speed * 72);
+      rotor.w += (target - rotor.w) * Math.min(1, dt * (target === 0 ? .6 : 1.2));
+      rotor.a = (rotor.a + rotor.w * dt) % 360;
+      if (live.dir != null && live.speed >= .3){
+        var aim = live.dir + (noise.v - .5) * Math.min(14, spread * 4);
+        var acc = shortest(vane.a, aim) * 14 - vane.v * 4.2;
+        vane.v += acc * dt;
+        vane.a += vane.v * dt;
+      }
+      place();
+    }
+    if (visible && !document.hidden && !REDUCED) raf = requestAnimationFrame(frame);
+  }
+  function run(){ if (!raf && visible && !document.hidden && !REDUCED){ last = 0; raf = requestAnimationFrame(frame); } }
+  document.addEventListener('visibilitychange', run);
+  if ('IntersectionObserver' in window)
+    new IntersectionObserver(function(es){ visible = es[0].isIntersecting; run(); }).observe(mount);
+
+  // ---- data ----
+  var data = null;
+  function num(x){ return typeof x === 'number' && isFinite(x) ? x : null; }
+  function readSet(n){
+    if (!data) return null;
+    var o = data.o, w = n === 2 ? data.w2 : data.w;
+    var r = n === 2 ? {
+      speed: num(o.windSpeed2), gust: num(o.windGust2), dir: num(o.windDir2),
+      gustMax: num(w.gust_max) != null ? num(w.gust_max) : num(o.daymaxwind2),
+      gustMaxTime: num(w.gust_max) != null ? num(w.gust_maxtime) : 0,
+      runKm: num(w.wind_run)
+    } : {
+      speed: num(o.windSpeed), gust: num(o.windGust), dir: num(o.windDir),
+      gustMax: num(w.gust_max), gustMaxTime: num(w.gust_maxtime),
+      runKm: num(w.wind_run)
+    };
+    return r;
+  }
+  function show(){
+    // a piezo sensor alone: no cups to turn, so no card
+    mount.style.display = windSensor === 'piezo' ? 'none' : '';
+    setN = windSensor === 'both' ? 2 : 1;
+    var v = readSet(setN);
+    titleLabel.textContent = T('Wind') + ' · ' + T('Mechanical') + ' (' + unitLabel() + ')';
+    setLink();
+    svgEl.setAttribute('aria-label', T('Wind'));
+    if (!v) return;
+    live.speed = v.speed == null ? 0 : v.speed;
+    live.gust = v.gust;
+    if (v.dir != null) live.dir = v.dir;           // WeeWX has no direction in a calm: keep the last
+    if (!vane.ready && live.dir != null){ vane.a = live.dir; vane.ready = true; }
+    if (REDUCED){ if (live.dir != null) vane.a = live.dir; place(); }
+    run();
+    heroValue.textContent = windNum(live.speed);
+    heroUnit.textContent = unitLabel();
+    gustText.textContent = v.gust == null ? '—' : windLabel(v.gust);
+    dirText.textContent = live.dir == null ? '—' : compass(live.dir) + ' · ' + pad3(live.dir) + '°';
+    var b = beaufort(live.speed);
+    bftText.textContent = b.force + ' · ' + T(b.label);
+    // today's wind run: archive.json's is in km; miles with mph or knots, as the Wind Compass card
+    runText.textContent = v.runKm == null ? '\u2014'
+      : (units.wind === 'mph' || units.wind === 'kt') ? (v.runKm * 0.621371).toFixed(1) + ' mi' : v.runKm.toFixed(1) + ' km';
+    maxText.textContent = v.gustMax == null ? '—' : windLabel(v.gustMax) + (v.gustMaxTime ? ' (' + timeLabelFor(v.gustMaxTime) + ')' : '');
+    if (mmHero) mmHero.update({
+      value: windNum(live.speed), unit: unitLabel(),
+      sub: dirText.textContent + ' · ' + T('Gust') + ' ' + gustText.textContent,
+      bar: { bands: DivumWXMinimal.scales.wind, lo: 0, hi: Math.max(v.gustMax || 0, v.gust || 0, live.speed), cur: live.speed,
+             loText: '0', hiText: T('Max Gust') + ' ' + windLabel(Math.max(v.gustMax || 0, v.gust || 0, live.speed)) }
+    });
+  }
+  function getJson(u){
+    return fetch(u + '?_=' + Date.now(), { cache: 'no-store' }).then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+  function refresh(){
+    Promise.allSettled([getJson(LOOP_JSON_URL), getJson(ARCHIVE_JSON_URL)]).then(function(r){
+      var loop = r[0].status === 'fulfilled' ? r[0].value : null;
+      var arch = r[1].status === 'fulfilled' ? r[1].value : {};
+      if (!loop){ setStatus(false); return; }
+      windSensor = (arch.meta && arch.meta.wind_sensor) || null;
+      data = { o: loop.observations || {}, w: arch.wind || {}, w2: arch.wind2 || {} };
+      show();
+      setStatus(r[1].status === 'fulfilled');
+    }).catch(function(e){ console.warn('cardWindInstrument: refresh failed —', e.message); setStatus(false); });
+  }
+
+  window.addEventListener('unitsystemchange', function(e){
+    if (e.detail && e.detail.config){ units = e.detail.config; show(); }
+  });
+  window.addEventListener('i18nready', function(){ applyLabels(); show(); });
+  window.addEventListener('themechange', function(){ if ((A.isDark() ? 'dark' : 'light') !== shownTheme) drawDial(); });
+
+  drawDial();
+  show();
+  refresh();
+  if (window.DivumWXData && window.DivumWXData.live) window.DivumWXData.live(refresh, POLL_MS);
+  else setInterval(refresh, POLL_MS);
+})();
+} catch (e) {
+  console.error("cardsBundle: cardWindInstrument.js failed:", e);
+}
+/* ===== cardWindPiezo.js ===== */
+try {
+/*
+##############################################################################################
+# cardWindPiezo.js version 1.0.0
+#  Piezo Wind: the Wind Instrument card's counterpart for a piezo (ultrasonic)
+#  sensor such as the WS90. The Piezo Precipitation card's drawing of the
+#  sensor, without its gauge cylinder and scale and drawn larger, with the
+#  wind's direction on its head where the rain total was, and wind blowing
+#  through the gap between the head and the body: streaks ending in a curl,
+#  as the Meteocons wind icon, that move faster and longer as the wind rises,
+#  and stop in a calm.
+#  For a piezo sensor only: with wind_sensor = piezo or both it shows WeeWX's
+#  standard wind fields (the piezo sensor's); with mechanical it stays
+#  hidden. Beside the drawing: speed, gust, direction, Beaufort force and
+#  today's highest gust and wind run.
+#  Copyright (C) 2026 Ian Millard
+#  GPLv3
+##############################################################################################
+*/
+
+// ===================== cardWindPiezo.js =====================
+(function(){
+  var mount = document.getElementById('windPiezoCard38');
+  if (!mount || !window.d3) return;
+  var T = function(s){ return DivumWXI18N.t(s); };
+  var LOOP_JSON_URL = './jsondata/loop.json', ARCHIVE_JSON_URL = './jsondata/archive.json';
+  var POLL_MS = 30 * 1000;
+  var C = 300;
+  var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function stationParts(date){
+    var parts = {};
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: StationTime.getTZ(), hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    }).formatToParts(date).forEach(function(p){ parts[p.type] = p.value; });
+    return parts;
+  }
+  function timeLabelFor(ms){ if (!ms) return '—'; var p = stationParts(new Date(ms)); return p.hour + ':' + p.minute; }
+
+  // ---- units (loop.json and archive.json wind are m/s) ----
+  var units = loadUnits();
+  function loadUnits(){
+    try { var key = localStorage.getItem('dashboardUnitSystem') || 'uk';
+          if (typeof SYSTEMS !== 'undefined' && SYSTEMS[key]) return SYSTEMS[key]; } catch (e) {}
+    return { wind: 'mph' };
+  }
+  var UNIT_LABEL = { mph: 'mph', kmh: 'km/h', kt: 'kt', ms: 'm/s', bf: 'Bft' };
+  function unitLabel(){ return UNIT_LABEL[units.wind] || 'km/h'; }
+  function windNum(ms){
+    switch (units.wind) {
+      case 'mph': return (ms / 0.44704).toFixed(1);
+      case 'kmh': return (ms * 3.6).toFixed(1);
+      case 'kt':  return (ms / 0.514444).toFixed(1);
+      case 'ms':  return ms.toFixed(1);
+      case 'bf':  return String(beaufort(ms).force);
+      default:    return (ms * 3.6).toFixed(1);
+    }
+  }
+  function windLabel(ms){ return windNum(ms) + ' ' + unitLabel(); }
+  var COMPASS_16 = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  function compass(deg){ return T(COMPASS_16[Math.floor(((deg % 360) + 360) % 360 / 22.5 + 0.5) % 16]); }
+  function pad3(d){ d = Math.round(((d % 360) + 360) % 360); return (d < 10 ? '00' : d < 100 ? '0' : '') + d; }
+
+  // ---- the piezo sensor (as the Anemometer and Wind Compass cards) ----
+  // meta.wind_sensor: "mechanical" or "piezo" for one sensor in WeeWX's
+  // standard fields; "both" for piezo there and mechanical in the *2 fields.
+  var windSensor = null;
+  var setN = 1;      // always WeeWX's standard fields
+
+  // ---- card frame ----
+  mount.innerHTML = '';
+  mount.style.position = 'relative';
+  mount.style.display = 'flex';
+  mount.style.flexDirection = 'column';
+  mount.style.borderBottom = '0';
+
+  var titleBar = document.createElement('div');
+  titleBar.style.cssText = 'position:absolute;top:-20px;left:0;right:0;height:20px;box-sizing:border-box;display:flex;' +
+    'align-items:center;justify-content:space-between;gap:8px;padding:0 14px;font-size:9px;color:var(--bs-body-color);background:transparent;';
+  var titleLabel = document.createElement('span');
+  titleLabel.className = 'wp-title';
+  titleLabel.style.cssText = 'font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+  var statusWrap = document.createElement('span');
+  statusWrap.style.cssText = 'display:flex;align-items:center;gap:4px;flex-shrink:0;opacity:.85;';
+  var statusDot = document.createElement('span');
+  statusDot.style.cssText = 'width:6px;height:6px;border-radius:50%;background:#999;flex-shrink:0;';
+  var statusTime = document.createElement('span');
+  statusWrap.append(statusDot, statusTime);
+  titleBar.append(titleLabel, statusWrap);
+  mount.appendChild(titleBar);
+  function setStatus(ok){
+    statusDot.style.background = ok ? '#2ecc71' : '#e74c3c';
+    var p = stationParts(new Date());
+    statusTime.textContent = p.hour + ':' + p.minute + ':' + p.second;
+  }
+  var contentWrap = document.createElement('div');
+  contentWrap.style.cssText = 'height:175px;width:100%;box-sizing:border-box;overflow:hidden;display:flex;align-items:stretch;';
+  mount.appendChild(contentWrap);
+  var divider = document.createElement('div');
+  divider.style.cssText = 'position:absolute;left:60%;top:6px;bottom:6px;width:1px;background:var(--bs-border-color);pointer-events:none;';
+  mount.appendChild(divider);
+  var leftPane = document.createElement('div');
+  leftPane.style.cssText = 'flex:0 0 60%;width:60%;height:175px;box-sizing:border-box;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:8px 6px;';
+  contentWrap.appendChild(leftPane);
+  var svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  // the sensor without the gauge cylinder, cropped to fill the pane
+  svgEl.setAttribute('viewBox', '30 -4 90 84');
+  svgEl.setAttribute('width', '100%'); svgEl.setAttribute('height', '100%');
+  svgEl.setAttribute('role', 'img');
+  svgEl.style.display = 'block';
+  leftPane.appendChild(svgEl);
+  var svg = d3.select(svgEl);
+  var mmHero = window.DivumWXMinimal ? DivumWXMinimal.attach(mount, leftPane) : null;
+
+  var rightPane = document.createElement('div');
+  rightPane.style.cssText = 'flex:0 0 40%;width:40%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:0 10px 0 14px;';
+  contentWrap.appendChild(rightPane);
+  var hero = document.createElement('div');
+  hero.style.cssText = 'display:flex;align-items:baseline;gap:4px;padding:0 0 4px;border-bottom:1px solid var(--bs-border-color);white-space:nowrap;overflow:hidden;';
+  var heroValue = document.createElement('span');
+  heroValue.className = 'wp-value';
+  heroValue.style.cssText = 'font-family:"IBM Plex Mono", ui-monospace, monospace;font-size:17px;color:var(--bw-accent);';
+  var heroUnit = document.createElement('span');
+  heroUnit.style.cssText = 'font-size:8px;opacity:.8;';
+  hero.append(heroValue, heroUnit);
+  rightPane.appendChild(hero);
+  var rowLabels = [];
+  function addRow(label){
+    var row = document.createElement('div');
+    row.style.cssText = 'display:flex;flex-direction:column;gap:0;padding:2px 0;border-bottom:1px solid var(--bs-border-color);';
+    var l = document.createElement('span');
+    l.style.cssText = 'font-size:7px;font-variant-caps:small-caps;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;' +
+      'letter-spacing:.06em;color:var(--bs-body-color);opacity:.85;';
+    rowLabels.push([l, label]);
+    var v = document.createElement('span');
+    v.className = 'wp-row';
+    v.style.cssText = 'font-size:9.5px;font-family:"IBM Plex Mono", ui-monospace, monospace;color:var(--bw-accent);' +
+      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;width:100%;';
+    row.append(l, v);
+    rightPane.appendChild(row);
+    return v;
+  }
+  var gustText = addRow('Gust');
+  var dirText = addRow('Direction');
+  var bftText = addRow('Beaufort');
+  var maxText = addRow('Max Gust');
+  var runText = addRow('Wind Run');
+  runText.parentElement.style.borderBottom = 'none';
+  function applyLabels(){ rowLabels.forEach(function(r){ DivumWXI18N.applyLabel(r[0], r[1]); }); }
+  applyLabels();
+
+  var cardLink = document.createElement('a');
+  cardLink.className = 'card-whole-link';
+  cardLink.setAttribute('data-modal', 'Wind');
+  cardLink.setAttribute('data-open', 'expand');
+  cardLink.setAttribute('data-type', 'iframe');
+  cardLink.setAttribute('data-modal-width', '1400px');
+  cardLink.setAttribute('data-modal-height', '700px');
+  cardLink.style.cssText = 'position:absolute;top:-20px;left:0;right:0;bottom:0;display:block;';
+  mount.appendChild(cardLink);
+  // the same charts as the (piezo) Wind Compass card
+  function setLink(){
+    var chart = setN === 2 ? 'wind2' : 'wind';
+    cardLink.href = 'charts-d3.html?type=' + chart + '&embed=1';
+    cardLink.setAttribute('data-url', 'charts-d3.html?type=' + chart + '&embed=1');
+    DivumWXI18N.applyAttr(cardLink, 'data-title', setN === 2 ? 'Mechanical Wind & Gust' : 'Wind & Gust Chart & Records');
+    if (setN === 1){
+      cardLink.setAttribute('data-expand-title-key', 'Wind Rose');
+      cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=windrose&embed=1&compact=1');
+    } else {
+      cardLink.removeAttribute('data-expand-title-key');
+      cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=wind2&embed=1&compact=1');
+    }
+  }
+
+  // ---- the sensor ----
+  // The Piezo Precipitation card's drawing of a WS90, from the dome down to
+  // the last ring of the body, in the same line work; the rain total's place
+  // on the head shows the wind's direction.
+  var LINE = '#5C6672';
+  var dirLabel = null, streakG = null;
+  var clipId = 'wpclip' + Math.random().toString(36).slice(2, 7);
+  // the gap between head and body that the wind blows through
+  var GAP = { x0: 30, x1: 120, y0: 29.3, y1: 38.4 };
+  function drawSensor(){
+    svg.selectAll('*').remove();
+    var d = svg.append('defs');
+    d.append('clipPath').attr('id', clipId).append('rect')
+      .attr('x', GAP.x0).attr('y', GAP.y0).attr('width', GAP.x1 - GAP.x0).attr('height', GAP.y1 - GAP.y0);
+    // wind through the gap, behind the spacer posts
+    streakG = svg.append('g').attr('clip-path', 'url(#' + clipId + ')');
+    var arc = d3.arc().innerRadius(70).outerRadius(70);
+    svg.append('path')
+      .attr('fill', 'none').attr('stroke-width', 1.5).attr('stroke-linejoin', 'round').attr('stroke', LINE)
+      .attr('d', arc({ startAngle: -29 * Math.PI / 180, endAngle: 29 * Math.PI / 180 }))
+      .attr('transform', 'translate(75,73.5)');
+    function line(x1, y1, x2, y2){
+      svg.append('line').attr('x1', x1).attr('y1', y1).attr('x2', x2).attr('y2', y2)
+        .style('stroke', LINE).style('stroke-width', 1.5).style('fill', 'none').style('stroke-linecap', 'round');
+    }
+    // head
+    line(40.5, 13, 109, 13); line(40.25, 12.75, 42.5, 28.25); line(109.5, 12.75, 107.5, 28.25); line(42.5, 28.25, 107.5, 28.25);
+    // the spacer posts across the gap
+    line(69.5, 28.5, 69.5, 39); line(80, 28.5, 80, 39);
+    // body and its rings
+    line(42.5, 39.4, 107.5, 39.4); line(42.5, 39.5, 46.5, 53); line(107.5, 39.5, 103.25, 53); line(46.5, 53.5, 103.25, 53.5);
+    line(51.5, 54, 47.5, 59.5); line(98.25, 54, 102, 59.5); line(47.5, 60, 102, 60);
+    line(52.25, 60, 48.75, 65); line(96.5, 60, 100.75, 65); line(48.75, 65, 100.75, 65);
+    line(53.5, 65.5, 50.5, 70); line(96.5, 65.5, 99.5, 70); line(50.5, 70.5, 99.5, 70.5);
+    line(54.75, 71, 51.75, 76); line(95, 71, 98.25, 76); line(51.75, 76, 98.25, 76);
+    dirLabel = svg.append('text').attr('class', 'wp-dir')
+      .attr('x', 75).attr('y', 24.5).attr('text-anchor', 'middle')
+      .style('font-family', '"IBM Plex Mono", ui-monospace, monospace').style('font-weight', '600').style('font-size', '10.5px')
+      .style('fill', 'var(--bw-accent)');
+    streaks.forEach(function(s){ s.el = null; });
+  }
+
+  // ---- motion: wind blowing through the gap ----
+  // Streaks cross the gap from left to right, each ending in a curl as the
+  // Meteocons wind icon draws them (curling up or down in turn). Their speed,
+  // length and curls follow the wind speed (with a flicker between the mean
+  // and the gust); fewer of them, fading, as it drops; none in a calm.
+  var live = { speed: null, gust: null, dir: null };
+  var noise = { v: 0, t: 0, d: 0 };
+  var flow = 0;                                   // eased speed, m/s
+  var streaks = [];
+  for (var k = 0; k < 9; k++) streaks.push({ x: GAP.x0 + Math.random() * (GAP.x1 - GAP.x0), y: 0, len: 0, op: 0, el: null, seed: Math.random(), up: k % 2 === 0 });
+  var CURL_MAX = 2.5;                             // the largest curl's radius
+  function respawn(s, fromLeft){
+    s.seed = Math.random();
+    // room for the curl inside the gap: above the line for an up-curl, below for a down one
+    var lo = GAP.y0 + 0.9 + (s.up ? 2 * CURL_MAX : 0), hi = GAP.y1 - 0.9 - (s.up ? 0 : 2 * CURL_MAX);
+    s.y = lo + Math.random() * Math.max(0, hi - lo);
+    s.x = fromLeft ? GAP.x0 - Math.random() * 30 : GAP.x0 + Math.random() * (GAP.x1 - GAP.x0);
+  }
+  // A streak with its curl at the leading end, x at the line's end: the line
+  // runs in from the left, then loops three-quarters round a circle above
+  // (or below) it, as the Meteocons wind icon's strokes.
+  function streakPath(x, y, len, r, up){
+    var k = up ? -1 : 1;
+    return 'M' + (x - len).toFixed(2) + ',' + y.toFixed(2) + 'H' + x.toFixed(2) +
+      'A' + r.toFixed(2) + ',' + r.toFixed(2) + ' 0 1 ' + (up ? 0 : 1) + ' ' +
+      (x - 0.707 * r).toFixed(2) + ',' + (y + k * 1.707 * r).toFixed(2);
+  }
+  streaks.forEach(function(s){ respawn(s, false); });
+  function placeStreaks(){
+    if (!streakG) return;
+    // how many show: all from a fresh breeze, none in a calm
+    var shown = flow < 0.3 ? 0 : Math.max(2, Math.min(streaks.length, Math.round(2 + flow * 0.9)));
+    streaks.forEach(function(s, i){
+      if (!s.el) s.el = streakG.append('path').attr('fill', 'none').attr('stroke', '#3d8fd0').attr('stroke-linecap', 'round');
+      var on = i < shown;
+      s.op += ((on ? 0.35 + 0.45 * s.seed : 0) - s.op) * 0.15;
+      var len = Math.min(26, 5 + flow * 1.6) * (0.6 + 0.6 * s.seed);
+      var r = Math.min(CURL_MAX, 1.6 + flow * 0.06) * (0.8 + 0.2 * s.seed);
+      s.el.attr('d', streakPath(s.x, s.y, len, r, s.up))
+        .attr('data-x', s.x.toFixed(2))
+        .attr('stroke-width', 0.9 + 0.5 * s.seed).attr('opacity', s.op);
+    });
+  }
+  var last = 0, raf = null, visible = true;
+  function frame(t){
+    raf = null;
+    var dt = last ? Math.min(.1, (t - last) / 1000) : 0;
+    last = t;
+    if (live.speed != null){
+      noise.t -= dt;
+      if (noise.t <= 0){ noise.d = Math.random(); noise.t = .5 + Math.random() * 1.2; }
+      noise.v += (noise.d - noise.v) * Math.min(1, dt * 1.5);
+      var spread = Math.max(0, (live.gust || live.speed) - live.speed);
+      var target = live.speed < 0.3 ? 0 : live.speed + spread * noise.v * .8;
+      flow += (target - flow) * Math.min(1, dt * 1.2);
+      // drawing units a second: a breeze drifts, a gale races
+      var v = Math.min(260, 14 + flow * 16);
+      streaks.forEach(function(s){
+        s.x += v * (0.75 + 0.5 * s.seed) * dt;
+        if (s.x - 26 > GAP.x1 + 4) respawn(s, true);
+      });
+      placeStreaks();
+    }
+    var moving = flow > 0.02 || (live.speed || 0) >= 0.3 || streaks.some(function(s){ return s.op > 0.01; });
+    if (visible && !document.hidden && !REDUCED && moving) raf = requestAnimationFrame(frame);
+  }
+  function run(){ if (!raf && visible && !document.hidden && !REDUCED){ last = 0; raf = requestAnimationFrame(frame); } }
+  document.addEventListener('visibilitychange', run);
+  if ('IntersectionObserver' in window)
+    new IntersectionObserver(function(es){ visible = es[0].isIntersecting; run(); }).observe(mount);
+
+  // ---- data ----
+  var data = null;
+  function num(x){ return typeof x === 'number' && isFinite(x) ? x : null; }
+  function readSet(n){
+    if (!data) return null;
+    var o = data.o, w = n === 2 ? data.w2 : data.w;
+    var r = n === 2 ? {
+      speed: num(o.windSpeed2), gust: num(o.windGust2), dir: num(o.windDir2),
+      gustMax: num(w.gust_max) != null ? num(w.gust_max) : num(o.daymaxwind2),
+      gustMaxTime: num(w.gust_max) != null ? num(w.gust_maxtime) : 0,
+      runKm: num(w.wind_run)
+    } : {
+      speed: num(o.windSpeed), gust: num(o.windGust), dir: num(o.windDir),
+      gustMax: num(w.gust_max), gustMaxTime: num(w.gust_maxtime),
+      runKm: num(w.wind_run)
+    };
+    return r;
+  }
+  function show(){
+    // a mechanical sensor alone: nothing ultrasonic to show, so no card
+    mount.style.display = windSensor === 'mechanical' ? 'none' : '';
+    setN = 1;
+    var v = readSet(setN);
+    titleLabel.textContent = T('Wind') + ' · ' + T('Piezo') + ' (' + unitLabel() + ')';
+    setLink();
+    svgEl.setAttribute('aria-label', T('Wind'));
+    if (!v) return;
+    live.speed = v.speed == null ? 0 : v.speed;
+    live.gust = v.gust;
+    if (v.dir != null) live.dir = v.dir;           // WeeWX has no direction in a calm: keep the last
+    if (dirLabel) dirLabel.text(live.dir == null ? '\u2014' : compass(live.dir) + ' ' + pad3(live.dir) + '\u00B0');
+    // reduced motion: the streaks stand still, as many as the wind would show
+    if (REDUCED){ flow = live.speed < 0.3 ? 0 : live.speed; streaks.forEach(function(s){ s.op = 0; }); for (var i = 0; i < 12; i++) placeStreaks(); }
+    run();
+    heroValue.textContent = windNum(live.speed);
+    heroUnit.textContent = unitLabel();
+    gustText.textContent = v.gust == null ? '—' : windLabel(v.gust);
+    dirText.textContent = live.dir == null ? '—' : compass(live.dir) + ' · ' + pad3(live.dir) + '°';
+    var b = beaufort(live.speed);
+    bftText.textContent = b.force + ' · ' + T(b.label);
+    // today's wind run: archive.json's is in km; miles with mph or knots, as the Wind Compass card
+    runText.textContent = v.runKm == null ? '\u2014'
+      : (units.wind === 'mph' || units.wind === 'kt') ? (v.runKm * 0.621371).toFixed(1) + ' mi' : v.runKm.toFixed(1) + ' km';
+    maxText.textContent = v.gustMax == null ? '—' : windLabel(v.gustMax) + (v.gustMaxTime ? ' (' + timeLabelFor(v.gustMaxTime) + ')' : '');
+    if (mmHero) mmHero.update({
+      value: windNum(live.speed), unit: unitLabel(),
+      sub: dirText.textContent + ' · ' + T('Gust') + ' ' + gustText.textContent,
+      bar: { bands: DivumWXMinimal.scales.wind, lo: 0, hi: Math.max(v.gustMax || 0, v.gust || 0, live.speed), cur: live.speed,
+             loText: '0', hiText: T('Max Gust') + ' ' + windLabel(Math.max(v.gustMax || 0, v.gust || 0, live.speed)) }
+    });
+  }
+  function getJson(u){
+    return fetch(u + '?_=' + Date.now(), { cache: 'no-store' }).then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+  function refresh(){
+    Promise.allSettled([getJson(LOOP_JSON_URL), getJson(ARCHIVE_JSON_URL)]).then(function(r){
+      var loop = r[0].status === 'fulfilled' ? r[0].value : null;
+      var arch = r[1].status === 'fulfilled' ? r[1].value : {};
+      if (!loop){ setStatus(false); return; }
+      windSensor = (arch.meta && arch.meta.wind_sensor) || null;
+      data = { o: loop.observations || {}, w: arch.wind || {}, w2: arch.wind2 || {} };
+      show();
+      setStatus(r[1].status === 'fulfilled');
+    }).catch(function(e){ console.warn('cardWindPiezo: refresh failed —', e.message); setStatus(false); });
+  }
+
+  window.addEventListener('unitsystemchange', function(e){
+    if (e.detail && e.detail.config){ units = e.detail.config; show(); }
+  });
+  window.addEventListener('i18nready', function(){ applyLabels(); show(); });
+
+  drawSensor();
+  show();
+  refresh();
+  if (window.DivumWXData && window.DivumWXData.live) window.DivumWXData.live(refresh, POLL_MS);
+  else setInterval(refresh, POLL_MS);
+})();
+} catch (e) {
+  console.error("cardsBundle: cardWindPiezo.js failed:", e);
+}
 /* ===== cardBarometer.js ===== */
 try {
 /*

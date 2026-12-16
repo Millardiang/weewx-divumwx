@@ -31,7 +31,39 @@ for choice in ('mechanical', 'piezo'):
 cards, n = I.compute_enabled_cards('both', [], 'both')
 i = cards.index('cardWindCompass')
 check(cards[i + 1:i + 3] == W2, 'both: second pair straight after the first')
-check(n == len(I.compute_enabled_cards('both', [])[0]) + 2, 'both: counts two more cards')
+check(n == len(I.compute_enabled_cards('both', [])[0]) + 4, 'both: counts four more cards (the pair, the Wind Instrument and Piezo Wind)')
+
+# The Wind Instrument card: for a mechanical sensor only
+WI = I.DIVUMWX_WIND_INSTRUMENT_CARD
+mech = I.compute_enabled_cards('tipping', [], 'mechanical')[0]
+check(mech[mech.index('cardWindCompass') + 1] == WI, 'mechanical: Wind Instrument after the wind compass')
+check(WI not in I.compute_enabled_cards('tipping', [], 'piezo')[0], 'piezo: no Wind Instrument')
+both = I.compute_enabled_cards('tipping', [], 'both')[0]
+check(both[both.index('cardWindCompass2') + 1] == WI, 'both: Wind Instrument after the second pair')
+c = {'DivumWXCards': {'enabled_cards': list(I.DIVUMWX_MANDATORY_CARDS)}}
+I.set_wind_sensor(c, 'mechanical')
+check(WI in c['DivumWXCards']['enabled_cards'], 'upgrade, mechanical: Wind Instrument added')
+c['DivumWXCards']['enabled_cards'] = [x for x in c['DivumWXCards']['enabled_cards'] if x != WI]
+I.set_wind_sensor(c, 'mechanical')
+check(WI not in c['DivumWXCards']['enabled_cards'], 'removed by hand: stays removed')
+c = {'DivumWXCards': {'enabled_cards': list(I.DIVUMWX_MANDATORY_CARDS) + [WI]}}
+I.set_wind_sensor(c, 'piezo')
+check(WI not in c['DivumWXCards']['enabled_cards'], 'changed to piezo: Wind Instrument removed')
+
+# Piezo Wind: for a piezo sensor only
+WP = I.DIVUMWX_WIND_PIEZO_CARD
+pz = I.compute_enabled_cards('tipping', [], 'piezo')[0]
+check(pz[pz.index('cardWindCompass') + 1] == WP, 'piezo: Piezo Wind after the wind compass')
+check(WP not in I.compute_enabled_cards('tipping', [], 'mechanical')[0], 'mechanical: no Piezo Wind')
+check(both[both.index(WI) + 1] == WP, 'both: Piezo Wind after the Wind Instrument')
+check(WP in c['DivumWXCards']['enabled_cards'], 'changed to piezo: Piezo Wind added')
+I.set_wind_sensor(c, 'mechanical')
+check(WP not in c['DivumWXCards']['enabled_cards'] and WI in c['DivumWXCards']['enabled_cards'],
+      'changed to mechanical: Piezo Wind removed, Wind Instrument back')
+c = {'DivumWXCards': {'enabled_cards': list(I.DIVUMWX_MANDATORY_CARDS)}}
+I.set_wind_sensor(c, 'both')
+e = c['DivumWXCards']['enabled_cards']
+check(e.index(WI) + 1 == e.index(WP), 'upgrade, both: both pictures, side by side')
 check(I.compute_enabled_cards('tipping', [])[0] == I.compute_enabled_cards('tipping', [], None)[0],
       'no wind answer: the list as before')
 full, total = I.compute_enabled_cards('both', I.DIVUMWX_OPTIONAL_CARDS_ORDER, 'both')

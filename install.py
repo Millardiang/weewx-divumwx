@@ -2268,6 +2268,14 @@ DIVUMWX_RAIN_CARD_CHOICES = {
 DIVUMWX_WIND_SENSOR_CHOICES = ('mechanical', 'piezo', 'both')
 DIVUMWX_WIND_SENSOR_DEFAULT = 'mechanical'
 DIVUMWX_WIND2_CARDS = ['cardAnemometer2', 'cardWindCompass2']
+# The Wind Instrument card (spinning cups, a vane) shows a mechanical sensor
+# only: added once for 'mechanical' or 'both' (after the wind compass
+# cards), and kept off for 'piezo'. Once added, removing it from
+# enabled_cards sticks; it is recorded in default_cards_added.
+DIVUMWX_WIND_INSTRUMENT_CARD = 'cardWindInstrument'
+# Its counterpart for a piezo sensor (wind blowing through the WS90's gap):
+# added once for 'piezo' or 'both', kept off for 'mechanical'.
+DIVUMWX_WIND_PIEZO_CARD = 'cardWindPiezo'
 DIVUMWX_WIND_SENSOR_QUESTION = ("Wind sensor: mechanical (cups and vane), piezo, or both? "
                                 "(both: the piezo sensor in WeeWX's standard wind fields, the "
                                 "mechanical one in windSpeed2, windGust2, windDir2 ...)")
@@ -2685,7 +2693,7 @@ def ask_solar_cards_once(cfg, ask):
 DIVUMWX_LIGHTNING_CARDS = {'other': 'cardLightning', 'boltek': 'cardBoltekLightning'}
 DIVUMWX_BOLTEK_QUESTION = "Is your lightning detector a Boltek (NexStorm)? (y/n) "
 
-DIVUMWX_CARD_TARGET_TOTAL = 34  # theoretical max (8 mandatory + 9 automatic + 2 rain "both" + 2 wind "both" + 13 optional) -- every optional card now always gets asked about
+DIVUMWX_CARD_TARGET_TOTAL = 36  # theoretical max (8 mandatory + 9 automatic + 2 rain "both" + 2 wind "both" + 2 wind pictures (mechanical, piezo) + 13 optional) -- every optional card now always gets asked about
 
 DIVUMWX_WEBCAM_DEFAULT_TITLE = 'Webcam'
 DIVUMWX_WEBCAM_DEFAULT_IMAGE = 'img/picam.jpg'
@@ -2737,6 +2745,12 @@ def wind_cards_for(wind_choice):
     if wind_choice == 'both':
         at = cards.index('cardWindCompass') + 1
         cards[at:at] = DIVUMWX_WIND2_CARDS
+    if wind_choice in ('mechanical', 'both'):
+        at = cards.index('cardWindCompass2' if wind_choice == 'both' else 'cardWindCompass') + 1
+        cards.insert(at, DIVUMWX_WIND_INSTRUMENT_CARD)
+    if wind_choice in ('piezo', 'both'):
+        after = DIVUMWX_WIND_INSTRUMENT_CARD if wind_choice == 'both' else 'cardWindCompass'
+        cards.insert(cards.index(after) + 1, DIVUMWX_WIND_PIEZO_CARD)
     return cards
 
 
@@ -2811,6 +2825,24 @@ def set_wind_sensor(cfg, choice):
     if choice == 'both':
         at = cards.index('cardWindCompass') + 1 if 'cardWindCompass' in cards else len(cards)
         cards[at:at] = DIVUMWX_WIND2_CARDS
+    # The Wind Instrument (mechanical) and Piezo Wind (piezo) cards: each
+    # off without its sensor, and added once with it (after the wind compass
+    # cards); removed by hand, it stays removed.
+    offered = dc.get('default_cards_added', [])
+    offered = ([offered] if offered else []) if isinstance(offered, str) else list(offered)
+    for card, needs, after_list in (
+            (DIVUMWX_WIND_INSTRUMENT_CARD, ('mechanical', 'both'), ('cardWindCompass2', 'cardWindCompass')),
+            (DIVUMWX_WIND_PIEZO_CARD, ('piezo', 'both'), (DIVUMWX_WIND_INSTRUMENT_CARD, 'cardWindCompass2', 'cardWindCompass'))):
+        if choice not in needs:
+            cards = [c for c in cards if c != card]
+        elif card not in offered:
+            if card not in cards:
+                after = [c for c in after_list if c in cards]
+                at = cards.index(after[0]) + 1 if after else len(cards)
+                cards.insert(at, card)
+            offered.append(card)
+    if offered:
+        dc['default_cards_added'] = offered
     dc['enabled_cards'] = cards
     return cards != before
 
