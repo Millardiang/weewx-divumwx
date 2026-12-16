@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.35.0
+# cardsBundleNew.js version 1.35.1
+#  1.35.1: Aneroid Barometer card: smaller dial, no maker's name.
 #  1.35.0: Aneroid Barometer card (cardAneroid.js), beside the Barometer card.
 #  1.34.7: the METAR modal wider and sized to its contents.
 #  1.34.6: wind direction arrows point at the bearing.
@@ -5151,7 +5152,9 @@ try {
 try {
 /*
 ##############################################################################################
-# cardAneroid.js version 1.0.0
+# cardAneroid.js version 1.0.1
+#  1.0.1: the dial is smaller (148px across, was about 167px) and has no
+#         maker's name.
 #  Aneroid Barometer: an alternative to the Barometer card, with the aneroid
 #  dial of barometer.html (aneroidDial.js, compact). 1 2 3 in the title bar
 #  switch between station pressure, sea level pressure and altimeter; the
@@ -5271,7 +5274,7 @@ try {
   leftPane.style.cssText = 'flex:0 0 60%;width:60%;height:175px;box-sizing:border-box;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:4px;';
   contentWrap.appendChild(leftPane);
   var svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svgEl.setAttribute('width', '100%'); svgEl.setAttribute('height', '100%');
+  svgEl.setAttribute('width', '148'); svgEl.setAttribute('height', '148');
   svgEl.setAttribute('role', 'img');
   svgEl.style.display = 'block';
   leftPane.appendChild(svgEl);

@@ -40,6 +40,8 @@
   page), the trend, and the brass set hand's change. The set hand is the
   one set on the barometer page. Clicking the card opens the barometer
   chart, as the Barometer card does; minimal mode shows the value.
+  The dial is 148px across, leaving room around it, and carries no maker's
+  name (the page's dial keeps it).
 - The dial is drawn by a new shared file, `aneroidDial.js`, used by the card
   (a compact version, without the text too small to read at card size) and
   by `barometer.html` 1.2.0, which looks and works as before.

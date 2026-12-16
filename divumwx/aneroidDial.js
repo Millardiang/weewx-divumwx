@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# aneroidDial.js version 1.0.0
+# aneroidDial.js version 1.0.1
+#  1.0.1: the compact dial (card) has no maker's name.
 #  The aneroid barometer dial, drawn with D3: brass bezel, enamel face, the
 #  dashboard's pressure unit on the outer scale and a second unit inside it,
 #  the weather words, today's high and low marks, a brass set hand and a
@@ -222,11 +223,11 @@ function create(svgNode, opts){
       line(168, 160, deg, compact ? 1.8 : 1.2, i === 0 ? p.red : p.ink);
     });
 
-    // maker's plate (on the card: the name only)
+    // maker's plate (not on the card)
     var plate = svg.append('g').attr('class', 'plate');
-    plate.append('text').attr('x', C).attr('y', C + (compact ? 104 : 96)).attr('text-anchor', 'middle')
-      .attr('font-size', compact ? 36 : 26).attr('font-style', 'italic').attr('font-weight', 600).attr('fill', p.ink).text('DivumWX');
     if (!compact){
+      plate.append('text').attr('x', C).attr('y', C + 96).attr('text-anchor', 'middle')
+        .attr('font-size', 26).attr('font-style', 'italic').attr('font-weight', 600).attr('fill', p.ink).text('DivumWX');
       plate.append('text').attr('x', C).attr('y', C + 116).attr('text-anchor', 'middle').attr('font-size', 11.5).attr('letter-spacing', 3).attr('font-weight', 600).attr('fill', p.inkSoft).text('ANEROID');
       plate.append('text').attr('class', 'dial-mode').attr('x', C).attr('y', C + 138).attr('text-anchor', 'middle').attr('font-size', 13).attr('letter-spacing', 1.6).attr('font-weight', 700).attr('fill', p.red)
         .text(MODES[state.mode].dial);
