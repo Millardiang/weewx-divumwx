@@ -26,7 +26,9 @@ A WeeWX extension for the weewx-DivumWX dashboard template.
 from __future__ import annotations
 
 # --------------------------------------------------------
-# WeeWX Live JSON Feed Service — version 3.2.6
+# WeeWX Live JSON Feed Service — version 3.2.7
+#  3.2.7: the Open-Meteo forecast also asks for the daily uv_index_max
+#         (the Forecast card's UV).
 # © 2026 Ian Millard, Sean Balfour — GPLv3
 #
 # Features:
@@ -1983,7 +1985,7 @@ class APIConfig:
             'latitude={latitude}&longitude={longitude}'
             '&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,'
             'wind_direction_10m_dominant,rain_sum,showers_sum,snowfall_sum,precipitation_sum,'
-            'precipitation_hours,precipitation_probability_max'
+            'precipitation_hours,precipitation_probability_max,uv_index_max'
             '&hourly=temperature_2m,precipitation,rain,showers,snowfall,snow_depth,weather_code,'
             'pressure_msl,surface_pressure,cloud_cover,visibility,evapotranspiration,'
             'vapour_pressure_deficit,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day'

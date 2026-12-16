@@ -1,3 +1,28 @@
+## Unreleased — for 3.3.0
+
+### Forecast card: one day at a time, with a summary
+- `cardForecast.js` 2.0.0 (`cardsBundleNew.js` 1.36.0). **1 2 3** in the
+  title bar choose Today, Tomorrow and the day after (by name); the title
+  says which day is shown, and the choice is kept in the browser.
+- The standard 60:40 layout. The picture on the left: the day's weather
+  icon and condition, high and low, then precipitation with its chance,
+  wind direction and speed **with the gust**, the **Beaufort force** (icon,
+  number and name, from the day's strongest mean wind), the day's **pressure range**
+  (lowest to highest), and the UV index.
+- A **summary of the day** on the right, written from the hourly forecast:
+  the conditions (one line for the day, or morning, afternoon and
+  evening), the temperatures and how they compare with the day before,
+  how much precipitation and when, the wind on the Beaufort scale with its
+  direction and gusts, whether the pressure is rising, falling or steady,
+  and fog, frost or strong sun when they are likely. It is translated into
+  all 32 languages (`lang/*.conf`), in the dashboard's units.
+- Fixed: the card's chance of precipitation always showed 0% and its UV 0,
+  because it read hourly fields the station does not fetch. The chance now
+  comes from the daily forecast, and the UV from the daily `uv_index_max`,
+  which `divumwx.py` 3.2.7 now asks Open-Meteo for (restart WeeWX; until
+  the next forecast download the UV row is left out).
+- Clicking the card still opens the 7-day forecast and meteogram.
+
 ## 3.2.0 — 16 December 2026
 
 ### Version 3.2.0

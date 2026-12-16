@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.35.1
+# cardsBundleNew.js version 1.36.0
+#  1.36.0: Forecast card 2.0.0: one day at a time (1 2 3), with a summary.
 #  1.35.1: Aneroid Barometer card: smaller dial, no maker's name.
 #  1.35.0: Aneroid Barometer card (cardAneroid.js), beside the Barometer card.
 #  1.34.7: the METAR modal wider and sized to its contents.
@@ -3284,7 +3285,15 @@ try {
 try {
 /*
 ##############################################################################################
-# cardForecast.js version 1.1.0
+# cardForecast.js version 2.0.0
+#  2.0.0: one day at a time, chosen with 1 2 3 in the title bar (Today,
+#         Tomorrow, and the third day by name). The standard 60:40 layout: the
+#         picture on the left (weather icon, high and low, precipitation and
+#         its chance, wind speed and gust, Beaufort force, the day's pressure
+#         range, UV) and a
+#         summary of the day on the right, written from the hourly forecast.
+#         The chance of precipitation and the UV come from the daily forecast:
+#         1.x read hourly fields the station does not fetch, so they showed 0.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -3296,174 +3305,148 @@ try {
   var ICON_MAP_URL = './jsondata/meteocons_wmo_map.json';
   var ICON_BASE = './meteocons/fill/svg/';
   var POLL_MS = 5 * 60 * 1000;
+  var DAY_KEY = 'divumwxForecastCardDay';
+  var T = function(s){ return DivumWXI18N.t(s); };
+  var F = function(s, v){ return DivumWXI18N.f ? DivumWXI18N.f(s, v) : s.replace(/\{(\w+)\}/g, function(m, k){ return v[k] != null ? v[k] : m; }); };
 
   function stationParts(date){
     var parts = {};
     new Intl.DateTimeFormat('en-GB', {
       timeZone: StationTime.getTZ(), hourCycle: 'h23',
       year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', second: '2-digit', weekday: 'short'
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
     }).formatToParts(date).forEach(function(p){ parts[p.type] = p.value; });
     return parts;
   }
-  function stationNow(){
-    var p = stationParts(new Date());
-    return new Date(Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second));
-  }
-  function fmtDate(fakeUtcDate){
-    var y = fakeUtcDate.getUTCFullYear();
-    var m = fakeUtcDate.getUTCMonth() + 1;
-    var d = fakeUtcDate.getUTCDate();
-    return y + '-' + (m < 10 ? '0' : '') + m + '-' + (d < 10 ? '0' : '') + d;
-  }
-  function addDays(fakeUtcDate, n){
-    return new Date(fakeUtcDate.getTime() + n * 86400000);
-  }
-  var WEEKDAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-  function weekdayAbbrev(dateStr){
+  function todayStr(){ var p = stationParts(new Date()); return p.year + '-' + p.month + '-' + p.day; }
+  var WEEKDAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  function weekdayName(dateStr){
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr);
-    var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
-    return DivumWXI18N.t(WEEKDAYS[d.getUTCDay()]);
+    return T(WEEKDAYS[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()]);
   }
 
-  var currentUnits = loadStoredUnits();
+  // ---- units ----
+  var units = loadStoredUnits();
   function loadStoredUnits(){
     try {
       var key = localStorage.getItem('dashboardUnitSystem') || 'uk';
       if (typeof SYSTEMS !== 'undefined' && SYSTEMS[key]) return SYSTEMS[key];
     } catch (e) {}
-    return { temp: 'C', wind: 'mph', rain: 'mm' };
+    return { temp: 'C', wind: 'mph', rain: 'mm', pressure: 'hpa' };
   }
-  window.addEventListener('unitsystemchange', function(e){
-    if (e.detail && e.detail.config) {
-      currentUnits = e.detail.config;
-      if (lastForecastJson) renderCard(lastForecastJson, iconMap);
-    }
-  });
-  window.addEventListener('i18nready', function(){
-    if (lastForecastJson) renderCard(lastForecastJson, iconMap);
-  });
-
-  function toCelsius(v, sourceUnit){
-    return (String(sourceUnit || '').indexOf('F') !== -1) ? (v - 32) * 5 / 9 : v;
-  }
-  function tempLabel(celsius){
-    return currentUnits.temp === 'F'
-      ? (celsius * 9 / 5 + 32).toFixed(1) + '\u00B0F'
-      : celsius.toFixed(1) + '\u00B0C';
-  }
-
-  function tempValueOnly(celsius){
-    return currentUnits.temp === 'F'
-      ? (celsius * 9 / 5 + 32).toFixed(1)
-      : celsius.toFixed(1);
-  }
-  function toMM(v, sourceUnit){
-    return String(sourceUnit || '').toLowerCase().indexOf('in') !== -1 ? v * 25.4 : v;
-  }
-  function rainLabel(mm){
-    return currentUnits.rain === 'in' ? (mm / 25.4).toFixed(2) + ' in' : mm.toFixed(1) + ' mm';
-  }
-  function toMS(v, sourceUnit){
-    var n = String(sourceUnit || 'km/h').toLowerCase().replace(/\s/g, '');
+  function toC(v, u){ return (String(u || '').indexOf('F') !== -1) ? (v - 32) * 5 / 9 : v; }
+  function toMM(v, u){ return String(u || '').toLowerCase().indexOf('in') !== -1 ? v * 25.4 : v; }
+  function toMS(v, u){
+    var n = String(u || 'km/h').toLowerCase().replace(/\s/g, '');
     if (n.indexOf('mph') !== -1) return v * 0.44704;
     if (n.indexOf('kmh') !== -1 || n.indexOf('kph') !== -1 || n.indexOf('km') !== -1) return v / 3.6;
     if (n.indexOf('kn') !== -1 || n.indexOf('kt') !== -1) return v * 0.514444;
     return v;
   }
+  function toHpa(v, u){
+    var n = String(u || 'hPa').toLowerCase();
+    if (n.indexOf('inhg') !== -1) return v / 0.0295299830714;
+    if (n.indexOf('kpa') !== -1) return v * 10;
+    if (n.indexOf('mmhg') !== -1) return v / 0.750062;
+    return v;
+  }
+  function tempNum(c){ return (units.temp === 'F' ? c * 9 / 5 + 32 : c).toFixed(1); }
+  function tempLabel(c){ return tempNum(c) + '°' + (units.temp === 'F' ? 'F' : 'C'); }
+  function rainLabel(mm){ return units.rain === 'in' ? (mm / 25.4).toFixed(2) + ' in' : mm.toFixed(1) + ' mm'; }
   function windLabel(ms){
-    switch (currentUnits.wind) {
-      case 'mph': return (ms / 0.44704).toFixed(1) + ' mph';
-      case 'kmh': return (ms * 3.6).toFixed(1) + ' km/h';
-      case 'kt':  return (ms / 0.514444).toFixed(1) + ' kt';
+    switch (units.wind) {
+      case 'mph': return (ms / 0.44704).toFixed(0) + ' mph';
+      case 'kmh': return (ms * 3.6).toFixed(0) + ' km/h';
+      case 'kt':  return (ms / 0.514444).toFixed(0) + ' kt';
       case 'ms':  return ms.toFixed(1) + ' m/s';
-      case 'bf':  var b = beaufort(ms); return b.force + ' Bft (' + DivumWXI18N.t(b.label) + ')';
-      default:    return (ms * 3.6).toFixed(1) + ' km/h';
+      case 'bf':  return beaufort(ms).force + ' Bft';
+      default:    return (ms * 3.6).toFixed(0) + ' km/h';
     }
   }
-  var COMPASS_16 = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
-  function deg2compass(deg){
-    return DivumWXI18N.t(COMPASS_16[Math.floor((deg / 22.5) + 0.5) % 16]);
+  function pressureLabel(hpa){
+    switch (units.pressure) {
+      case 'inhg': return (hpa * 0.0295299830714).toFixed(2);
+      case 'kpa':  return (hpa / 10).toFixed(1);
+      case 'mmhg': return (hpa * 0.750062).toFixed(0);
+      default:     return hpa.toFixed(0);
+    }
   }
+  function pressureUnit(){ return { inhg: 'inHg', kpa: 'kPa', mmhg: 'mmHg', mbar: 'mbar' }[units.pressure] || 'hPa'; }
+  var COMPASS_16 = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  function compass(deg){ return T(COMPASS_16[Math.floor(((deg % 360) + 360) % 360 / 22.5 + 0.5) % 16]); }
 
+  // ---- the card frame ----
   var mount = document.getElementById('forecastCard4');
   if (!mount || typeof fetch === 'undefined') return;
   mount.innerHTML = '';
   mount.style.position = 'relative';
   mount.style.display = 'flex';
   mount.style.flexDirection = 'column';
-
   mount.style.borderBottom = '0';
 
-  var overlayTextColor = 'var(--bs-body-color)';
-
   var titleBar = document.createElement('div');
-  titleBar.style.position = 'absolute';
-  titleBar.style.top = '-20px';
-  titleBar.style.left = '0';
-  titleBar.style.right = '0';
-  titleBar.style.height = '20px';
-  titleBar.style.boxSizing = 'border-box';
-  titleBar.style.display = 'flex';
-  titleBar.style.alignItems = 'center';
-  titleBar.style.justifyContent = 'space-between';
-  titleBar.style.gap = '8px';
-  titleBar.style.padding = '0 14px';
-  titleBar.style.fontSize = '9px';
-  titleBar.style.color = overlayTextColor;
-  titleBar.style.background = 'transparent';
-
+  titleBar.style.cssText = 'position:absolute;top:-20px;left:0;right:0;height:20px;box-sizing:border-box;display:flex;' +
+    'align-items:center;justify-content:space-between;gap:8px;padding:0 14px;font-size:9px;color:var(--bs-body-color);background:transparent;';
   var titleLabel = document.createElement('span');
-  titleLabel.textContent = DivumWXI18N.t('Forecast');
-  titleLabel.style.fontWeight = '600';
-  titleLabel.style.whiteSpace = 'nowrap';
-  titleLabel.style.overflow = 'hidden';
-  titleLabel.style.textOverflow = 'ellipsis';
-
+  titleLabel.className = 'fc-title';
+  titleLabel.style.cssText = 'font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+  titleLabel.textContent = T('Forecast');
+  var pillWrap = document.createElement('span');
+  pillWrap.style.cssText = 'display:flex;align-items:center;gap:3px;margin-left:auto;position:relative;z-index:3;';
   var statusWrap = document.createElement('span');
-  statusWrap.style.display = 'flex';
-  statusWrap.style.alignItems = 'center';
-  statusWrap.style.gap = '4px';
-  statusWrap.style.flexShrink = '0';
-  statusWrap.style.opacity = '0.85';
-
+  statusWrap.style.cssText = 'display:flex;align-items:center;gap:4px;flex-shrink:0;opacity:.85;';
   var statusDot = document.createElement('span');
-  statusDot.style.width = '6px';
-  statusDot.style.height = '6px';
-  statusDot.style.borderRadius = '50%';
-  statusDot.style.background = '#999';
-  statusDot.style.flexShrink = '0';
-
+  statusDot.style.cssText = 'width:6px;height:6px;border-radius:50%;background:#999;flex-shrink:0;';
   var statusTime = document.createElement('span');
-
-  statusWrap.appendChild(statusDot);
-  statusWrap.appendChild(statusTime);
-  titleBar.appendChild(titleLabel);
-  titleBar.appendChild(statusWrap);
+  statusWrap.append(statusDot, statusTime);
+  titleBar.append(titleLabel, pillWrap, statusWrap);
   mount.appendChild(titleBar);
-
   function setStatus(ok){
     statusDot.style.background = ok ? '#2ecc71' : '#e74c3c';
-    var t = stationNow();
-    var pad2 = function(n){ return n < 10 ? '0' + n : String(n); };
-    statusTime.textContent = pad2(t.getUTCHours()) + ':' + pad2(t.getUTCMinutes()) + ':' + pad2(t.getUTCSeconds());
+    var p = stationParts(new Date());
+    statusTime.textContent = p.hour + ':' + p.minute + ':' + p.second;
   }
 
   var contentWrap = document.createElement('div');
-  contentWrap.style.height = '175px';
-  contentWrap.style.width = '100%';
-  contentWrap.style.boxSizing = 'border-box';
-  contentWrap.style.overflow = 'hidden';
-  contentWrap.style.display = 'grid';
-  contentWrap.style.gridTemplateColumns = '1fr 1px 1fr 1px 1fr';
-  contentWrap.style.gridTemplateRows = '175px';
-  contentWrap.style.gap = '0';
-  contentWrap.style.padding = '4px 6px 0';
-  contentWrap.style.fontSize = '9px';
-  contentWrap.style.lineHeight = '1.35';
-  contentWrap.style.textAlign = 'left';
-  contentWrap.style.color = 'var(--bs-body-color)';
+  contentWrap.style.cssText = 'height:175px;width:100%;box-sizing:border-box;overflow:hidden;display:flex;align-items:stretch;color:var(--bs-body-color);';
   mount.appendChild(contentWrap);
+  var divider = document.createElement('div');
+  divider.style.cssText = 'position:absolute;left:60%;top:6px;bottom:6px;width:1px;background:var(--bs-border-color);pointer-events:none;';
+  mount.appendChild(divider);
+
+  // left: the picture of the day
+  var leftPane = document.createElement('div');
+  leftPane.style.cssText = 'flex:0 0 60%;width:60%;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:6px 8px 6px 12px;';
+  contentWrap.appendChild(leftPane);
+  var top = document.createElement('div');
+  top.style.cssText = 'display:flex;align-items:center;gap:8px;';
+  var iconBox = document.createElement('div');
+  iconBox.style.cssText = 'flex:0 0 62px;width:62px;height:62px;';
+  var topText = document.createElement('div');
+  topText.style.cssText = 'display:flex;flex-direction:column;gap:2px;min-width:0;';
+  var condEl = document.createElement('div');
+  condEl.className = 'fc-cond';
+  condEl.style.cssText = 'font-size:10px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;';
+  var tempsEl = document.createElement('div');
+  tempsEl.className = 'fc-temps';
+  tempsEl.style.cssText = 'font-family:"IBM Plex Mono", ui-monospace, monospace;color:var(--bw-accent);white-space:nowrap;';
+  topText.append(condEl, tempsEl);
+  top.append(iconBox, topText);
+  leftPane.appendChild(top);
+  var rows = document.createElement('div');
+  rows.className = 'fc-rows';
+  rows.style.cssText = 'display:flex;flex-direction:column;gap:1px;font-size:9px;line-height:17px;color:var(--bw-accent);';
+  leftPane.appendChild(rows);
+
+  // right: the day's summary
+  var rightPane = document.createElement('div');
+  rightPane.style.cssText = 'flex:0 0 40%;width:40%;box-sizing:border-box;overflow:hidden;display:flex;align-items:center;padding:6px 10px 6px 12px;';
+  contentWrap.appendChild(rightPane);
+  var summaryEl = document.createElement('div');
+  summaryEl.className = 'fc-summary';
+  summaryEl.setAttribute('dir', 'auto');
+  summaryEl.style.cssText = 'font-size:9px;line-height:1.38;max-height:100%;overflow:hidden;';
+  rightPane.appendChild(summaryEl);
 
   var cardLink = document.createElement('a');
   cardLink.className = 'card-whole-link';
@@ -3478,181 +3461,275 @@ try {
   // buttons; other pages open the full forecast page in the modal.
   cardLink.setAttribute('data-open', 'expand');
   cardLink.setAttribute('data-expand-url', 'stationforecast.html?embed=1&compact=1');
-  cardLink.style.position = 'absolute';
-  cardLink.style.top = '-20px';
-  cardLink.style.left = '0';
-  cardLink.style.right = '0';
-  cardLink.style.bottom = '0';
-  cardLink.style.display = 'block';
+  cardLink.style.cssText = 'position:absolute;top:-20px;left:0;right:0;bottom:0;display:block;';
   mount.appendChild(cardLink);
 
-  function getIconHtml(code, map){
+  // ---- 1 2 3: Today, Tomorrow, the third day ----
+  var dayIndex = 0;
+  try { var d0 = +localStorage.getItem(DAY_KEY); if (d0 >= 0 && d0 <= 2) dayIndex = d0; } catch (e) {}
+  function drawPills(names){
+    pillWrap.innerHTML = '';
+    names.forEach(function(name, i){
+      var on = i === dayIndex;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = String(i + 1);
+      b.title = (i + 1) + ': ' + name;
+      b.setAttribute('aria-label', name);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.style.cssText = 'all:unset;cursor:pointer;min-width:13px;height:13px;line-height:13px;padding:0 3px;box-sizing:border-box;' +
+        'border-radius:7px;text-align:center;font-size:8px;font-weight:600;font-family:inherit;' +
+        'border:1px solid ' + (on ? 'var(--bw-accent)' : 'var(--bs-border-color)') + ';' +
+        'background:' + (on ? 'var(--bw-accent)' : 'transparent') + ';color:' + (on ? 'var(--bs-body-bg,#fff)' : 'var(--bs-body-color)') + ';';
+      // a button press, not the card's link or a card drag
+      ['mousedown', 'pointerdown', 'dragstart'].forEach(function(ev){ b.addEventListener(ev, function(e){ e.stopPropagation(); }); });
+      b.addEventListener('click', function(e){
+        e.preventDefault(); e.stopPropagation();
+        if (i === dayIndex) return;
+        dayIndex = i;
+        try { localStorage.setItem(DAY_KEY, String(i)); } catch (err) {}
+        render();
+      });
+      pillWrap.appendChild(b);
+    });
+  }
 
-    var entry = map && map[code];
-    if (!entry) return '<span style="font-size:20px">\u2753</span>';
-    var iconName = entry.day;
-    var emoji = entry.emoji || '\u2753';
+  // ---- reading the forecast ----
+  function arr(o, keys){ for (var i = 0; i < keys.length; i++) if (Array.isArray(o[keys[i]])) return o[keys[i]]; return []; }
+  function num(v){ return typeof v === 'number' && isFinite(v) ? v : null; }
+  function nums(a){ return a.filter(function(v){ return v != null && isFinite(v); }); }
+  function maxOf(a){ a = nums(a); return a.length ? Math.max.apply(null, a) : null; }
+  function minOf(a){ a = nums(a); return a.length ? Math.min.apply(null, a) : null; }
+  function sumOf(a){ return nums(a).reduce(function(s, v){ return s + v; }, 0); }
 
-    var label = DivumWXI18N.t(entry.label || 'Unknown');
-    if (iconName) {
-      return '<img src="' + ICON_BASE + iconName + '.svg" alt="' + label + '" title="' + label +
-        '" width="34" height="34" style="width:34px;height:34px;display:block;margin:2px 0;">';
+  // Weather codes in broad groups, by how much they matter in a summary.
+  function category(code){
+    code = +code;
+    if (code >= 95) return { k: 'thunder', sev: 7 };
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { k: 'snow', sev: 6 };
+    if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return { k: 'rain', sev: 5 };
+    if (code >= 51 && code <= 57) return { k: 'drizzle', sev: 4 };
+    if (code === 45 || code === 48) return { k: 'fog', sev: 3 };
+    if (code === 3) return { k: 'cloudy', sev: 2 };
+    if (code === 2) return { k: 'partly', sev: 1 };
+    return { k: 'clear', sev: 0 };
+  }
+
+  // One day of the forecast: the daily figures and its hours.
+  function dayData(data, d){
+    var dl = data.daily || {}, du = data.daily_units || {}, h = data.hourly || {}, hu = data.hourly_units || {};
+    var date = dl.time[d];
+    var hours = [];
+    (h.time || []).forEach(function(t, i){ if (String(t).slice(0, 10) === date) hours.push(i); });
+    var pick = function(keys, conv, unit){ var a = arr(h, keys); return hours.map(function(i){ var v = num(a[i]); return v == null ? null : (conv ? conv(v, unit) : v); }); };
+    var hrs = hours.map(function(i){ return +String(h.time[i]).slice(11, 13); });
+    var temp = pick(['temperature_2m'], toC, hu.temperature_2m);
+    var precip = pick(['precipitation'], toMM, hu.precipitation);
+    var wind = pick(['wind_speed_10m', 'windspeed_10m'], toMS, hu.wind_speed_10m || hu.windspeed_10m);
+    var gust = pick(['wind_gusts_10m', 'windgusts_10m'], toMS, hu.wind_gusts_10m || hu.windgusts_10m);
+    var pres = pick(['pressure_msl'], toHpa, hu.pressure_msl);
+    var dd = function(keys, conv, unit){ var a = arr(dl, keys); var v = num(a[d]); return v == null ? null : (conv ? conv(v, unit) : v); };
+    var tmax = dd(['temperature_2m_max'], toC, du.temperature_2m_max), tmin = dd(['temperature_2m_min'], toC, du.temperature_2m_min);
+    var windMax = dd(['wind_speed_10m_max', 'windspeed_10m_max'], toMS, du.wind_speed_10m_max || du.windspeed_10m_max);
+    var psum = dd(['precipitation_sum'], toMM, du.precipitation_sum);
+    return {
+      date: date, hrs: hrs,
+      code: dd(['weather_code', 'weathercode']) != null ? dd(['weather_code', 'weathercode']) : 0,
+      codes: pick(['weather_code', 'weathercode']),
+      temp: temp, precip: precip, wind: wind, gust: gust, pres: pres,
+      vis: pick(['visibility']),
+      tmax: tmax != null ? tmax : maxOf(temp), tmin: tmin != null ? tmin : minOf(temp),
+      precipSum: psum != null ? psum : sumOf(precip),
+      prob: dd(['precipitation_probability_max']),
+      windMax: windMax != null ? windMax : maxOf(wind),
+      gustMax: maxOf(gust),
+      windDir: dd(['wind_direction_10m_dominant', 'winddirection_10m_dominant']),
+      presMin: minOf(pres), presMax: maxOf(pres),
+      uv: dd(['uv_index_max'])
+    };
+  }
+
+  // ---- the summary ----
+  var PERIODS = [
+    { name: 'Night',     from: 0,  to: 6,  when: 'overnight' },
+    { name: 'Morning',   from: 6,  to: 12, when: 'in the morning' },
+    { name: 'Afternoon', from: 12, to: 18, when: 'in the afternoon' },
+    { name: 'Evening',   from: 18, to: 24, when: 'in the evening' }
+  ];
+  function inPeriod(day, p){ var out = []; day.hrs.forEach(function(h, i){ if (h >= p.from && h < p.to) out.push(i); }); return out; }
+  // The weather of a part of the day: precipitation, fog or thunder if it lasts
+  // two hours or more (thunder: one), otherwise the commonest sky.
+  function periodCondition(day, idx){
+    var counts = {}, byCat = {};
+    idx.forEach(function(i){
+      var c = day.codes[i]; if (c == null) return;
+      var cat = category(c);
+      counts[cat.k] = (counts[cat.k] || 0) + 1;
+      (byCat[cat.k] = byCat[cat.k] || []).push(c);
+    });
+    var cats = Object.keys(counts);
+    if (!cats.length) return null;
+    var sig = cats.filter(function(k){ var s = category(byCat[k][0]).sev; return s >= 3 && (counts[k] >= 2 || k === 'thunder'); })
+      .sort(function(a, b){ return category(byCat[b][0]).sev - category(byCat[a][0]).sev; });
+    var k = sig.length ? sig[0] : cats.sort(function(a, b){ return counts[b] - counts[a] || category(byCat[b][0]).sev - category(byCat[a][0]).sev; })[0];
+    var freq = {};
+    byCat[k].forEach(function(c){ freq[c] = (freq[c] || 0) + 1; });
+    var code = Object.keys(freq).sort(function(a, b){ return freq[b] - freq[a] || b - a; })[0];
+    return { k: k, label: T((iconMap[code] && iconMap[code].label) || 'Unknown') };
+  }
+  function wettest(day){
+    var best = null, bestSum = 0;
+    PERIODS.forEach(function(p){
+      var s = 0; inPeriod(day, p).forEach(function(i){ s += day.precip[i] || 0; });
+      if (s > bestSum){ bestSum = s; best = p; }
+    });
+    return best;
+  }
+  function summary(day, prev){
+    var out = [];
+    // the sky: one condition for the day, or one for each part of it
+    var parts = PERIODS.slice(1).map(function(p){ return { p: p, c: periodCondition(day, inPeriod(day, p)) }; })
+      .filter(function(x){ return x.c; });
+    if (parts.length){
+      var same = parts.every(function(x){ return x.c.k === parts[0].c.k; });
+      if (same) out.push(F('{cond} for most of the day.', { cond: parts[0].c.label }));
+      else parts.forEach(function(x){ out.push(F(x.p.name + ': {cond}.', { cond: x.c.label })); });
     }
-    return '<span title="' + label + '" style="font-size:20px">' + emoji + '</span>';
-  }
-  function weatherText(code, map){
-    var label = map && map[code] && map[code].label;
-
-    return DivumWXI18N.t(label || 'Unknown');
-  }
-
-  function safeSlice(arr, offset, length, fallback){
-    if (!Array.isArray(arr) || !arr.length) {
-      var f = []; for (var k = 0; k < length; k++) f.push(fallback);
-      return f;
+    // temperatures, and against the day before
+    if (day.tmin != null && day.tmax != null)
+      out.push(F('Temperatures {min} to {max}.', { min: tempNum(day.tmin), max: tempLabel(day.tmax) }));
+    if (prev && prev.tmax != null && day.tmax != null){
+      if (day.tmax - prev.tmax >= 3) out.push(T('Warmer than the day before.'));
+      else if (prev.tmax - day.tmax >= 3) out.push(T('Colder than the day before.'));
     }
-    return arr.slice(offset, offset + length);
-  }
-  function maxOf(arr){ return arr.length ? Math.max.apply(null, arr) : 0; }
-  function minOf(arr){ return arr.length ? Math.min.apply(null, arr) : 0; }
-  function sumOf(arr){ return arr.reduce(function(a, b){ return a + b; }, 0); }
-  function pickAt(obj, keys, idx, fallback){
-    for (var i = 0; i < keys.length; i++){
-      if (obj[keys[i]] && obj[keys[i]][idx] !== undefined) return obj[keys[i]][idx];
-    }
-    return fallback;
-  }
-
-  function buildSegments(data){
-    var h = data.hourly;
-    var hu = data.hourly_units || {};
-    var hours = h.time;
-    var count = hours.length;
-    var segments = [];
-
-    var tempUnit = hu.temperature_2m;
-    var rainUnit = hu.precipitation;
-    var windUnit = hu.windspeed_10m || hu.wind_speed_10m;
-
-    function makeDaySegment(dayOffset){
-      var offset = dayOffset * 24;
-      var temps = safeSlice(h.temperature_2m, offset, 24, 0).map(function(v){ return toCelsius(v, tempUnit); });
-      var rains = safeSlice(h.precipitation, offset, 24, 0).map(function(v){ return toMM(v, rainUnit); });
-      var probs = safeSlice(h.precipitation_probability, offset, 24, 0);
-      var winds = safeSlice(h.windspeed_10m || h.wind_speed_10m, offset, 24, 0).map(function(v){ return toMS(v, windUnit); });
-      var dirs  = safeSlice(h.winddirection_10m || h.wind_direction_10m, offset, 24, 0);
-      var uv    = safeSlice(h.uv_index, offset, 24, 0);
-
-      var midIdx = Math.min(offset + 12, count - 1);
-
-      return {
-        date: String(hours[Math.min(offset, count - 1)]).slice(0, 10),
-        tmaxC: maxOf(temps), tminC: minOf(temps),
-        rainMM: sumOf(rains),
-        rainProb: maxOf(probs),
-        windMS: maxOf(winds),
-        windDir: deg2compass(dirs[Math.min(12, dirs.length - 1)] || 0),
-        uv: Math.round((maxOf(uv) || 0) * 10) / 10,
-        code: pickAt(h, ['weathercode', 'weather_code'], midIdx, 0)
-      };
-    }
-
-    for (var i = 0; i * 24 < count; i++){
-      segments.push(makeDaySegment(i));
-    }
-    return segments;
-  }
-
-  function labelFor(s, todayStr, tomorrowStr){
-
-    if (s.date === todayStr) return DivumWXI18N.t('Today');
-    if (s.date === tomorrowStr) return DivumWXI18N.t('Tomorrow');
-    return weekdayAbbrev(s.date);
-  }
-
-  function renderCard(data, map){
-    var segments = buildSegments(data);
-    var view = segments.slice(0, 3);
-
-    var now = stationNow();
-    var todayStr = fmtDate(now);
-    var tomorrowStr = fmtDate(addDays(now, 1));
-
-    titleLabel.textContent = DivumWXI18N.t('Forecast') + ' (\u00B0' + currentUnits.temp + ')';
-
-    function miniIcon(name, size, valign, boostContrast){
-      var px = size || 19;
-      var va = valign || -5;
-      var filterCss = '';
-      if (boostContrast) {
-        filterCss = document.body.classList.contains('light')
-          ? 'filter:brightness(0) saturate(100%) opacity(0.6);'
-          : 'filter:brightness(0) invert(1) opacity(0.9);';
+    // precipitation: how much, when, and how likely
+    var prob = day.prob != null ? Math.round(day.prob) : null;
+    if (day.precipSum < 0.2){
+      if (prob != null && prob >= 30) out.push(F('A {prob}% chance of precipitation.', { prob: prob }));
+      else out.push(T('Staying dry.'));
+    } else {
+      var wetHours = day.precip.filter(function(v){ return v >= 0.1; }).length;
+      var vals = { amount: rainLabel(day.precipSum), prob: prob != null ? prob : '—' };
+      if (wetHours >= 12) out.push(F('{amount} of precipitation expected through the day ({prob}% chance).', vals));
+      else {
+        var w = wettest(day);
+        vals.when = T(w ? w.when : 'in the afternoon');
+        out.push(F('{amount} of precipitation expected, mainly {when} ({prob}% chance).', vals));
       }
-      return '<img src="' + ICON_BASE + name + '.svg" style="width:' + px + 'px;height:' + px + 'px;vertical-align:' + va + 'px;margin-right:3px;' + filterCss + '">';
     }
+    // wind and gusts
+    if (day.windMax != null){
+      var bf = beaufort(day.windMax);
+      if (bf.force === 0) out.push(T('Mostly calm.'));
+      else out.push(F('{beaufort} from the {dir}, gusting to {gust}.', {
+        beaufort: T(bf.label), dir: day.windDir != null ? compass(day.windDir) : '—',
+        gust: day.gustMax != null ? windLabel(day.gustMax) : '—' }));
+    }
+    // pressure through the day
+    var pr = nums(day.pres);
+    if (pr.length >= 2){
+      var a = pr[0], b = pr[pr.length - 1], u = ' ' + pressureUnit();
+      if (b - a >= 3) out.push(F('Pressure rising from {from} to {to}.', { from: pressureLabel(a), to: pressureLabel(b) + u }));
+      else if (a - b >= 3) out.push(F('Pressure falling from {from} to {to}.', { from: pressureLabel(a), to: pressureLabel(b) + u }));
+      else out.push(F('Pressure steady around {value}.', { value: pressureLabel(sumOf(pr) / pr.length) + u }));
+    }
+    // fog, frost, strong sun
+    var fogBy = PERIODS.map(function(p){
+      return { p: p, n: inPeriod(day, p).filter(function(i){ var c = +day.codes[i]; return c === 45 || c === 48 || (day.vis[i] != null && day.vis[i] < 1000); }).length };
+    }).sort(function(x, y){ return y.n - x.n; });
+    var fogSaid = parts.some(function(x){ return x.c.k === 'fog'; });
+    if (fogBy[0].n >= 2 && !fogSaid) out.push(F('Fog possible {when}.', { when: T(fogBy[0].p.when) }));
+    if (day.tmin != null && day.tmin <= 1) out.push(T('Frost possible.'));
+    if (day.uv != null && day.uv >= 6) out.push(T('High UV around midday.'));
+    // Chinese and Japanese sentences run on without a space
+    var lang = DivumWXI18N.getLanguage ? DivumWXI18N.getLanguage() : 'en';
+    return out.join(/^(cn|ja)$/.test(lang) ? '' : ' ');
+  }
 
-    var DIVIDER = '<div style="align-self:stretch;width:1px;margin:6px 0;background:var(--bs-border-color);"></div>';
+  // ---- drawing ----
+  function miniIcon(name, boost){
+    var f = '';
+    if (boost) f = document.body.classList.contains('light')
+      ? 'filter:brightness(0) saturate(100%) opacity(0.6);' : 'filter:brightness(0) invert(1) opacity(0.9);';
+    return '<img src="' + ICON_BASE + name + '.svg" alt="" style="width:19px;height:19px;vertical-align:-5px;margin-right:4px;' + f + '">';
+  }
+  function row(icon, text, title){
+    return '<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"' + (title ? ' title="' + title + '"' : '') + '>' + icon + text + '</div>';
+  }
+  function render(){
+    var data = lastForecastJson;
+    if (!data || !data.daily || !Array.isArray(data.daily.time)) return;
+    // the forecast's first day may be yesterday's if it is a little old
+    var start = Math.max(0, data.daily.time.indexOf(todayStr()));
+    var n = Math.min(3, data.daily.time.length - start);
+    if (n <= 0) return;
+    var hasToday = data.daily.time[start] === todayStr(), names = [];
+    for (var i = 0; i < n; i++)
+      names.push(hasToday && i === 0 ? T('Today') : hasToday && i === 1 ? T('Tomorrow') : weekdayName(data.daily.time[start + i]));
+    if (dayIndex >= n) dayIndex = 0;
+    drawPills(names);
+    var di = start + dayIndex;
+    var day = dayData(data, di), prev = di > 0 ? dayData(data, di - 1) : null;
+    titleLabel.textContent = T('Forecast') + ' · ' + names[dayIndex] + ' (°' + (units.temp === 'F' ? 'F' : 'C') + ')';
+
+    var entry = iconMap[day.code] || {};
+    var label = T(entry.label || 'Unknown');
+    iconBox.innerHTML = entry.day
+      ? '<img src="' + ICON_BASE + entry.day + '.svg" alt="' + label + '" title="' + label + '" style="width:62px;height:62px;display:block;">'
+      : '<span style="font-size:40px;line-height:62px;">' + (entry.emoji || '❓') + '</span>';
+    condEl.textContent = label;
+    tempsEl.innerHTML = day.tmax == null ? '—'
+      : '<span style="font-size:19px;">' + tempNum(day.tmax) + '°</span>' +
+        '<span style="font-size:11px;opacity:.85;"> / ' + tempLabel(day.tmin) + '</span>';
 
     var html = '';
-    for (var i = 0; i < view.length; i++){
-      var s = view[i];
-      var lbl = labelFor(s, todayStr, tomorrowStr);
-
-      var tempText = tempValueOnly(s.tmaxC) + '-' + tempLabel(s.tminC);
-      var extra = 'UV-I ' + s.uv;
-      var icon = getIconHtml(s.code, map);
-      var text = weatherText(s.code, map);
-
-      if (i > 0) html += DIVIDER;
-      html +=
-        '<div style="display:flex;flex-direction:column;align-items:flex-start;justify-content:space-evenly;height:100%;overflow:hidden;padding:0 6px;box-sizing:border-box;">' +
-          '<div style="font-size:11px;">' + lbl + '</div>' +
-          icon +
-          '<div style="font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;">' + text + '</div>' +
-          '<div style="font-size:9px;line-height:2.3;color:var(--bw-accent);">' +
-            miniIcon('thermometer', 26, -8) + tempText + '<br>' +
-            miniIcon('raindrop') + rainLabel(s.rainMM) + ' (' + s.rainProb + '%)<br>' +
-            miniIcon('wind', 19, -5, true) + s.windDir + ' ' + windLabel(s.windMS) + '<br>' +
-            extra +
-          '</div>' +
-        '</div>';
+    html += row(miniIcon('raindrop'), rainLabel(day.precipSum || 0) + (day.prob != null ? ' · ' + Math.round(day.prob) + '%' : ''), T('Precipitation'));
+    html += row(miniIcon('wind', true), (day.windDir != null ? compass(day.windDir) + ' ' : '') +
+      (day.windMax != null ? windLabel(day.windMax) : '—') +
+      (day.gustMax != null ? ' · ' + T('Gust') + ' ' + windLabel(day.gustMax) : ''), T('Wind'));
+    if (day.windMax != null){
+      var bf = beaufort(day.windMax);
+      html += row(miniIcon('wind-beaufort-' + bf.force, true), bf.force + ' Bft · ' + T(bf.label), T('Beaufort'));
     }
-    contentWrap.innerHTML = html;
+    if (day.presMin != null)
+      html += row(miniIcon('barometer'), pressureLabel(day.presMin) + '–' + pressureLabel(day.presMax) + ' ' + pressureUnit(), T('Pressure'));
+    if (day.uv != null) html += row(miniIcon('uv-index'), 'UV ' + (Math.round(day.uv * 10) / 10), T('UV Index'));
+    rows.innerHTML = html;
+
+    // the summary; a smaller type if a long one would not fit
+    summaryEl.textContent = summary(day, prev);
+    var sizes = [9, 8.5, 8, 7.5];
+    for (var s = 0; s < sizes.length; s++){
+      summaryEl.style.fontSize = sizes[s] + 'px';
+      if (summaryEl.scrollHeight <= rightPane.clientHeight - 12) break;
+    }
   }
 
   var lastForecastJson = null;
   var iconMap = {};
+  window.addEventListener('unitsystemchange', function(e){
+    if (e.detail && e.detail.config){ units = e.detail.config; render(); }
+  });
+  window.addEventListener('i18nready', render);
+  window.addEventListener('themechange', render);
   function loadIconMap(){
-    return fetch(ICON_MAP_URL + ((ICON_MAP_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), { cache: 'no-store' })
+    return fetch(ICON_MAP_URL + '?_=' + Date.now(), { cache: 'no-store' })
       .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function(json){ iconMap = (json && json.mapping) || {}; })
-      .catch(function(e){
-        console.warn('cardForecast: icon map fetch failed —', e.message);
-        iconMap = {};
-      });
+      .catch(function(e){ console.warn('cardForecast: icon map fetch failed —', e.message); iconMap = {}; });
   }
   function refresh(){
-    fetch(FORECAST_JSON_URL + ((FORECAST_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), { cache: 'no-store' })
+    fetch(FORECAST_JSON_URL + '?_=' + Date.now(), { cache: 'no-store' })
       .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function(json){
-        lastForecastJson = json;
-        renderCard(json, iconMap);
-        setStatus(true);
-      })
-      .catch(function(e){
-        console.warn('cardForecast: forecast fetch failed —', e.message);
-        setStatus(false);
-      });
+      .then(function(json){ lastForecastJson = json; render(); setStatus(true); })
+      .catch(function(e){ console.warn('cardForecast: forecast fetch failed —', e.message); setStatus(false); });
   }
-
   loadIconMap().then(refresh);
   setInterval(refresh, POLL_MS);
 })();
 } catch (e) {
   console.error("cardsBundle: cardForecast.js failed:", e);
 }
-
 /* ===== cardAnemometer.js ===== */
 try {
 /*
