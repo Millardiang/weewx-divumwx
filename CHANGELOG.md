@@ -1,5 +1,20 @@
 ## Unreleased — for 3.3.0
 
+### Wind Instrument card: cups seen from above
+- `cardWindInstrument.js` 1.0.1 (`cardsBundleNew.js` 1.38.1): each cup is
+  drawn as it looks from directly above, a half disc with a straight lip
+  (its open mouth seen edge on), rather than a round cup. As on a real
+  anemometer the rounded back leads and the open mouth trails, the wind
+  pushing into it. `index.html` loads `cardsBundleNew.js?v=1.38.1`.
+
+### Aneroid Barometer card: reading window
+- `aneroidDial.js` 1.0.3: the card's compact dial shows the current reading
+  in a window below the centre, as on the Hygrometer, Pyranometer and UV
+  Meter cards. It follows the 1 2 3 pressure shown and the dashboard's
+  pressure unit. `index.html` and `barometer.html` load
+  `aneroidDial.js?v=1.0.3`. The full-size dial on the Barometer page is
+  unchanged.
+
 ### Pyranometer and UV Meter cards (new, beside the Solar Radiation and UV Index cards)
 - `cardPyranometer` and `cardUvMeter` (`cardSunDials.js`, `cardsBundleNew.js`
   1.38.0): the Solar Radiation and UV Index cards as instrument dials, in
