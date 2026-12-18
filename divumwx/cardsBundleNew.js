@@ -1,8 +1,11 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.39.0
+# cardsBundleNew.js version 1.40.0
+#  1.40.0: weather fact cards (cardFacts.js), to fill the last row of cards.
+#  1.39.1: Wind Instrument card 1.0.3: the cups the right way round again.
 #  1.39.0: alertBar.js 1.2.0: festival greetings in the alert bar.
-#  1.38.1: Wind Instrument card 1.0.2: cups drawn as seen from above.
+#  1.38.1: Wind Instrument card 1.0.3: cups drawn as seen from above, the
+#          rounded back leading and the straight lip trailing.
 #  1.38.0: Hygrometer card (cardHygrometer.js); Pyranometer and UV Meter
 #          cards (cardSunDials.js).
 #  1.37.0: Wind Instrument card (cardWindInstrument.js, mechanical sensor) and
@@ -1714,8 +1717,7 @@ try {
   // Easter by the usual rule. Chinese New Year, Diwali and Holi are from
   // tables (the browser's Chinese calendar is a day out in some years, and
   // has no Hindu calendar); after the last year in a table, that festival
-  // isn't shown. A visitor can close a greeting: it then stays closed for
-  // that festival this year (localStorage divumwxFestivalClosed).
+  // isn't shown. There's no close button: a greeting shows for all its days.
   var CNY = { 2025: '01-29', 2026: '02-17', 2027: '02-06', 2028: '01-26', 2029: '02-13', 2030: '02-03',
               2031: '01-23', 2032: '02-11', 2033: '01-31', 2034: '02-19', 2035: '02-08', 2036: '01-28',
               2037: '02-15', 2038: '02-04', 2039: '01-24', 2040: '02-12' };
@@ -1831,21 +1833,13 @@ try {
     { key: 'thanksgiving', span: [0, 0], main: function(n){ return n === thanksgiving(ymd(n).y); },
       bg: '#9A3F12', text: '#FFF1D6', border: '#E0A526', icon: 'turkey',
       text_: function(){ return ['Happy Thanksgiving!', 'A day to give thanks for the harvest and the year past.']; } },
-    { key: 'christmas', span: [-1, 1], main: function(n){ var t = ymd(n); return t.m === 12 && t.d === 25; },
+    // 1 December (24 days before) to Twelfth Night, 5 January (11 days after)
+    { key: 'christmas', span: [-24, 11], main: function(n){ var t = ymd(n); return t.m === 12 && t.d === 25; },
       bg: '#B3121F', text: '#FFFFFF', border: '#1E7B34', icon: 'tree',
-      text_: function(o){ return [o < 0 ? 'Christmas Eve' : 'Merry Christmas!', "Season's greetings."]; } }
+      text_: function(o){ return [o === -1 ? 'Christmas Eve' : 'Merry Christmas!', "Season's greetings."]; } }
   ];
-  var FESTIVAL_CLOSED_KEY = 'divumwxFestivalClosed';
-  function closedFestivals(){
-    try { return JSON.parse(localStorage.getItem(FESTIVAL_CLOSED_KEY) || '[]') || []; } catch (e) { return []; }
-  }
-  function closeFestival(id){
-    try {
-      var list = closedFestivals().filter(function(x){ return x !== id; });
-      list.push(id);
-      localStorage.setItem(FESTIVAL_CLOSED_KEY, JSON.stringify(list.slice(-30)));
-    } catch (e) {}
-  }
+  // 1.2.0 test builds had a close button; forget what it stored.
+  try { localStorage.removeItem('divumwxFestivalClosed'); } catch (e) {}
   // Today's festivals: [{ f, offset, main }] for the station's date, or
   // for `today` (a day number) when given.
   function festivalsOn(today, wanted){
@@ -1861,11 +1855,8 @@ try {
   }
   function festivalSections(wanted, today, country){
     festivalCountry = country ? String(country).toLowerCase() : null;
-    var closed = closedFestivals();
     var T = DivumWXI18N.t;
-    return festivalsOn(today == null ? stationToday() : today, wanted).filter(function(x){
-      return closed.indexOf(x.f.key + '-' + x.main) === -1;
-    }).map(function(x){
+    return festivalsOn(today == null ? stationToday() : today, wanted).map(function(x){
       var f = x.f, words = f.text_(x.offset, x.main);
       var sec = buildSection({
         bg: f.bg.indexOf('gradient') === -1 ? f.bg : '#E6007E', text: f.text, border: f.border,
@@ -1880,18 +1871,6 @@ try {
       sec.setAttribute('data-festival', f.key);
       if (f.bg.indexOf('gradient') !== -1) sec.style.background = f.bg;
       if (f.shadow) sec.style.textShadow = '0 1px 2px rgba(0,0,0,.55)';
-      var close = document.createElement('button');
-      close.type = 'button';
-      close.className = 'alert-close';
-      close.innerHTML = '&times;';
-      close.title = T('Close');
-      close.setAttribute('aria-label', T('Close'));
-      close.addEventListener('click', function(){
-        closeFestival(f.key + '-' + x.main);
-        if (sec.parentNode) sec.parentNode.removeChild(sec);
-        mount.classList.toggle('has-content', mount.children.length > 0);
-      });
-      sec.querySelector('.alert-inner').appendChild(close);
       return sec;
     });
   }
@@ -5057,8 +5036,9 @@ try {
 try {
 /*
 ##############################################################################################
-# cardWindInstrument.js version 1.0.2
-#  1.0.2: the cups' straight lip leads the turn.
+# cardWindInstrument.js version 1.0.3
+#  1.0.3: back to 1.0.1's cups: the rounded back leads, the straight lip trails.
+#  1.0.2: the cups' straight lip leads the turn (wrong way round).
 #  1.0.1: the cups drawn as seen from above, a half disc with a straight lip.
 #  Wind Instrument: the Anemometer and Wind Compass in one card, in the style of
 #  the Aneroid Barometer card. A brass-bezelled compass dial (N, E, S, W and a
@@ -5313,11 +5293,12 @@ try {
     [0, 120, 240].forEach(function(a){
       var arm = rotorG.append('g').attr('transform', 'rotate(' + a + ')');
       arm.append('rect').attr('x', -4).attr('y', -92).attr('width', 8).attr('height', 92).attr('rx', 3).attr('fill', url('steel'));
-      // a cup from directly above: a half disc, its open mouth seen edge on
-      // as a straight lip leading the (anticlockwise) turn, its rounded back trailing
-      var cup = arm.append('g').attr('transform', 'translate(-10,-92)');
-      cup.append('path').attr('d', 'M0,-31 A31,31 0 0 1 0,31 Z').attr('fill', url('brass')).attr('stroke', p.brass2).attr('stroke-width', 1.5);
-      cup.append('path').attr('d', 'M6,-22 A22,22 0 0 1 6,22').attr('fill', 'none').attr('stroke', p.brass0).attr('stroke-width', 3).attr('stroke-linecap', 'round').attr('opacity', .55);
+      // a cup from directly above: a half disc, its rounded back leading the
+      // (anticlockwise) turn and its open mouth seen edge on, a straight lip
+      // trailing, as on a real anemometer (the wind pushes into the mouth)
+      var cup = arm.append('g').attr('transform', 'translate(10,-92)');
+      cup.append('path').attr('d', 'M0,-31 A31,31 0 0 0 0,31 Z').attr('fill', url('brass')).attr('stroke', p.brass2).attr('stroke-width', 1.5);
+      cup.append('path').attr('d', 'M-6,-22 A22,22 0 0 0 -6,22').attr('fill', 'none').attr('stroke', p.brass0).attr('stroke-width', 3).attr('stroke-linecap', 'round').attr('opacity', .55);
       cup.append('line').attr('x1', 0).attr('y1', -31).attr('x2', 0).attr('y2', 31).attr('stroke', p.brass2).attr('stroke-width', 5).attr('stroke-linecap', 'round');
     });
     rotorG.append('circle').attr('r', 20).attr('fill', url('boss')).attr('stroke', p.brass2).attr('stroke-width', 1.2);
@@ -17402,4 +17383,128 @@ try {
 })();
 } catch (e) {
   console.error("cardsBundle: cardEcowittBatteries.js failed:", e);
+}
+
+/* ===== cardFacts.js ===== */
+try {
+/*
+##############################################################################################
+# cardFacts.js version 1.0.0
+#  Weather fact cards: seven cards (#factCard1 to #factCard7), each a theme
+#  (lightning, rain, snow, wind, clouds, sunshine, rainbows) with a Meteocons
+#  icon and a weather fact, two facts a theme, taking turns day by day. They
+#  aren't cards to choose: the dashboard (index.html, fillLastRow) shows as
+#  many as the last row of cards needs to be full, none when it already is,
+#  starting with a different theme each day. Not draggable, no charts.
+##############################################################################################
+*/
+(function () {
+  'use strict';
+  var T = function (k) { return window.DivumWXI18N ? DivumWXI18N.t(k) : k; };
+  var FACTS = [
+    { theme: 'Lightning', icon: 'lightning-bolt', facts: [
+      'A lightning bolt heats the air around it to about 30,000 °C (54,000 °F), some five times hotter than the surface of the Sun.',
+      'Thunder is the sound of air heated by lightning expanding. Count the seconds from flash to rumble: divide by 3 for the distance in kilometres, or by 5 for miles.'] },
+    { theme: 'Rain', icon: 'raindrops', facts: [
+      'Raindrops are not tear-shaped. Small drops are round, and larger ones flatten as they fall, like the top of a bread bun.',
+      'The smell of rain on dry ground has a name, petrichor. Much of it comes from geosmin, made by bacteria in the soil.'] },
+    { theme: 'Snow', icon: 'snowflake', facts: [
+      'Nearly every snowflake has six sides, because ice crystals grow on a six-sided frame of water molecules.',
+      'Fresh snow is about 90 to 95 per cent air, which is why a snowfall makes everything so quiet.'] },
+    { theme: 'Wind', icon: 'wind', facts: [
+      'A wind is named after the direction it comes from: a westerly blows from the west, towards the east.',
+      'The Beaufort scale was devised in 1805 by Francis Beaufort of the Royal Navy, first to describe the sails a ship could carry.'] },
+    { theme: 'Clouds', icon: 'cloudy', facts: [
+      'A fair-weather cumulus cloud can hold about 500 tonnes of water, spread as tiny droplets through a huge volume of air.',
+      'Cloud droplets are so small that it takes about a million of them to make a single raindrop.'] },
+    { theme: 'Sunshine', icon: 'clear-day', facts: [
+      'Sunlight takes about 8 minutes 20 seconds to reach the Earth.',
+      'The Earth is closest to the Sun in early January. The seasons come from the tilt of the Earth, not its distance from the Sun.'] },
+    { theme: 'Rainbows', icon: 'rainbow', facts: [
+      'A rainbow is always opposite the Sun: with your back to the Sun, it is centred on the shadow of your head.',
+      'No two people see the same rainbow: each sees light from a different set of raindrops.'] }
+  ];
+  // The day, counted from 1970 in local time: the fact shown and the
+  // theme the filling starts with change each day.
+  function today(){ var d = new Date(); return Math.floor((d - d.getTimezoneOffset() * 6e4) / 864e5); }
+  window.DivumWXFacts = { count: FACTS.length, day: today };
+
+  function build(mount, i){
+    var f = FACTS[i];
+    mount.innerHTML = '';
+    mount.style.position = 'relative';
+    mount.style.display = mount.style.display || '';
+    var titleBar = document.createElement('div');
+    titleBar.style.cssText = 'position:absolute;top:-20px;left:0;right:0;height:20px;box-sizing:border-box;display:flex;' +
+      'align-items:center;gap:8px;padding:0 14px;font-size:9px;color:var(--bs-body-color);background:transparent;';
+    var titleLabel = document.createElement('span');
+    titleLabel.style.cssText = 'font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+    titleBar.appendChild(titleLabel);
+    mount.appendChild(titleBar);
+
+    var contentWrap = document.createElement('div');
+    contentWrap.style.cssText = 'height:175px;width:100%;box-sizing:border-box;overflow:hidden;display:flex;align-items:stretch;position:relative;';
+    mount.appendChild(contentWrap);
+    var divider = document.createElement('div');
+    divider.style.cssText = 'position:absolute;left:38%;top:6px;bottom:6px;width:1px;background:var(--bs-border-color);pointer-events:none;';
+    contentWrap.appendChild(divider);
+    var leftPane = document.createElement('div');
+    leftPane.style.cssText = 'flex:0 0 38%;width:38%;height:175px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:4px;';
+    var img = document.createElement('img');
+    img.src = './meteocons/fill/svg/' + f.icon + '.svg';
+    img.alt = '';
+    img.draggable = false;
+    img.style.cssText = 'width:100%;max-width:120px;height:auto;';
+    leftPane.appendChild(img);
+    contentWrap.appendChild(leftPane);
+    var rightPane = document.createElement('div');
+    rightPane.style.cssText = 'flex:0 0 62%;width:62%;height:175px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:8px 12px 8px 14px;';
+    var label = document.createElement('div');
+    label.style.cssText = 'font-size:8px;line-height:1.2;font-variant-caps:small-caps;letter-spacing:.03em;opacity:.8;margin-bottom:4px;';
+    var text = document.createElement('div');
+    text.className = 'fact-text';
+    text.style.cssText = 'font-size:12px;line-height:1.38;color:var(--bw-accent);';
+    rightPane.append(label, text);
+    contentWrap.appendChild(rightPane);
+
+    var shown = null;
+    function show(){
+      var key = f.facts[today() % f.facts.length];
+      var lang = window.DivumWXI18N && DivumWXI18N.getLanguage ? DivumWXI18N.getLanguage() : '';
+      // only when the card is showing: a hidden one has no size to fit to
+      if (mount.offsetParent === null) { shown = null; return; }
+      if (shown === key + '|' + lang) return;
+      shown = key + '|' + lang;
+      titleLabel.textContent = T('Weather fact') + ' · ' + T(f.theme);
+      label.textContent = T('Did you know?');
+      text.textContent = T(key);
+      // the longer translations: smaller type until the fact fits
+      var size = 12;
+      text.style.fontSize = size + 'px';
+      while (size > 8.5 && rightPane.scrollHeight > rightPane.clientHeight + 1){
+        size -= 0.5;
+        text.style.fontSize = size + 'px';
+      }
+    }
+    mount.divumwxFactShow = show;
+    show();
+    // again when it's shown (the dashboard turns fact cards on and off), the
+    // language changes, or a new day starts
+    if (window.ResizeObserver) new ResizeObserver(show).observe(mount);
+    window.addEventListener('i18nready', function(){ shown = null; show(); });
+    setInterval(show, 600000);
+  }
+
+  function start(){
+    for (var i = 0; i < FACTS.length; i++){
+      var m = document.getElementById('factCard' + (i + 1));
+      if (m) build(m, i);
+    }
+    if (typeof window.fillLastRow === 'function') window.fillLastRow();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+} catch (e) {
+  console.error("cardsBundle: cardFacts.js failed:", e);
 }

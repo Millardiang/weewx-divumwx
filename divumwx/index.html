@@ -205,19 +205,6 @@ footer.footer-compact .footer-center {
   border-radius: 3px;
   cursor: pointer;
 }
-.alertbar .alert-close {
-  flex: 0 0 auto;
-  margin-left: auto;
-  border: none;
-  background: transparent;
-  color: inherit;
-  font-size: 18px;
-  line-height: 18px;
-  padding: 0 2px;
-  cursor: pointer;
-  opacity: 0.7;
-}
-.alertbar .alert-close:hover { opacity: 1; }
 .alertbar-festival .alert-headline { align-self: center; }
 .alertbar .alert-less-btn {
   display: inline-block;
@@ -567,6 +554,10 @@ body.dark .card-expand-iframe { color-scheme: dark; }
 .card-not-enabled {
   display: none !important;
 }
+/* Weather fact cards: hidden until fillLastRow shows them to fill the last
+   row of cards. */
+.wrapper > .card-fact { display: none; cursor: default; }
+.wrapper > .card-fact.card-fact-on { display: block; }
 /* Cards the station shows only on its own network ([DivumWXCards]
    public_hidden_cards; see CARD VISIBILITY below). */
 .card-public-hidden {
@@ -819,6 +810,14 @@ setInterval(() => {
   <div id="webcam4Card30" data-card-id="cardWebcam4" class="card" draggable="true"></div>
   <div id="stationImageCard25" data-card-id="cardStationImage" class="card fixed" draggable="false"></div>
   <div id="ecowittBatteryCard32" data-card-id="cardEcowittBatteries" class="card" draggable="true"></div>
+  <!-- Weather fact cards (cardFacts.js): shown only to fill the last row (fillLastRow) -->
+  <div id="factCard1" class="card card-fact" draggable="false"></div>
+  <div id="factCard2" class="card card-fact" draggable="false"></div>
+  <div id="factCard3" class="card card-fact" draggable="false"></div>
+  <div id="factCard4" class="card card-fact" draggable="false"></div>
+  <div id="factCard5" class="card card-fact" draggable="false"></div>
+  <div id="factCard6" class="card card-fact" draggable="false"></div>
+  <div id="factCard7" class="card card-fact" draggable="false"></div>
   <footer>
     <div class="footer-left">
       <img src="./img/divumwxLogo2.svg" alt="DivumWX" class="footer-logo">
@@ -1134,7 +1133,7 @@ wrapper.addEventListener('dragover', e => {
   if (afterElement == null) {
     const fixedCards = wrapper.querySelectorAll('.card.fixed');
     const lastFixed = fixedCards.length ? fixedCards[fixedCards.length - 1] : null;
-    wrapper.insertBefore(dragging, lastFixed || wrapper.querySelector('footer'));
+    wrapper.insertBefore(dragging, lastFixed || wrapper.querySelector(':scope > .card-fact') || wrapper.querySelector('footer'));
   } else {
     wrapper.insertBefore(dragging, afterElement);
   }
@@ -1142,7 +1141,7 @@ wrapper.addEventListener('dragover', e => {
 
 function getDragAfterElement(container, x, y) {
   // the closed cards only: the open rows stay together at the top
-  const draggableElements = [...container.querySelectorAll(':scope > .card:not(.dragging):not(.fixed)')];
+  const draggableElements = [...container.querySelectorAll(':scope > .card:not(.dragging):not(.fixed):not(.card-fact)')];
   if (!draggableElements.length) return null;
 
   const rows = [];
@@ -1309,9 +1308,30 @@ function cardsPerRow() {
 // ==== HIDE INCOMPLETE ROWS ====
 
 function hideIncompleteRow() {
-  document.querySelectorAll('.card:not(.card-not-enabled):not(.card-public-hidden)').forEach(c => c.style.display = 'block');
+  document.querySelectorAll('.card:not(.card-not-enabled):not(.card-public-hidden):not(.card-fact)').forEach(c => c.style.display = 'block');
   centreIncompleteRows();
 }
+
+// ==== FILL THE LAST ROW ====
+// The weather fact cards (#factCard1-7, cardFacts.js) fill the last row of
+// cards, so every row is complete whatever the screen width: as many as
+// the row is short of (none when it's full, or one card a row on a phone),
+// starting with a different one each day. They come after every other card
+// and aren't dragged or saved in the card order.
+function fillLastRow() {
+  const facts = [...wrapper.querySelectorAll(':scope > .card-fact')];
+  if (!facts.length) return;
+  const cards = [...wrapper.querySelectorAll(':scope > .card:not(.card-fact)')]
+    .filter(c => getComputedStyle(c).display !== 'none');
+  const cols = getComputedStyle(wrapper).gridTemplateColumns.split(' ').filter(v => parseFloat(v) > 0).length;
+  const need = cols < 2 ? 0 : Math.min(facts.length, (cols - cards.length % cols) % cols);
+  const start = window.DivumWXFacts ? DivumWXFacts.day() % facts.length : 0;
+  const on = new Set();
+  for (let i = 0; i < need; i++) on.add(facts[(start + i) % facts.length]);
+  // (only a real change: the grid's MutationObserver calls this again)
+  facts.forEach(f => { if (f.classList.contains('card-fact-on') !== on.has(f)) f.classList.toggle('card-fact-on', on.has(f)); });
+}
+window.fillLastRow = fillLastRow;
 
 // ==== CENTRE INCOMPLETE ROWS ====
 // A row with fewer cards than the grid has columns (usually the last one)
@@ -1319,6 +1339,7 @@ function hideIncompleteRow() {
 // moved across with the CSS translate property, so dragging, expanding
 // and the card order are unchanged (transform stays free for .dragging).
 function centreIncompleteRows() {
+  fillLastRow();
   const cards = [...wrapper.querySelectorAll(':scope > .card')]
     .filter(c => c.offsetParent !== null && getComputedStyle(c).display !== 'none');
   const want = new Map(cards.map(c => [c, '']));
@@ -1521,6 +1542,6 @@ window.addEventListener('load', updateFooterVisibility);
 <script src="js/d3-geo-projection.4.0.0.min.js"></script>
 <script src="js/topojson.3.0.2.min.js"></script>
 <script src="aneroidDial.js?v=1.0.3"></script>
-<script src="cardsBundleNew.js?v=1.39.0"></script>
+<script src="cardsBundleNew.js?v=1.40.0"></script>
 </body>
 </html>
