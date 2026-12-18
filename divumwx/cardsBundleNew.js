@@ -1,10 +1,8 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.39.1
-#  1.39.1: Wind Instrument card 1.0.3: the cups the right way round again.
+# cardsBundleNew.js version 1.39.0
 #  1.39.0: alertBar.js 1.2.0: festival greetings in the alert bar.
-#  1.38.1: Wind Instrument card 1.0.3: cups drawn as seen from above, the
-#          rounded back leading and the straight lip trailing.
+#  1.38.1: Wind Instrument card 1.0.2: cups drawn as seen from above.
 #  1.38.0: Hygrometer card (cardHygrometer.js); Pyranometer and UV Meter
 #          cards (cardSunDials.js).
 #  1.37.0: Wind Instrument card (cardWindInstrument.js, mechanical sensor) and
@@ -1716,7 +1714,8 @@ try {
   // Easter by the usual rule. Chinese New Year, Diwali and Holi are from
   // tables (the browser's Chinese calendar is a day out in some years, and
   // has no Hindu calendar); after the last year in a table, that festival
-  // isn't shown. There's no close button: a greeting shows for all its days.
+  // isn't shown. A visitor can close a greeting: it then stays closed for
+  // that festival this year (localStorage divumwxFestivalClosed).
   var CNY = { 2025: '01-29', 2026: '02-17', 2027: '02-06', 2028: '01-26', 2029: '02-13', 2030: '02-03',
               2031: '01-23', 2032: '02-11', 2033: '01-31', 2034: '02-19', 2035: '02-08', 2036: '01-28',
               2037: '02-15', 2038: '02-04', 2039: '01-24', 2040: '02-12' };
@@ -1832,13 +1831,21 @@ try {
     { key: 'thanksgiving', span: [0, 0], main: function(n){ return n === thanksgiving(ymd(n).y); },
       bg: '#9A3F12', text: '#FFF1D6', border: '#E0A526', icon: 'turkey',
       text_: function(){ return ['Happy Thanksgiving!', 'A day to give thanks for the harvest and the year past.']; } },
-    // 1 December (24 days before) to Twelfth Night, 5 January (11 days after)
-    { key: 'christmas', span: [-24, 11], main: function(n){ var t = ymd(n); return t.m === 12 && t.d === 25; },
+    { key: 'christmas', span: [-1, 1], main: function(n){ var t = ymd(n); return t.m === 12 && t.d === 25; },
       bg: '#B3121F', text: '#FFFFFF', border: '#1E7B34', icon: 'tree',
-      text_: function(o){ return [o === -1 ? 'Christmas Eve' : 'Merry Christmas!', "Season's greetings."]; } }
+      text_: function(o){ return [o < 0 ? 'Christmas Eve' : 'Merry Christmas!', "Season's greetings."]; } }
   ];
-  // 1.2.0 test builds had a close button; forget what it stored.
-  try { localStorage.removeItem('divumwxFestivalClosed'); } catch (e) {}
+  var FESTIVAL_CLOSED_KEY = 'divumwxFestivalClosed';
+  function closedFestivals(){
+    try { return JSON.parse(localStorage.getItem(FESTIVAL_CLOSED_KEY) || '[]') || []; } catch (e) { return []; }
+  }
+  function closeFestival(id){
+    try {
+      var list = closedFestivals().filter(function(x){ return x !== id; });
+      list.push(id);
+      localStorage.setItem(FESTIVAL_CLOSED_KEY, JSON.stringify(list.slice(-30)));
+    } catch (e) {}
+  }
   // Today's festivals: [{ f, offset, main }] for the station's date, or
   // for `today` (a day number) when given.
   function festivalsOn(today, wanted){
@@ -1854,8 +1861,11 @@ try {
   }
   function festivalSections(wanted, today, country){
     festivalCountry = country ? String(country).toLowerCase() : null;
+    var closed = closedFestivals();
     var T = DivumWXI18N.t;
-    return festivalsOn(today == null ? stationToday() : today, wanted).map(function(x){
+    return festivalsOn(today == null ? stationToday() : today, wanted).filter(function(x){
+      return closed.indexOf(x.f.key + '-' + x.main) === -1;
+    }).map(function(x){
       var f = x.f, words = f.text_(x.offset, x.main);
       var sec = buildSection({
         bg: f.bg.indexOf('gradient') === -1 ? f.bg : '#E6007E', text: f.text, border: f.border,
@@ -1870,6 +1880,18 @@ try {
       sec.setAttribute('data-festival', f.key);
       if (f.bg.indexOf('gradient') !== -1) sec.style.background = f.bg;
       if (f.shadow) sec.style.textShadow = '0 1px 2px rgba(0,0,0,.55)';
+      var close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'alert-close';
+      close.innerHTML = '&times;';
+      close.title = T('Close');
+      close.setAttribute('aria-label', T('Close'));
+      close.addEventListener('click', function(){
+        closeFestival(f.key + '-' + x.main);
+        if (sec.parentNode) sec.parentNode.removeChild(sec);
+        mount.classList.toggle('has-content', mount.children.length > 0);
+      });
+      sec.querySelector('.alert-inner').appendChild(close);
       return sec;
     });
   }
@@ -5035,9 +5057,8 @@ try {
 try {
 /*
 ##############################################################################################
-# cardWindInstrument.js version 1.0.3
-#  1.0.3: back to 1.0.1's cups: the rounded back leads, the straight lip trails.
-#  1.0.2: the cups' straight lip leads the turn (wrong way round).
+# cardWindInstrument.js version 1.0.2
+#  1.0.2: the cups' straight lip leads the turn.
 #  1.0.1: the cups drawn as seen from above, a half disc with a straight lip.
 #  Wind Instrument: the Anemometer and Wind Compass in one card, in the style of
 #  the Aneroid Barometer card. A brass-bezelled compass dial (N, E, S, W and a
@@ -5292,12 +5313,11 @@ try {
     [0, 120, 240].forEach(function(a){
       var arm = rotorG.append('g').attr('transform', 'rotate(' + a + ')');
       arm.append('rect').attr('x', -4).attr('y', -92).attr('width', 8).attr('height', 92).attr('rx', 3).attr('fill', url('steel'));
-      // a cup from directly above: a half disc, its rounded back leading the
-      // (anticlockwise) turn and its open mouth seen edge on, a straight lip
-      // trailing, as on a real anemometer (the wind pushes into the mouth)
-      var cup = arm.append('g').attr('transform', 'translate(10,-92)');
-      cup.append('path').attr('d', 'M0,-31 A31,31 0 0 0 0,31 Z').attr('fill', url('brass')).attr('stroke', p.brass2).attr('stroke-width', 1.5);
-      cup.append('path').attr('d', 'M-6,-22 A22,22 0 0 0 -6,22').attr('fill', 'none').attr('stroke', p.brass0).attr('stroke-width', 3).attr('stroke-linecap', 'round').attr('opacity', .55);
+      // a cup from directly above: a half disc, its open mouth seen edge on
+      // as a straight lip leading the (anticlockwise) turn, its rounded back trailing
+      var cup = arm.append('g').attr('transform', 'translate(-10,-92)');
+      cup.append('path').attr('d', 'M0,-31 A31,31 0 0 1 0,31 Z').attr('fill', url('brass')).attr('stroke', p.brass2).attr('stroke-width', 1.5);
+      cup.append('path').attr('d', 'M6,-22 A22,22 0 0 1 6,22').attr('fill', 'none').attr('stroke', p.brass0).attr('stroke-width', 3).attr('stroke-linecap', 'round').attr('opacity', .55);
       cup.append('line').attr('x1', 0).attr('y1', -31).attr('x2', 0).attr('y2', 31).attr('stroke', p.brass2).attr('stroke-width', 5).attr('stroke-linecap', 'round');
     });
     rotorG.append('circle').attr('r', 20).attr('fill', url('boss')).attr('stroke', p.brass2).attr('stroke-width', 1.2);
