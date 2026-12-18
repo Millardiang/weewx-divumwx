@@ -1,8 +1,10 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.39.0
+# cardsBundleNew.js version 1.39.1
+#  1.39.1: Wind Instrument card 1.0.3: the cups the right way round again.
 #  1.39.0: alertBar.js 1.2.0: festival greetings in the alert bar.
-#  1.38.1: Wind Instrument card 1.0.2: cups drawn as seen from above.
+#  1.38.1: Wind Instrument card 1.0.3: cups drawn as seen from above, the
+#          rounded back leading and the straight lip trailing.
 #  1.38.0: Hygrometer card (cardHygrometer.js); Pyranometer and UV Meter
 #          cards (cardSunDials.js).
 #  1.37.0: Wind Instrument card (cardWindInstrument.js, mechanical sensor) and
@@ -5033,8 +5035,9 @@ try {
 try {
 /*
 ##############################################################################################
-# cardWindInstrument.js version 1.0.2
-#  1.0.2: the cups' straight lip leads the turn.
+# cardWindInstrument.js version 1.0.3
+#  1.0.3: back to 1.0.1's cups: the rounded back leads, the straight lip trails.
+#  1.0.2: the cups' straight lip leads the turn (wrong way round).
 #  1.0.1: the cups drawn as seen from above, a half disc with a straight lip.
 #  Wind Instrument: the Anemometer and Wind Compass in one card, in the style of
 #  the Aneroid Barometer card. A brass-bezelled compass dial (N, E, S, W and a
@@ -5289,11 +5292,12 @@ try {
     [0, 120, 240].forEach(function(a){
       var arm = rotorG.append('g').attr('transform', 'rotate(' + a + ')');
       arm.append('rect').attr('x', -4).attr('y', -92).attr('width', 8).attr('height', 92).attr('rx', 3).attr('fill', url('steel'));
-      // a cup from directly above: a half disc, its open mouth seen edge on
-      // as a straight lip leading the (anticlockwise) turn, its rounded back trailing
-      var cup = arm.append('g').attr('transform', 'translate(-10,-92)');
-      cup.append('path').attr('d', 'M0,-31 A31,31 0 0 1 0,31 Z').attr('fill', url('brass')).attr('stroke', p.brass2).attr('stroke-width', 1.5);
-      cup.append('path').attr('d', 'M6,-22 A22,22 0 0 1 6,22').attr('fill', 'none').attr('stroke', p.brass0).attr('stroke-width', 3).attr('stroke-linecap', 'round').attr('opacity', .55);
+      // a cup from directly above: a half disc, its rounded back leading the
+      // (anticlockwise) turn and its open mouth seen edge on, a straight lip
+      // trailing, as on a real anemometer (the wind pushes into the mouth)
+      var cup = arm.append('g').attr('transform', 'translate(10,-92)');
+      cup.append('path').attr('d', 'M0,-31 A31,31 0 0 0 0,31 Z').attr('fill', url('brass')).attr('stroke', p.brass2).attr('stroke-width', 1.5);
+      cup.append('path').attr('d', 'M-6,-22 A22,22 0 0 0 -6,22').attr('fill', 'none').attr('stroke', p.brass0).attr('stroke-width', 3).attr('stroke-linecap', 'round').attr('opacity', .55);
       cup.append('line').attr('x1', 0).attr('y1', -31).attr('x2', 0).attr('y2', 31).attr('stroke', p.brass2).attr('stroke-width', 5).attr('stroke-linecap', 'round');
     });
     rotorG.append('circle').attr('r', 20).attr('fill', url('boss')).attr('stroke', p.brass2).attr('stroke-width', 1.2);
