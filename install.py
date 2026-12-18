@@ -3236,6 +3236,33 @@ def apply_companion_cards(cfg):
     return added
 
 
+# The alert bar's festival greetings ([DivumWXCards] festivals): written,
+# with how to change it, into an existing [DivumWXCards] that hasn't got
+# it, so it can be switched off in weewx.conf (see ensure_festivals_setting).
+DIVUMWX_FESTIVALS_COMMENT = [
+    "",
+    "# Festival greetings in the alert bar (Christmas, New Year, Easter, Eid,",
+    "# Diwali, Hanukkah, Chinese New Year, Thanksgiving and more): on, off, or",
+    "# a list of the ones to show, e.g. festivals = christmas, newyear, easter",
+    "# Names: newyear, chinesenewyear, holi, easter, orthodoxeaster, passover,",
+    "# ramadan, eidalfitr, eidaladha, roshhashanah, diwali, halloween,",
+    "# hanukkah, thanksgiving, christmas",
+]
+
+
+def ensure_festivals_setting(cfg):
+    """Add festivals = on, with its comment, to [DivumWXCards] when it isn't
+    there (an existing setting is left as it is). Safe to call every run.
+    Returns True when it was added."""
+    dc = cfg.get('DivumWXCards')
+    if dc is None or 'festivals' in dc:
+        return False
+    dc['festivals'] = 'on'
+    if hasattr(dc, 'comments'):
+        dc.comments['festivals'] = list(DIVUMWX_FESTIVALS_COMMENT)
+    return True
+
+
 def apply_new_default_cards(cfg):
     """Add DIVUMWX_NEW_DEFAULT_CARDS to an existing [DivumWXCards]
     enabled_cards, each at most once per install (tracked in
@@ -5275,6 +5302,9 @@ class DivumwxInstaller(ExtensionInstaller):
             printer.out(f"Added the new default card {card} to [DivumWXCards] enabled_cards.", level=1)
         for card in apply_companion_cards(cfg):
             printer.out(f"Added the new card {card} beside its card in [DivumWXCards] enabled_cards.", level=1)
+        if ensure_festivals_setting(cfg):
+            printer.out("Festival greetings in the alert bar: on ([DivumWXCards] festivals; "
+                        "set it to off to turn them off).", level=1)
 
         # Wind sensor(s): asked once on an upgrade from before the question
         # (a first install answered it above); every run, the answer decides

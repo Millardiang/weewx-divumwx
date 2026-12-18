@@ -1,7 +1,8 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.38.1
-#  1.38.1: Wind Instrument card 1.0.1: cups drawn as seen from above.
+# cardsBundleNew.js version 1.39.0
+#  1.39.0: alertBar.js 1.2.0: festival greetings in the alert bar.
+#  1.38.1: Wind Instrument card 1.0.2: cups drawn as seen from above.
 #  1.38.0: Hygrometer card (cardHygrometer.js); Pyranometer and UV Meter
 #          cards (cardSunDials.js).
 #  1.37.0: Wind Instrument card (cardWindInstrument.js, mechanical sensor) and
@@ -1405,7 +1406,9 @@ try {
 try {
 /*
 ##############################################################################################
-# alertBar.js version 1.1.1
+# alertBar.js version 1.2.0
+#  1.2.0: festival greetings (Christmas, New Year, Chinese New Year, Easter,
+#         Diwali, Eid and more) in their own colours, after any warnings.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -1701,6 +1704,175 @@ try {
     return d.innerHTML;
   }
 
+  // ---- Festivals ----
+  // A greeting in the alert bar on the days of the year's festivals, in the
+  // festival's own colours, after any weather warnings. [DivumWXCards]
+  // festivals (archive.json meta.festivals) picks them: "all" (the default),
+  // [] for none, or a list of the keys below. The date is the station's own
+  // (its time zone). Islamic dates are Saudi Arabia's Umm al-Qura calendar and
+  // Hebrew dates the fixed Hebrew calendar, both worked out by the browser;
+  // Easter by the usual rule. Chinese New Year, Diwali and Holi are from
+  // tables (the browser's Chinese calendar is a day out in some years, and
+  // has no Hindu calendar); after the last year in a table, that festival
+  // isn't shown. There's no close button: a greeting shows for all its days.
+  var CNY = { 2025: '01-29', 2026: '02-17', 2027: '02-06', 2028: '01-26', 2029: '02-13', 2030: '02-03',
+              2031: '01-23', 2032: '02-11', 2033: '01-31', 2034: '02-19', 2035: '02-08', 2036: '01-28',
+              2037: '02-15', 2038: '02-04', 2039: '01-24', 2040: '02-12' };
+  // Lakshmi Puja, the main day (Drik Panchang, New Delhi)
+  var DIWALI = { 2025: '10-21', 2026: '11-08', 2027: '10-29', 2028: '10-17', 2029: '11-05', 2030: '10-26',
+                 2031: '11-14', 2032: '11-02', 2033: '10-22', 2034: '11-10', 2035: '10-30', 2036: '10-19',
+                 2037: '11-07', 2038: '10-27' };
+  // Rangwali Holi, the day of colours; shown from the day before (Holika
+  // Dahan) to the day after, as local reckonings differ by a day
+  var HOLI = { 2026: '03-04', 2027: '03-22', 2028: '03-11', 2029: '03-01', 2030: '03-20', 2031: '03-10',
+               2032: '03-27', 2033: '03-16', 2034: '03-05', 2035: '03-24', 2036: '03-12' };
+  var ANIMALS = ['Rat', 'Ox', 'Tiger', 'Rabbit', 'Dragon', 'Snake', 'Horse', 'Goat', 'Monkey', 'Rooster', 'Dog', 'Pig'];
+
+  // Days are counted as whole days since 1970-01-01 (dates, not times).
+  function dayNum(y, m, d){ return Math.round(Date.UTC(y, m - 1, d) / 864e5); }
+  function ymd(n){ var d = new Date(n * 864e5); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() }; }
+  function stationToday(){
+    var opts = { year: 'numeric', month: 'numeric', day: 'numeric' };
+    try { if (window.StationTime) opts.timeZone = window.StationTime.getTZ(); } catch (e) {}
+    var p = {};
+    try { new Intl.DateTimeFormat('en-US', opts).formatToParts(new Date()).forEach(function(x){ p[x.type] = x.value; }); }
+    catch (e) { delete opts.timeZone; new Intl.DateTimeFormat('en-US', opts).formatToParts(new Date()).forEach(function(x){ p[x.type] = x.value; }); }
+    return dayNum(+p.year, +p.month, +p.day);
+  }
+  function fromTable(table, n){
+    var md = table[ymd(n).y];
+    return md ? n === dayNum(ymd(n).y, +md.slice(0, 2), +md.slice(3)) : false;
+  }
+  function westernEaster(y){       // anonymous Gregorian algorithm
+    var a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+    var f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+    var i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    var month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+    return dayNum(y, month, day);
+  }
+  function orthodoxEaster(y){      // Julian computus, then to the Gregorian calendar
+    var a = y % 4, b = y % 7, c = y % 19, d = (19 * c + 15) % 30, e = (2 * a + 4 * b - d + 34) % 7;
+    var month = Math.floor((d + e + 114) / 31), day = ((d + e + 114) % 31) + 1;
+    var shift = Math.floor(y / 100) - Math.floor(y / 400) - 2;   // 13 days in 1900-2099
+    return dayNum(y, month, day) + shift;
+  }
+  // Thanksgiving: the second Monday in October for a station in Canada
+  // (archive.json meta.country_code "ca"), else the fourth Thursday in
+  // November (the United States).
+  var festivalCountry = null;
+  function thanksgiving(y){
+    if (festivalCountry === 'ca'){
+      var oct1 = dayNum(y, 10, 1), dow = (new Date(oct1 * 864e5)).getUTCDay();
+      return oct1 + ((8 - dow) % 7) + 7;          // first Monday, then a week on
+    }
+    var nov1 = dayNum(y, 11, 1), d = (new Date(nov1 * 864e5)).getUTCDay();
+    return nov1 + ((11 - d) % 7) + 21;            // first Thursday, then three weeks on
+  }
+  var calFmt = {};
+  function calParts(cal, n){
+    if (!(cal in calFmt)){
+      try { calFmt[cal] = new Intl.DateTimeFormat('en-u-ca-' + cal, { month: 'numeric', day: 'numeric', timeZone: 'UTC' }); }
+      catch (e) { calFmt[cal] = null; }
+      // A browser without that calendar falls back to the Gregorian one: no festival then.
+      if (calFmt[cal] && calFmt[cal].resolvedOptions().calendar !== cal) calFmt[cal] = null;
+    }
+    if (!calFmt[cal]) return null;
+    var p = {};
+    calFmt[cal].formatToParts(new Date(n * 864e5 + 432e5)).forEach(function(x){ p[x.type] = x.value; });
+    return p;
+  }
+  function onCal(cal, month, day){
+    return function(n){ var p = calParts(cal, n); return !!p && p.month === String(month) && p.day === String(day); };
+  }
+
+  // span: the days shown, from the main day (0); text(offset, main) gives
+  // [greeting, line]; colours: background, text, left border and icon.
+  var FESTIVALS = [
+    { key: 'newyear', span: [-1, 0], main: function(n){ var t = ymd(n); return t.m === 1 && t.d === 1; },
+      bg: '#0B1B3F', text: '#F5D27A', border: '#C9A227', icon: 'fireworks',
+      text_: function(o){ return [o < 0 ? "New Year's Eve" : 'Happy New Year!', 'Best wishes for the year ahead.']; } },
+    { key: 'chinesenewyear', span: [-1, 3], main: function(n){ return fromTable(CNY, n); },
+      bg: '#C8102E', text: '#FFE08A', border: '#FFD54F', icon: 'lantern',
+      text_: function(o, m){ return ['Happy Chinese New Year!', 'The Year of the ' + ANIMALS[((ymd(m).y - 2020) % 12 + 12) % 12] + '.']; } },
+    { key: 'holi', span: [-1, 1], main: function(n){ return fromTable(HOLI, n); },
+      bg: 'linear-gradient(100deg, #E6007E 0%, #FF6A00 28%, #F2B700 50%, #00A6A6 74%, #6A1B9A 100%)', text: '#FFFFFF', icon: 'holi', shadow: true,
+      text_: function(){ return ['Happy Holi!', 'The Hindu festival of colours and spring.']; } },
+    { key: 'easter', span: [0, 1], main: function(n){ return n === westernEaster(ymd(n).y); },
+      bg: '#FFF6C9', text: '#4A2C6F', border: '#9B7FD1', icon: 'egg',
+      text_: function(){ return ['Happy Easter!', '']; } },
+    { key: 'orthodoxeaster', span: [0, 1], main: function(n){ var y = ymd(n).y; return n === orthodoxEaster(y) && n !== westernEaster(y); },
+      bg: '#FFF4EE', text: '#8B1A1A', border: '#C62828', icon: 'redegg',
+      text_: function(){ return ['Happy Orthodox Easter!', '']; } },
+    { key: 'passover', span: [-1, 7], main: onCal('hebrew', 'Nisan', 15),
+      bg: '#5B1A33', text: '#F7E7C6', border: '#C9A227', icon: 'cup',
+      text_: function(){ return ['Happy Passover!', 'The Jewish festival of freedom.']; } },
+    { key: 'ramadan', span: [0, 2], main: onCal('islamic-umalqura', 9, 1),
+      bg: '#14365D', text: '#F3D58B', border: '#C9A227', icon: 'fanous',
+      text_: function(){ return ['Ramadan Mubarak!', 'The Islamic holy month of fasting.']; } },
+    { key: 'eidalfitr', span: [0, 2], main: onCal('islamic-umalqura', 10, 1),
+      bg: '#0B6E4F', text: '#F3D58B', border: '#E8C766', icon: 'crescent',
+      text_: function(){ return ['Eid Mubarak!', 'Eid al-Fitr, the festival at the end of Ramadan.']; } },
+    { key: 'eidaladha', span: [0, 3], main: onCal('islamic-umalqura', 12, 10),
+      bg: '#0B6E4F', text: '#F3D58B', border: '#E8C766', icon: 'crescent',
+      text_: function(){ return ['Eid Mubarak!', 'Eid al-Adha, the festival of sacrifice.']; } },
+    { key: 'roshhashanah', span: [-1, 1], main: onCal('hebrew', 'Tishri', 1),
+      bg: '#FFF3D6', text: '#7A3B00', border: '#D98E04', icon: 'apple',
+      text_: function(){ return ['Shana Tova!', 'Rosh Hashanah, the Jewish New Year.']; } },
+    { key: 'diwali', span: [-2, 2], main: function(n){ return fromTable(DIWALI, n); },
+      bg: '#4B0F4F', text: '#FFC53D', border: '#FF7A00', icon: 'diya',
+      text_: function(){ return ['Happy Diwali!', 'The Hindu, Sikh and Jain festival of lights.']; } },
+    { key: 'halloween', span: [0, 0], main: function(n){ var t = ymd(n); return t.m === 10 && t.d === 31; },
+      bg: '#1A1A1A', text: '#FF8C1A', border: '#FF8C1A', icon: 'pumpkin',
+      text_: function(){ return ['Happy Halloween!', '']; } },
+    { key: 'hanukkah', span: [-1, 7], main: onCal('hebrew', 'Kislev', 25),
+      bg: '#0B3D91', text: '#FFFFFF', border: '#C0C8D8', icon: 'menorah',
+      text_: function(){ return ['Happy Hanukkah!', 'The Jewish festival of lights.']; } },
+    { key: 'thanksgiving', span: [0, 0], main: function(n){ return n === thanksgiving(ymd(n).y); },
+      bg: '#9A3F12', text: '#FFF1D6', border: '#E0A526', icon: 'turkey',
+      text_: function(){ return ['Happy Thanksgiving!', 'A day to give thanks for the harvest and the year past.']; } },
+    // 1 December (24 days before) to Twelfth Night, 5 January (11 days after)
+    { key: 'christmas', span: [-24, 11], main: function(n){ var t = ymd(n); return t.m === 12 && t.d === 25; },
+      bg: '#B3121F', text: '#FFFFFF', border: '#1E7B34', icon: 'tree',
+      text_: function(o){ return [o === -1 ? 'Christmas Eve' : 'Merry Christmas!', "Season's greetings."]; } }
+  ];
+  // 1.2.0 test builds had a close button; forget what it stored.
+  try { localStorage.removeItem('divumwxFestivalClosed'); } catch (e) {}
+  // Today's festivals: [{ f, offset, main }] for the station's date, or
+  // for `today` (a day number) when given.
+  function festivalsOn(today, wanted){
+    var out = [];
+    FESTIVALS.forEach(function(f){
+      if (wanted !== 'all' && (!Array.isArray(wanted) || wanted.indexOf(f.key) === -1)) return;
+      for (var o = f.span[0]; o <= f.span[1]; o++){
+        var main = today - o;
+        if (f.main(main)){ out.push({ f: f, offset: o, main: main }); return; }
+      }
+    });
+    return out;
+  }
+  function festivalSections(wanted, today, country){
+    festivalCountry = country ? String(country).toLowerCase() : null;
+    var T = DivumWXI18N.t;
+    return festivalsOn(today == null ? stationToday() : today, wanted).map(function(x){
+      var f = x.f, words = f.text_(x.offset, x.main);
+      var sec = buildSection({
+        bg: f.bg.indexOf('gradient') === -1 ? f.bg : '#E6007E', text: f.text, border: f.border,
+        icon: './img/festivals/' + f.icon + '.svg',
+        // a greeting without its own ! or . ("Christmas Eve") gets a dash before the line
+        headlineHtml: '<b>' + escapeHtml(T(words[0])) + '</b>' +
+          (words[1] ? (/[!.?！。؟]$/.test(T(words[0])) ? ' ' : ' — ') + escapeHtml(T(words[1])) : '')
+      });
+      sec.classList.add('alertbar-festival');
+      // right to left for Arabic and Urdu, from the text itself
+      sec.querySelector('.alert-headline').setAttribute('dir', 'auto');
+      sec.setAttribute('data-festival', f.key);
+      if (f.bg.indexOf('gradient') !== -1) sec.style.background = f.bg;
+      if (f.shadow) sec.style.textShadow = '0 1px 2px rgba(0,0,0,.55)';
+      return sec;
+    });
+  }
+  window.DivumWXFestivals = { on: festivalsOn, today: stationToday, dayNum: dayNum, list: FESTIVALS };
+
   // ---- MeteoAlarm ----
   // The dashboard's language -> the CAP language codes national services use.
   var MA_LANG = { cz: 'cs', gr: 'el', cn: 'zh', br: 'br', no: 'nb', en_US: 'en' };
@@ -1922,6 +2094,15 @@ try {
           descriptionHtml: escapeHtml(item.message || '') + '.'
         }));
       });
+
+      // Festival greetings last, after any warnings. ?festival=YYYY-MM-DD
+      // in the page address shows a date's greetings, to see how they look.
+      var wanted = archive.meta && archive.meta.festivals != null ? archive.meta.festivals : 'all';
+      var previewDay = null, pm = /[?&]festival=(\d{4})-(\d{2})-(\d{2})/.exec(location.search);
+      if (pm) previewDay = dayNum(+pm[1], +pm[2], +pm[3]);
+      try {
+        festivalSections(pm ? 'all' : wanted, previewDay, archive.meta && archive.meta.country_code).forEach(function(sec){ sections.push(sec); });
+      } catch (e) { console.warn('alertBar: festivals failed —', e.message); }
 
       render(sections);
     }).catch(function(e){
@@ -4852,7 +5033,8 @@ try {
 try {
 /*
 ##############################################################################################
-# cardWindInstrument.js version 1.0.1
+# cardWindInstrument.js version 1.0.2
+#  1.0.2: the cups' straight lip leads the turn.
 #  1.0.1: the cups drawn as seen from above, a half disc with a straight lip.
 #  Wind Instrument: the Anemometer and Wind Compass in one card, in the style of
 #  the Aneroid Barometer card. A brass-bezelled compass dial (N, E, S, W and a
@@ -5107,11 +5289,11 @@ try {
     [0, 120, 240].forEach(function(a){
       var arm = rotorG.append('g').attr('transform', 'rotate(' + a + ')');
       arm.append('rect').attr('x', -4).attr('y', -92).attr('width', 8).attr('height', 92).attr('rx', 3).attr('fill', url('steel'));
-      // a cup from directly above: a half disc, its rounded back leading the
-      // turn and its open mouth seen edge on, a straight lip trailing
-      var cup = arm.append('g').attr('transform', 'translate(10,-92)');
-      cup.append('path').attr('d', 'M0,-31 A31,31 0 0 0 0,31 Z').attr('fill', url('brass')).attr('stroke', p.brass2).attr('stroke-width', 1.5);
-      cup.append('path').attr('d', 'M-6,-22 A22,22 0 0 0 -6,22').attr('fill', 'none').attr('stroke', p.brass0).attr('stroke-width', 3).attr('stroke-linecap', 'round').attr('opacity', .55);
+      // a cup from directly above: a half disc, its open mouth seen edge on
+      // as a straight lip leading the (anticlockwise) turn, its rounded back trailing
+      var cup = arm.append('g').attr('transform', 'translate(-10,-92)');
+      cup.append('path').attr('d', 'M0,-31 A31,31 0 0 1 0,31 Z').attr('fill', url('brass')).attr('stroke', p.brass2).attr('stroke-width', 1.5);
+      cup.append('path').attr('d', 'M6,-22 A22,22 0 0 1 6,22').attr('fill', 'none').attr('stroke', p.brass0).attr('stroke-width', 3).attr('stroke-linecap', 'round').attr('opacity', .55);
       cup.append('line').attr('x1', 0).attr('y1', -31).attr('x2', 0).attr('y2', 31).attr('stroke', p.brass2).attr('stroke-width', 5).attr('stroke-linecap', 'round');
     });
     rotorG.append('circle').attr('r', 20).attr('fill', url('boss')).attr('stroke', p.brass2).attr('stroke-width', 1.2);

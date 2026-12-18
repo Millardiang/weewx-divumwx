@@ -1,11 +1,56 @@
 ## Unreleased — for 3.3.0
 
+### Festival greetings in the alert bar
+- `alertBar.js` 1.2.0 (`cardsBundleNew.js` 1.39.0): on the days of the
+  year's festivals the alert bar shows a greeting in the festival's own
+  colours, with its own icon (`divumwx/img/festivals/`), after any weather
+  warnings:
+  - New Year's Eve and New Year's Day (navy and gold, fireworks)
+  - Chinese New Year, the eve and three days, with the year's animal (red
+    and gold, lantern)
+  - Holi, the day before to the day after (a band of Holi colours)
+  - Easter Sunday and Monday (pale yellow and lilac, decorated egg), and
+    Orthodox Easter in the years it falls on another day (red egg)
+  - Passover, the eve and eight days (wine and gold, cup)
+  - the first three days of Ramadan (night blue and gold, lantern)
+  - Eid al-Fitr, three days, and Eid al-Adha, four days (green and gold,
+    crescent and star)
+  - Rosh Hashanah, the eve and two days (honey, apple)
+  - Diwali, its five days (purple and marigold, diya)
+  - Halloween (black and orange, pumpkin)
+  - Hanukkah, the eve and eight days (blue and silver, menorah)
+  - Thanksgiving (russet and gold, turkey): the fourth Thursday in
+    November, or the second Monday in October for a station in Canada
+    (archive.json `meta.country_code`)
+  - Christmas, 1 December to Twelfth Night, 5 January, with Christmas
+    Eve on the 24th (red and white, tree)
+- Dates are the station's own (its time zone). Islamic dates follow the
+  Umm al-Qura calendar and Hebrew dates the Hebrew calendar, both from the
+  browser; local Islamic dates can be a day later, which the days shown
+  cover. Chinese New Year (to 2040), Diwali (to 2038) and Holi (to 2036)
+  come from tables.
+- Greetings have no close button: each shows for all its days.
+- `[DivumWXCards] festivals` switches them on and off: `on` (or not set)
+  shows every one, `off` shows none, or a list shows only those, e.g.
+  `festivals = christmas, newyear, easter, diwali, eidalfitr`. The names:
+  newyear, chinesenewyear, holi, easter, orthodoxeaster, passover,
+  ramadan, eidalfitr, eidaladha, roshhashanah, diwali, halloween,
+  hanukkah, thanksgiving, christmas. Published as archive.json `meta.festivals`
+  (`divumwx_cards.py`, `archive.json.tmpl`).
+- The installer writes `festivals = on`, with a comment on how to turn
+  it off or choose festivals, into `[DivumWXCards]` when it isn't there
+  (`ensure_festivals_setting`, every run; an existing setting is kept).
+  `tests/test_festivals.py` checks the setting, the names and the icons.
+- `?festival=YYYY-MM-DD` in the dashboard's address shows that date's
+  greetings, to see how they look.
+- 39 new phrases in all 32 language files; Arabic and Urdu greetings read
+  right to left.
+
 ### Wind Instrument card: cups seen from above
 - `cardWindInstrument.js` 1.0.1 (`cardsBundleNew.js` 1.38.1): each cup is
   drawn as it looks from directly above, a half disc with a straight lip
-  (its open mouth seen edge on), rather than a round cup. As on a real
-  anemometer the rounded back leads and the open mouth trails, the wind
-  pushing into it. `index.html` loads `cardsBundleNew.js?v=1.38.1`.
+  (its open mouth seen edge on), rather than a round cup. The straight lip leads
+  the anticlockwise turn. `index.html` loads `cardsBundleNew.js?v=1.38.1`.
 
 ### Aneroid Barometer card: reading window
 - `aneroidDial.js` 1.0.3: the card's compact dial shows the current reading

@@ -374,6 +374,29 @@ class DivumwxCards(SearchList):
 
     PUBLIC_HIDDEN_DEFAULT = ['cardIndoorTemp', 'cardSolarEnergy', 'cardSolarEnergyFlow', 'cardWindyRadar']
 
+    # The festival greetings the alert bar knows (alertBar.js FESTIVALS).
+    FESTIVALS = ('newyear', 'chinesenewyear', 'holi', 'easter', 'orthodoxeaster', 'passover',
+                 'ramadan', 'eidalfitr', 'eidaladha', 'roshhashanah', 'diwali', 'halloween',
+                 'hanukkah', 'thanksgiving', 'christmas')
+
+    @classmethod
+    def _festivals(cls, cards_section):
+        """[DivumWXCards] festivals -> the festival greetings for the alert
+        bar: 'all' (not set, the default, or on/all/true/yes), [] for
+        off/none/false/no or an empty value,
+        or a list of the
+        names in FESTIVALS (festivals = christmas, newyear, diwali)."""
+        v = cards_section.get('festivals', 'all')
+        items = [v] if isinstance(v, str) else list(v or [])
+        items = [part.strip().lower().replace('-', '').replace('_', '').replace(' ', '')
+                 for item in items for part in str(item).split(',')]
+        items = [i for i in items if i]
+        if set(items) & {'all', 'on', 'true', 'yes', 'enabled'}:
+            return 'all'
+        if not items or set(items) & {'none', 'off', 'false', 'no', 'disabled'}:
+            return []
+        return [i for i in items if i in cls.FESTIVALS]
+
     @classmethod
     def _public_hidden_cards(cls, cards_section):
         """[DivumWXCards] public_hidden_cards -> a list of card names. Not
@@ -643,6 +666,9 @@ class DivumwxCards(SearchList):
             # A plain string (not JSON): a data binding name for template tags.
             'divumwx_extras_binding': extras_binding,
             'divumwx_warnings_source': json.dumps(warnings_source),
+            # The alert bar's festival greetings ([DivumWXCards] festivals):
+            # "all" (the default), [] for none, or a list of names.
+            'divumwx_festivals': json.dumps(self._festivals(cards_section)),
             # Air Quality card index: "daqi", "eaqi" or "epa" (aq_scheme()).
             'divumwx_aq_scheme': json.dumps(air_quality_scheme),
             # [DivumWXCards] aq_fill_online = true: a particle sensor's
