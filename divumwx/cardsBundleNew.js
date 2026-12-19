@@ -1,6 +1,8 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.40.0
+# cardsBundleNew.js version 1.40.2
+#  1.40.2: weather fact cards chosen at random (index.html fillLastRow).
+#  1.40.1: weather fact cards 1.0.1: full card height.
 #  1.40.0: weather fact cards (cardFacts.js), to fill the last row of cards.
 #  1.39.1: Wind Instrument card 1.0.3: the cups the right way round again.
 #  1.39.0: alertBar.js 1.2.0: festival greetings in the alert bar.
@@ -17389,13 +17391,14 @@ try {
 try {
 /*
 ##############################################################################################
-# cardFacts.js version 1.0.0
+# cardFacts.js version 1.0.1
+#  1.0.1: full card height (no bottom border, as on the other cards).
 #  Weather fact cards: seven cards (#factCard1 to #factCard7), each a theme
 #  (lightning, rain, snow, wind, clouds, sunshine, rainbows) with a Meteocons
 #  icon and a weather fact, two facts a theme, taking turns day by day. They
 #  aren't cards to choose: the dashboard (index.html, fillLastRow) shows as
 #  many as the last row of cards needs to be full, none when it already is,
-#  starting with a different theme each day. Not draggable, no charts.
+#  chosen at random on each page load. Not draggable, no charts.
 ##############################################################################################
 */
 (function () {
@@ -17424,8 +17427,8 @@ try {
       'A rainbow is always opposite the Sun: with your back to the Sun, it is centred on the shadow of your head.',
       'No two people see the same rainbow: each sees light from a different set of raindrops.'] }
   ];
-  // The day, counted from 1970 in local time: the fact shown and the
-  // theme the filling starts with change each day.
+  // The day, counted from 1970 in local time: each card's two facts take
+  // turns day by day.
   function today(){ var d = new Date(); return Math.floor((d - d.getTimezoneOffset() * 6e4) / 864e5); }
   window.DivumWXFacts = { count: FACTS.length, day: today };
 
@@ -17433,7 +17436,8 @@ try {
     var f = FACTS[i];
     mount.innerHTML = '';
     mount.style.position = 'relative';
-    mount.style.display = mount.style.display || '';
+    // like every card: the 175px content area in place of the bottom border
+    mount.style.borderBottom = '0';
     var titleBar = document.createElement('div');
     titleBar.style.cssText = 'position:absolute;top:-20px;left:0;right:0;height:20px;box-sizing:border-box;display:flex;' +
       'align-items:center;gap:8px;padding:0 14px;font-size:9px;color:var(--bs-body-color);background:transparent;';

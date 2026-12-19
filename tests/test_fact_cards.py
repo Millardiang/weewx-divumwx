@@ -1,0 +1,41 @@
+"""Weather fact cards (cardFacts.js): seven cards in index.html, each with
+its Meteocons icon, every fact and label in every language file, and the
+dashboard's fillLastRow showing them to fill the last row.
+
+    python3 tests/test_fact_cards.py
+"""
+import glob, os, re, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, '..')
+try:
+    from configobj import ConfigObj
+except ImportError as e:
+    print('skipped: needs configobj (%s)' % e)
+    sys.exit(0)
+
+fails = 0
+def check(c, m):
+    global fails; print(('ok    ' if c else 'FAIL  ') + m); fails += 0 if c else 1
+
+bundle = open(os.path.join(ROOT, 'divumwx', 'cardsBundleNew.js'), encoding='utf-8').read()
+index = open(os.path.join(ROOT, 'divumwx', 'index.html'), encoding='utf-8').read()
+sec = bundle[bundle.index('/* ===== cardFacts.js ===== */'):]
+
+themes = re.findall(r"\{ theme: '([^']+)', icon: '([^']+)', facts: \[\s*'(.*?)',\s*'(.*?)'\] \}", sec, re.S)
+check(len(themes) == 7, 'seven themes')
+mounts = re.findall(r'<div id="factCard(\d)" class="card card-fact" draggable="false"></div>', index)
+check(mounts == [str(i) for i in range(1, 8)], 'seven fact card mounts, not draggable')
+check('data-card-id' not in ''.join(re.findall(r'<div id="factCard\d[^>]*>', index)), 'no data-card-id (not in the card order)')
+check('fillLastRow();' in index and 'function fillLastRow()' in index, 'fillLastRow called from the layout')
+check(":not(.card-fact)')].filter" in index or ":not(.card-fact)')]\n" in index or ':not(.card-fact)' in index, 'fact cards left out of the counts and dragging')
+for theme, icon, a, b in themes:
+    check(os.path.exists(os.path.join(ROOT, 'divumwx', 'meteocons', 'fill', 'svg', icon + '.svg')), '%s icon %s' % (theme, icon))
+
+keys = ['Weather fact', 'Did you know?'] + [t[0] for t in themes] + [f for t in themes for f in t[2:]]
+for f in sorted(glob.glob(os.path.join(ROOT, 'skins', 'DivumWX', 'lang', '*.conf'))):
+    texts = ConfigObj(f, encoding='utf-8')['Texts']
+    missing = [k for k in keys if k not in texts]
+    check(not missing, '%s: all %d phrases%s' % (os.path.basename(f), len(keys), (' (missing %s)' % missing[:2]) if missing else ''))
+
+print('%d failed' % fails if fails else 'all passed')
+sys.exit(1 if fails else 0)

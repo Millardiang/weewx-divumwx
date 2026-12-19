@@ -1316,8 +1316,9 @@ function hideIncompleteRow() {
 // The weather fact cards (#factCard1-7, cardFacts.js) fill the last row of
 // cards, so every row is complete whatever the screen width: as many as
 // the row is short of (none when it's full, or one card a row on a phone),
-// starting with a different one each day. They come after every other card
+// chosen at random on each page load. They come after every other card
 // and aren't dragged or saved in the card order.
+let factOrder = null;
 function fillLastRow() {
   const facts = [...wrapper.querySelectorAll(':scope > .card-fact')];
   if (!facts.length) return;
@@ -1325,9 +1326,17 @@ function fillLastRow() {
     .filter(c => getComputedStyle(c).display !== 'none');
   const cols = getComputedStyle(wrapper).gridTemplateColumns.split(' ').filter(v => parseFloat(v) > 0).length;
   const need = cols < 2 ? 0 : Math.min(facts.length, (cols - cards.length % cols) % cols);
-  const start = window.DivumWXFacts ? DivumWXFacts.day() % facts.length : 0;
+  // a random order, drawn once a page load: the same cards stay as the
+  // width changes, and more are taken from the same order when needed
+  if (!factOrder || factOrder.length !== facts.length) {
+    factOrder = facts.map((f, i) => i);
+    for (let i = factOrder.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [factOrder[i], factOrder[j]] = [factOrder[j], factOrder[i]];
+    }
+  }
   const on = new Set();
-  for (let i = 0; i < need; i++) on.add(facts[(start + i) % facts.length]);
+  for (let i = 0; i < need; i++) on.add(facts[factOrder[i]]);
   // (only a real change: the grid's MutationObserver calls this again)
   facts.forEach(f => { if (f.classList.contains('card-fact-on') !== on.has(f)) f.classList.toggle('card-fact-on', on.has(f)); });
 }
@@ -1542,6 +1551,6 @@ window.addEventListener('load', updateFooterVisibility);
 <script src="js/d3-geo-projection.4.0.0.min.js"></script>
 <script src="js/topojson.3.0.2.min.js"></script>
 <script src="aneroidDial.js?v=1.0.3"></script>
-<script src="cardsBundleNew.js?v=1.40.0"></script>
+<script src="cardsBundleNew.js?v=1.40.2"></script>
 </body>
 </html>

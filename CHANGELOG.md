@@ -1,5 +1,21 @@
 ## Unreleased — for 3.3.0
 
+### Weather fact cards: every row of cards complete
+- `cardFacts.js` 1.0.1 (`cardsBundleNew.js` 1.40.2): seven weather fact
+  cards (`#factCard1` to `#factCard7` in `index.html`): Lightning, Rain,
+  Snow, Wind, Clouds, Sunshine and Rainbows, each with its Meteocons icon
+  and two facts that take turns day by day.
+- They aren't cards to choose or arrange. The dashboard's new
+  `fillLastRow()` (run with the grid's layout, on every change of width,
+  cards shown or hidden, a card opened or closed, minimal mode) shows as
+  many as the last row of cards is short of, none when it is already full
+  or on a phone (one card a row), chosen at random on each page load
+  (the same ones stay while the page is open). So every row is complete whatever the screen width. They come after
+  every other card, can't be dragged, aren't kept in the saved card order,
+  and have no charts.
+- Longer translations get smaller type (down to 8.5px) until the fact fits.
+- 19 new phrases in all 32 language files; `tests/test_fact_cards.py`.
+
 ### Festival greetings in the alert bar
 - `alertBar.js` 1.2.0 (`cardsBundleNew.js` 1.39.0): on the days of the
   year's festivals the alert bar shows a greeting in the festival's own
@@ -47,10 +63,12 @@
   right to left.
 
 ### Wind Instrument card: cups seen from above
-- `cardWindInstrument.js` 1.0.1 (`cardsBundleNew.js` 1.38.1): each cup is
+- `cardWindInstrument.js` 1.0.3 (`cardsBundleNew.js` 1.39.1): each cup is
   drawn as it looks from directly above, a half disc with a straight lip
-  (its open mouth seen edge on), rather than a round cup. The straight lip leads
-  the anticlockwise turn. `index.html` loads `cardsBundleNew.js?v=1.38.1`.
+  (its open mouth seen edge on), rather than a round cup. As on a real
+  anemometer the rounded back leads the anticlockwise turn and the open
+  mouth trails, the wind pushing into it. `index.html` loads
+  `cardsBundleNew.js?v=1.39.1`.
 
 ### Aneroid Barometer card: reading window
 - `aneroidDial.js` 1.0.3: the card's compact dial shows the current reading
