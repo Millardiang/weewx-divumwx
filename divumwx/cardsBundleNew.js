@@ -7094,11 +7094,11 @@ try {
 /*
 ##############################################################################################
 # cardGeocentric.js version 2.0.0
-#  2.0.0: the Analemma card. The analemma fills the left of the card as it
-#         stands in the station's sky: where the sun is at 12:00 (standard
-#         time) on each day of the year, on an equal scale, tilted and
-#         placed as it is seen facing south (north in the southern
-#         hemisphere). The right shows the sun's passage through the year.
+#  2.0.0: the Analemma card. The left of the card is the Skyfield page's
+#         analemma: the sun's bearing and altitude at local standard noon,
+#         week by week (sky.json's year.analemma, or worked out here until
+#         sky.json is written), today's sun ringed. The right shows the
+#         sun's passage through the year.
 #         The sky-path chart is gone. The card's id is unchanged.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
@@ -7108,6 +7108,8 @@ try {
 // ===================== cardGeocentric.js (Analemma) =====================
 (function(){
   var ASTRO_JSON_URL = './jsondata/almanac.json';
+  var SKY_JSON_URL = './jsondata/sky.json';      // the Skyfield page's: its analemma
+  var SKY_POLL_MS = 60 * 60 * 1000;
   var ARCHIVE_JSON_URL = './jsondata/archive.json';
   var POLL_MS = 30 * 1000;
   var DAY = 864e5;
@@ -7160,7 +7162,7 @@ try {
     var alt = Math.asin(Math.sin(f) * Math.sin(d) + Math.cos(f) * Math.cos(d) * Math.cos(h));
     var az = Math.atan2(Math.sin(h), Math.cos(h) * Math.sin(f) - Math.tan(d) * Math.cos(f));   // from the south, west positive
     var across = deg(Math.asin(Math.sin(az) * Math.cos(alt)));
-    return { alt: deg(alt), x: lat >= 0 ? across : -across };   // facing south, or north in the south
+    return { alt: deg(alt), x: lat >= 0 ? across : -across, bearing: (deg(az) + 540) % 360 };
   }
   // hours of daylight on a day, sunrise to sunset (0 or 24 where the sun doesn't rise or set)
   function dayLength(ms, lat){
@@ -7258,84 +7260,67 @@ try {
   }
   function stationDay(ms){ var p = stationParts(new Date(ms)); return Date.UTC(+p.year, +p.month - 1, +p.day) / DAY; }
 
-  // the year's points: 12:00 standard time (no summer time) each day
-  var curve = null, curveKey = '';
-  function buildCurve(year, lat, lon){
+  // The year's points, as the Skyfield page draws them: [time, altitude,
+  // bearing] at local standard noon (no summer time), week by week.
+  var skyYear = null;        // sky.json's { analemma, today } when there is one
+  function weeks(year, lat, lon){
     var std = Math.min(offsetMinutes(new Date(Date.UTC(year, 0, 15))), offsetMinutes(new Date(Date.UTC(year, 6, 15))));
-    var n = Math.round((Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / DAY), pts = [];
-    for (var d = 0; d < n; d++){
-      var ms = Date.UTC(year, 0, 1 + d, 12) - std * 60000, s = seen(ms, lat, lon);
-      s.ms = ms; s.month = new Date(Date.UTC(year, 0, 1 + d)).getUTCMonth(); s.first = new Date(Date.UTC(year, 0, 1 + d)).getUTCDate() === 1;
-      pts.push(s);
-    }
-    return { pts: pts, std: std };
+    var noon0 = Date.UTC(year, 0, 1, 12) - std * 60000, pts = [];
+    for (var w = 0; w < 53; w++){ var ms = noon0 + w * 7 * DAY, q = seen(ms, lat, lon); pts.push([ms / 1000, q.alt, q.bearing]); }
+    var p = stationParts(new Date()), ms0 = Date.UTC(+p.year, +p.month - 1, +p.day, 12) - std * 60000, q0 = seen(ms0, lat, lon);
+    return { analemma: pts, today: [ms0 / 1000, q0.alt, q0.bearing] };
   }
 
   var W = 176, H = 175;
   function draw(lat, lon){
-    var now = Date.now(), p = stationParts(new Date(now)), year = +p.year;
-    var key = year + '|' + lat + '|' + lon;
-    if (key !== curveKey){ curve = buildCurve(year, lat, lon); curveKey = key; }
-    var pts = curve.pts;
-    var lo = Math.min(0, d3.min(pts, function(q){ return q.alt; })), hi = d3.max(pts, function(q){ return q.alt; });
-    var span = Math.max(hi - lo + 10, 40);
-    // one scale both ways, so the figure keeps its true shape and tilt
-    var top = 14, bottom = H - 18, k = (bottom - top) / span, yTop = hi + 5;
-    var y = function(a){ return top + (yTop - a) * k; };
-    var cx = 102;
-    var x = function(v){ return cx + v * k; };
+    var year = +stationParts(new Date()).year;
+    var src = skyYear && skyYear.analemma && skyYear.analemma.length > 50 ? skyYear : weeks(year, lat, lon);
+    // in the south the sun is to the north at noon: bearings either side of 0 kept together
+    var b = function(v){ return lat < 0 && v > 180 ? v - 360 : v; };
+    var pts = src.analemma.map(function(p){ return [p[0], p[1], b(p[2])]; });
+    var today = src.today ? [src.today[0], src.today[1], b(src.today[2])] : null;
+    var all = pts.concat(today ? [today] : []);
+    var L = 24, R = 6, Tp = 8, B = 22;
+    var az0 = d3.min(all, function(p){ return p[2]; }) - 3, az1 = d3.max(all, function(p){ return p[2]; }) + 3;
+    var al0 = Math.floor((d3.min(all, function(p){ return p[1]; }) - 3) / 10) * 10, al1 = Math.ceil((d3.max(all, function(p){ return p[1]; }) + 3) / 10) * 10;
+    var x = d3.scaleLinear().domain([az0, az1]).range([L, W - R]);
+    var y = d3.scaleLinear().domain([al0, al1]).range([H - B, Tp]);
 
     var svg = d3.select(leftPane).selectAll('svg').data([0]).join('svg')
       .attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%').attr('role', 'img');
     svg.selectAll('*').remove();
-    var defs = svg.append('defs');
-    var sky = defs.append('linearGradient').attr('id', 'anaSky').attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 1);
-    sky.append('stop').attr('offset', 0).style('stop-color', '#3F86CF').style('stop-opacity', .22);
-    sky.append('stop').attr('offset', 1).style('stop-color', '#BBDDF4').style('stop-opacity', .18);
-    var sunG = defs.append('radialGradient').attr('id', 'anaSun');
-    sunG.append('stop').attr('offset', '0%').style('stop-color', '#FBE6A6');
-    sunG.append('stop').attr('offset', '90%').style('stop-color', '#E0A23A');
-
-    var hz = Math.min(y(0), bottom);
-    svg.append('rect').attr('x', 26).attr('y', top).attr('width', W - 30).attr('height', hz - top).attr('rx', 3).style('fill', 'url(#anaSky)');
-    if (y(0) < bottom) svg.append('rect').attr('x', 26).attr('y', y(0)).attr('width', W - 30).attr('height', bottom - y(0)).style('fill', '#4C7C58').style('opacity', .35);
-    // altitude scale
-    for (var a = Math.ceil(lo / 10) * 10; a <= yTop; a += 10){
-      if (y(a) < top - 1 || y(a) > bottom + 1) continue;
-      svg.append('line').attr('x1', 26).attr('x2', W - 4).attr('y1', y(a)).attr('y2', y(a))
-        .style('stroke', 'var(--bs-border-color)').style('stroke-width', a === 0 ? 1 : .5).style('stroke-dasharray', a === 0 ? null : '2,2');
-      svg.append('text').attr('x', 23).attr('y', y(a) + 2).style('text-anchor', 'end').style('font-size', '6px')
-        .style('fill', 'var(--bs-secondary-color)').text(a + '\u00B0');
+    var faint = 'var(--bs-secondary-color)', line = 'var(--bs-border-color)';
+    var stepA = al1 - al0 > 60 ? 20 : 10;
+    for (var a = al0; a <= al1; a += stepA){
+      svg.append('line').attr('x1', L).attr('x2', W - R).attr('y1', y(a)).attr('y2', y(a)).style('stroke', line).style('stroke-width', .5);
+      svg.append('text').attr('x', L - 3).attr('y', y(a) + 2).style('text-anchor', 'end').style('font-size', '6px').style('fill', faint).text(a + '\u00B0');
     }
-    // the meridian, and the way the station faces
-    svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', top).attr('y2', bottom)
-      .style('stroke', 'var(--bs-border-color)').style('stroke-width', .6);
-    svg.append('text').attr('x', x(0)).attr('y', bottom + 9).style('text-anchor', 'middle').style('font-size', '7px').style('font-weight', 600)
-      .style('fill', ink).text(T(lat >= 0 ? 'S' : 'N'));
-    svg.append('text').attr('x', 28).attr('y', bottom + 9).style('font-size', '6px').style('fill', 'var(--bs-secondary-color)')
-      .text(T(lat >= 0 ? 'E' : 'W'));
-    svg.append('text').attr('x', W - 4).attr('y', bottom + 9).style('text-anchor', 'end').style('font-size', '6px').style('fill', 'var(--bs-secondary-color)')
-      .text(T(lat >= 0 ? 'W' : 'E'));
-    var std = curve.std, clock = '12:00 UTC' + (std ? (std > 0 ? '+' : '\u2212') + Math.floor(Math.abs(std) / 60) + (Math.abs(std) % 60 ? ':' + pad2(Math.abs(std) % 60) : '') : '');
-    svg.append('text').attr('x', 30).attr('y', top + 8).style('font-size', '6px').style('fill', 'var(--bs-secondary-color)').text(clock);
+    var span = az1 - az0, step = span > 40 ? 10 : span > 16 ? 5 : 2;
+    for (var z = Math.ceil(az0 / step) * step; z <= az1; z += step){
+      svg.append('line').attr('x1', x(z)).attr('x2', x(z)).attr('y1', Tp).attr('y2', H - B).style('stroke', line).style('stroke-width', .5);
+      svg.append('text').attr('x', x(z)).attr('y', H - B + 8).style('text-anchor', 'middle').style('font-size', '6px').style('fill', faint).text(((z % 360) + 360) % 360 + '\u00B0');
+    }
+    svg.append('text').attr('x', (L + W - R) / 2).attr('y', H - 3).style('text-anchor', 'middle').style('font-size', '6px').style('fill', faint).text(T('bearing at noon'));
 
-    // the figure, and the first of each month
-    var line = d3.line().x(function(q){ return x(q.x); }).y(function(q){ return y(q.alt); }).curve(d3.curveCatmullRomClosed);
-    svg.append('path').datum(pts).attr('d', line).style('fill', 'none').style('stroke', '#E0703F').style('stroke-width', 1.3);
-    var initials = d3.range(12).map(function(m){
-      return new Date(Date.UTC(2000, m, 15)).toLocaleDateString(DivumWXI18N.getLocale(), { month: 'narrow', timeZone: 'UTC' });
+    svg.append('path').attr('d', d3.line().curve(d3.curveCatmullRomClosed).x(function(p){ return x(p[2]); }).y(function(p){ return y(p[1]); })(pts.slice(0, 52)))
+      .style('fill', 'none').style('stroke', ink).style('stroke-width', 1.2).style('stroke-linejoin', 'round');
+    pts.slice(0, 52).forEach(function(p){
+      svg.append('circle').attr('cx', x(p[2])).attr('cy', y(p[1])).attr('r', 1.3).style('fill', 'var(--bs-body-bg)').style('stroke', ink).style('stroke-width', .8);
     });
-    pts.forEach(function(q){
-      if (!q.first) return;
-      svg.append('circle').attr('cx', x(q.x)).attr('cy', y(q.alt)).attr('r', 1.2).style('fill', '#E0703F');
-      // the month's letter, outside the figure
-      svg.append('text').attr('x', x(q.x) + (q.x >= 0 ? 5 : -5)).attr('y', y(q.alt) + 2)
-        .style('text-anchor', q.x >= 0 ? 'start' : 'end').style('font-size', '5.5px').style('fill', 'var(--bs-secondary-color)').text(initials[q.month]);
+    // month names beside their first week, outwards from the middle
+    var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var cxm = d3.mean(pts, function(p){ return x(p[2]); }), cym = d3.mean(pts, function(p){ return y(p[1]); });
+    [0, 2, 5, 8, 10].forEach(function(m){
+      var p = pts[Math.min(Math.round(m * 52 / 12 + 1), pts.length - 1)], px = x(p[2]), py = y(p[1]);
+      var dx = px - cxm, dy = (py - cym) * 0.35, len = Math.hypot(dx, dy) || 1;
+      svg.append('text').attr('x', px + dx / len * 7).attr('y', py + dy / len * 7 + 2)
+        .style('text-anchor', Math.abs(dx) < 4 ? 'middle' : dx > 0 ? 'start' : 'end').style('font-size', '6px').style('fill', faint).text(T(MONTHS[m]));
     });
-    // today
-    var today = pts[Math.min(pts.length - 1, Math.round(stationDay(now) - Date.UTC(year, 0, 1) / DAY))];
-    svg.append('circle').attr('cx', x(today.x)).attr('cy', y(today.alt)).attr('r', 4).style('fill', 'url(#anaSun)').style('stroke', '#B38A3A').style('stroke-width', .6);
-    svg.attr('aria-label', T('Analemma') + ': ' + clock + ', ' + today.alt.toFixed(1) + '\u00B0');
+    if (today){
+      svg.append('circle').attr('cx', x(today[2])).attr('cy', y(today[1])).attr('r', 3.6)
+        .style('fill', 'var(--bw-accent)').style('stroke', 'var(--bs-body-bg)').style('stroke-width', 1.2);
+      svg.attr('aria-label', T('Analemma') + ': ' + today[1].toFixed(1) + '\u00B0, ' + today[2].toFixed(1) + '\u00B0');
+    }
   }
 
   function readouts(v, lat, lon){
@@ -7396,8 +7381,15 @@ try {
       setStatus(res[0].status === 'fulfilled' && res[1].status === 'fulfilled');
     }).catch(function(e){ console.warn('cardGeocentric: refresh failed --', e.message); setStatus(false); });
   }
+  function refreshSky(){
+    getJson(SKY_JSON_URL).then(function(d){
+      if (d && d.year && Array.isArray(d.year.analemma)){ skyYear = { analemma: d.year.analemma, today: d.analemma_today }; render(); }
+    }).catch(function(){ /* not written yet: the card works the points out itself */ });
+  }
+  refreshSky();
   refresh();
   setInterval(refresh, POLL_MS);
+  setInterval(refreshSky, SKY_POLL_MS);
   ['i18nready', 'themechange'].forEach(function(ev){ window.addEventListener(ev, render); });
 })();
 } catch (e) {
