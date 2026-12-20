@@ -1,0 +1,69 @@
+"""DivumWX Brass and Enamel icons, and the rule for them: animated icons only
+where the reading is live, still ones everywhere else.
+
+    python3 tests/test_brass_icons.py
+"""
+import json, os, re, sys, xml.dom.minidom
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+WEB = os.path.join(ROOT, 'divumwx')
+fails = 0
+def check(c, m):
+    global fails
+    if not c: print('FAIL  ' + m); fails += 1
+def read(*p): return open(os.path.join(WEB, *p), encoding='utf-8').read()
+
+live = {f[:-4] for f in os.listdir(os.path.join(WEB, 'brass', 'live')) if f.endswith('.svg')}
+still = {f[:-4] for f in os.listdir(os.path.join(WEB, 'brass', 'still')) if f.endswith('.svg')}
+check(live == still and len(live) > 100, 'every icon both live and still')
+for n in sorted(still):
+    s, l = read('brass', 'still', n + '.svg'), read('brass', 'live', n + '.svg')
+    xml.dom.minidom.parseString(s); xml.dom.minidom.parseString(l)
+    check(not re.search(r'animat|keyframes|<style|<set|class=|<script', s), 'still/%s doesn\'t move' % n)
+    check('prefers-reduced-motion' in l, 'live/%s stands still for reduced motion' % n)
+
+# The rule, page by page. A new page or card using the icons must be added here.
+STILL_ONLY = ['stationforecast.html', 'locationforecast.html', 'divumwf.js', 'divumwf.html', 'meteogram.js', 'charts-d3.html']
+LIVE_ONLY = ['nearbymetar.html', 'modalMetar.html']
+CARDS_STILL = {'cardForecast.js', 'cardFacts.js'}
+CARDS_LIVE = {'cardCurrent.js', 'cardEvapoTranspiration.js', 'cardSolarEnergy.js', 'cardSolarEnergyFlow.js'}
+for f in os.listdir(WEB):
+    if not f.endswith(('.html', '.js')): continue
+    s = read(f)
+    check(not re.search('meteocon', s, re.I), f + ': no Meteocons')
+    if f == 'cardsBundleNew.js': continue
+    if 'brass/live/' in s: check(f in LIVE_ONLY, f + ' uses animated icons: live readings only')
+    if 'brass/still/' in s: check(f in STILL_ONLY, f + ' uses still icons')
+parts = re.split(r'/\* ===== (\S+) ===== \*/', read('cardsBundleNew.js'))
+for name, code in zip(parts[1::2], parts[2::2]):
+    check(('brass/live/' in code) == (name in CARDS_LIVE), name + ': animated icons on live cards only')
+    check(('brass/still/' in code) == (name in CARDS_STILL), name + ': still icons on forecast and fact cards only')
+
+# The drawn instruments are loaded, in order, wherever the cards are
+bundle = read('cardsBundleNew.js')
+kinds = set(re.findall(r'DivumWXBrass\.(\w+)\(', bundle))
+check(kinds == {'clock', 'thermometer', 'piezoRain', 'tippingRain', 'piezoWind'}, 'the cards use every brass instrument')
+for f in ('index.html', 'kiosk.html'):
+    order = [read(f).find('<script src="' + n) for n in ('js/d3.', 'aneroidDial.js', 'brassInstruments.js', 'cardsBundleNew.js')]
+    check(-1 not in order and order == sorted(order), f + ': d3, aneroidDial, brassInstruments, then the cards')
+    ids = re.findall(r'<div id="([^"]+)" data-card-id', read(f))
+    check(all("'%s'" % i in bundle for i in ids), f + ': every card mounted has its code')
+
+# Every icon a page can ask for exists
+wmo = json.loads(read('jsondata', 'wmo_icon_map.json'))['mapping']
+asked = {v[k] for v in wmo.values() for k in ('day', 'night')}
+asked |= set(re.findall(r"'([a-z-]+)', *'[a-z-]+', *'[^']+'\]", read('meteogram.js').split('const WMO')[1].split('};')[0]))
+asked |= set(re.findall(r"\['([a-z-]+)',", read('meteogram.js').split('const WMO')[1].split('};')[0]))
+for f in ('stationforecast.html', 'locationforecast.html', 'divumwf.js'):
+    asked |= set(re.findall(r":'([a-z-]+)'", read(f).split('const ICON_MAP')[1].split('};')[0]))
+wx = read('nearbymetar.html').split('const WX')[1].split('const OKTAS')[0]
+asked |= {i for m in re.findall(r"'([a-z-]+)', '([a-z-]+)', '[A-Z]", wx) for i in m}
+asked |= {i for m in re.findall(r"\['([a-z-]+)\.svg', *'([a-z-]+)\.svg'", read('modalMetar.html')) for i in m}
+asked |= {i for code in parts[2::2] for i in re.findall(r"'(?:brass/live/)?([a-z][a-z-]+)\.svg'", code)}
+asked |= set(re.findall(r"miniIcon\('([a-z-]+)'\)", read('cardsBundleNew.js')))
+asked |= {'wind-beaufort-%d' % n for n in range(13)} | {'not-available'}
+asked |= {'moon-' + p for p in ('new', 'full', 'first-quarter', 'last-quarter', 'waxing-crescent', 'waxing-gibbous', 'waning-crescent', 'waning-gibbous')}
+check(len(asked) > 70, 'found the icon names (%d)' % len(asked))
+for n in sorted(asked): check(n in live, 'icon %s exists' % n)
+
+print('%d icons, %d asked for; %s' % (len(live), len(asked), '%d FAILED' % fails if fails else 'all passed'))
+sys.exit(1 if fails else 0)
