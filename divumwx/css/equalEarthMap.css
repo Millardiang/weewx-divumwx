@@ -1,0 +1,110 @@
+/*
+##############################################################################################
+# equalEarthMap.css version 1.1.2
+#  Copyright (C) 2026 Ian Millard, Sean Balfour
+#  GPLv3
+##############################################################################################
+*/
+
+/* Shared by equalEarthMap.html (globe and flat map) and modalDaylightMap.html (flat map only).
+   Expects the page to define the DivumWX card tokens (--bs-card-bg, --bw-accent, --bs-border-color, ...)
+   and to set body.light / body.dark. */
+
+/* ---- Map colours: the Earth Daylight card's palette ----
+   The same in light and dark, as on the card. Ocean and land are graded from
+   the first colour (under the Sun) to the -far colour (the far side of the
+   Earth) by js/mapShading.js. Night is four steps of --map-night, at
+   --map-night-a1 (the terminator) to --map-night-a4 (astronomical night).
+   The steps stack, so these values give 35%, 50%, 60% and 70% darkness in
+   total at each step. */
+:root {
+  --map-ocean: #D4E2FF;
+  --map-ocean-far: #5B7FC7;
+  --map-land: #5FD18F;
+  --map-land-far: #1F5C3D;
+  --map-coast: #1C3D29;
+  --map-grid: rgba(136, 136, 136, .5);
+  --map-rim: #5B7FC7;
+  --map-night: 14, 17, 22;
+  --map-night-a1: .35;
+  --map-night-a2: .2308;
+  --map-night-a3: .20;
+  --map-night-a4: .25;
+  --map-halo: 91, 127, 199;
+  --map-sun: #FF6347;
+  --map-station: #FF4444;
+  --map-moon-lit: #F5F5F5;
+  --map-moon-dark: #999999;
+  --map-moon-track: #999999;
+  --map-select: #F8D747;
+  /* Text and range rings drawn on the map: light with a dark edge, so they
+     read on the light day ocean, the green land and the dark night alike */
+  --map-label: #FFFFFF;
+  --map-label-halo: rgba(14, 17, 22, .8);
+  --map-ring: rgba(255, 255, 255, .9);
+  --map-ring-casing: rgba(14, 17, 22, .5);
+  --map-tissot: 180, 65, 58;
+  --map-bad: #B4413A;
+}
+body.dark {
+  --map-tissot: 239, 122, 110;
+  --map-bad: #EF7A6E;
+}
+.ee-card{
+  background:var(--bs-card-bg);
+  border-radius:var(--bw-radius-sm);
+  box-shadow:var(--bw-shadow);
+  padding:16px;
+  display:grid; gap:14px;
+}
+.ee-toolbar{ display:flex; flex-wrap:wrap; gap:10px 22px; align-items:center; }
+.ee-group{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.ee-group-label{
+  font-size:11px; font-weight:700; letter-spacing:.03em; text-transform:uppercase;
+  color:var(--bs-secondary-color); margin-right:2px;
+}
+.ee-btn{
+  font:500 12px 'Lexend', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  color:inherit; background:transparent;
+  border:1px solid var(--bs-border-color); border-radius:6px;
+  padding:6px 10px; cursor:pointer;
+}
+.ee-btn:hover{ border-color:var(--bw-accent); }
+.ee-btn[aria-pressed="true"]{ background:var(--bw-accent); border-color:var(--bw-accent); color:#FFFFFF; }
+body.dark .ee-btn[aria-pressed="true"]{ color:#0A0F22; }
+.ee-btn:focus-visible, .ee-slider input:focus-visible, #eeCanvas:focus-visible{ outline:2px solid var(--bw-accent); outline-offset:2px; }
+.ee-slider{ display:flex; align-items:center; gap:10px; flex:1 1 220px; min-width:0; }
+.ee-slider input{ flex:1; min-width:0; accent-color:var(--bw-accent); }
+.ee-slider output{ font-size:12px; font-variant-numeric:tabular-nums; min-width:6.5ch; text-align:right; }
+.ee-timebar{ display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; }
+
+#eeCanvas{ display:block; width:100%; height:auto; aspect-ratio:960 / 540; max-width:100%; cursor:grab; touch-action:pan-y; }
+#eeCanvas.dragging{ cursor:grabbing; }
+.ee-stage{ position:relative; width:100%; min-width:0; }
+.ee-tip{
+  position:absolute; pointer-events:none; white-space:nowrap; z-index:2;
+  background:var(--light-text); color:#FFFFFF; font-size:12px; padding:4px 8px; border-radius:6px;
+  transform:translate(-50%, calc(-100% - 10px));
+}
+body.dark .ee-tip{ background:var(--dark-text); color:var(--dark-body); }
+.ee-pill.ok{ color:var(--bw-good); }
+.ee-pill.bad{ color:var(--map-bad); }
+.ee-group[hidden], .ee-readout[hidden], .ee-slider[hidden], .ee-btn[hidden]{ display:none; }
+
+.ee-readout{
+  display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr));
+  gap:14px; margin:0;
+}
+.ee-readout div{ min-width:0; }
+.ee-readout dt{
+  font-size:11px; font-weight:700; letter-spacing:.03em; text-transform:uppercase;
+  color:var(--bs-secondary-color);
+}
+.ee-readout dd{ margin:3px 0 0; font-size:15px; font-weight:600; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.ee-pill{
+  display:inline-block; font-size:10.5px; font-weight:600; padding:1px 6px; border-radius:4px;
+  margin-left:6px; vertical-align:2px; border:1px solid currentColor; color:var(--bs-secondary-color);
+}
+.ee-pill.day{ color:var(--map-sun); }
+.ee-pill.civil{ color:var(--bw-accent); }
+.ee-note{ font-size:11px; color:var(--bs-secondary-color); margin:0; line-height:1.55; width:100%; min-width:0; overflow-wrap:break-word; }
