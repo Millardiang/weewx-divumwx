@@ -58,8 +58,8 @@ Provides three tags:
                                webcam_mode; 2-4 = cardWebcam2..4 from
                                webcam2_* .. webcam4_*). Only webcams with
                                an image set are listed. mode is 'daylight'
-                               (live from sunrise to sunset, night-time
-                               page after dark; the default) or '24hr'.
+                               (live from first light to last light,
+                               night-time page after dark; the default) or '24hr'.
 
                                  "webcams": $divumwx_webcams,
 

@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# modalWebcam.html version 1.1.0
+# modalWebcam.html version 1.2.0
+#  1.2.0: 'daylight' is from first light to last light (was sunrise to sunset).
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -111,7 +112,7 @@ body{ background:var(--bs-body-bg); color:var(--bs-body-color); font-family:'Lex
   function isDay(){
     return Promise.allSettled([getJson('./jsondata/almanac.json'), getJson('./jsondata/loop.json')]).then(function(res){
       var alt = res[0].status === 'fulfilled' ? res[0].value['almanac.sun.alt'] : null;
-      if (typeof alt === 'number' && !isNaN(alt)) return alt > 0;
+      if (typeof alt === 'number' && !isNaN(alt)) return alt > -6;   // first to last light (civil twilight)
       var o = res[1].status === 'fulfilled' ? (res[1].value.observations || {}) : {};
       return (o.isDay === 0 || o.isDay === 1) ? o.isDay === 1 : null;
     });
@@ -125,7 +126,7 @@ body{ background:var(--bs-body-bg); color:var(--bs-body-color); font-family:'Lex
         imgEl.onload = null;
         imgEl.onerror = function(){ imgEl.onerror = null; imgEl.src = 'img/nightTime.svg'; };
         imgEl.src = cam.nightImage || 'img/nightTime.svg';
-        msgEl.textContent = 'Live view from sunrise to sunset'; msgEl.hidden = false;
+        msgEl.textContent = 'Live view from first light to last light'; msgEl.hidden = false;
         setStatus(false, 'Night');
         return;
       }
@@ -152,7 +153,7 @@ body{ background:var(--bs-body-bg); color:var(--bs-body-color); font-family:'Lex
     document.getElementById('wcTitle').textContent = cam.title;
     document.title = cam.title;
     imgEl.alt = cam.title;
-    document.getElementById('wcMode').textContent = cam.mode === '24hr' ? '24 hours' : 'Sunrise – sunset';
+    document.getElementById('wcMode').textContent = cam.mode === '24hr' ? '24 hours' : 'First light – last light';
     refresh();
     setInterval(refresh, POLL_MS);
   });

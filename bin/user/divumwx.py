@@ -6563,8 +6563,9 @@ INSTALL
         site_root =
         # Path to the live webcam image, relative to site_root above.
         source_image = img/picam.jpg
-        # Path to loop.json (used to skip capturing overnight, when the
-        # camera has nothing new to show), relative to site_root.
+        # Path to loop.json, relative to site_root. almanac.json in the same
+        # folder says when it is between first and last light; loop.json's
+        # isDay (sunrise to sunset) is used only when that can't.
         loop_json = jsondata/loop.json
         # Where the five videos (and any archived previous days) are
         # written, relative to site_root. Created automatically.
@@ -6594,8 +6595,10 @@ INSTALL
         # afresh: the old one is kept as <name>-before-<date>.mp4.
         output_width = 1280
         output_crf = 28
-        # Capture overnight too, instead of pausing between sunset and
-        # sunrise (per loop.json's isDay). Off by default. Worth turning on
+        # Capture overnight too, instead of pausing between last light and
+        # first light (the sun 6 degrees below the horizon). The year and
+        # alltime videos, with a frame a day, pause from sunset to sunrise,
+        # so that frame is never a dark one. Off by default. Worth turning on
         # at high latitudes, where the day/night gate can remove a large
         # fraction of the year's footage, or if you want night frames kept
         # simply because the weather-data overlay is still useful after dark.
@@ -6650,6 +6653,8 @@ except ImportError:  # pragma: no cover - older WeeWX (pre-4.x) uses syslog dire
 
 # (bucket name, config key for its interval, default interval seconds,
 #  reset period, whether finished periods are archived rather than discarded)
+_FIRST_LIGHT_ALT = -6.0        # sun's altitude at first and last light (civil twilight)
+_ALMANAC_MAX_AGE = 900         # seconds: an older almanac.json isn't trusted
 _BUCKET_DEFS = [
     ('day',     'capture_interval',  60,    'daily',   True),
     ('week',    'week_interval',     900,   'weekly',  False),
@@ -6785,8 +6790,17 @@ class TimelapseService(StdService):
             return
         if not os.path.isfile(self.source_image):
             return
-        if not self.capture_at_night and not self._is_daytime():
-            return
+        if not self.capture_at_night:
+            # First to last light; sunrise to sunset for a frame a day,
+            # which would otherwise settle at first light in autumn.
+            alt = self._sun_altitude()
+            if alt is None:
+                if not self._is_daytime():
+                    return
+            else:
+                due = [b for b in due if alt > (0.0 if b['interval'] >= 86400 else _FIRST_LIGHT_ALT)]
+                if not due:
+                    return
 
         # One copy of the source frame is shared across every bucket that's
         # due this tick, rather than re-reading it once per bucket.
@@ -6831,7 +6845,21 @@ class TimelapseService(StdService):
                 except OSError:
                     pass
 
+    def _sun_altitude(self):
+        """The sun's altitude in degrees, from the almanac.json
+        SkyfieldLoopData keeps beside loop.json; None if it isn't there, is
+        out of date or can't be read."""
+        try:
+            with open(os.path.join(os.path.dirname(self.loop_json), 'almanac.json'), encoding='utf-8') as f:
+                data = json.load(f)
+            if time.time() - float(data['generated']) / 1000.0 > _ALMANAC_MAX_AGE:
+                return None
+            return float(data['almanac.sun.alt'])
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
     def _is_daytime(self):
+        """Sunrise to sunset, from loop.json: used without the almanac."""
         if not os.path.isfile(self.loop_json):
             return True  # fail open — better an occasional spare night frame than never capturing at all
         try:

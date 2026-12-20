@@ -1,6 +1,9 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 2.0.1
+# cardsBundleNew.js version 2.0.3
+#  2.0.3: cardEcowittBatteries.js 1.3.2: the WS68 is shown as the WS68.
+#  2.0.2: cardWebcam.js 1.3.0: a daylight webcam is live from first light to
+#         last light (was sunrise to sunset).
 #  2.0.1: Solar Dial card 2.0.0: an arched scene in brass and enamel, and the
 #         title Sun & Moon.
 #  2.0.0: DivumWX Brass and Enamel. The arc gauge cards (Anemometer, Wind
@@ -11122,7 +11125,8 @@ try {
 try {
 /*
 ##############################################################################################
-# cardWebcam.js version 1.2.0
+# cardWebcam.js version 1.3.0
+#  1.3.0: 'daylight' is from first light to last light (was sunrise to sunset).
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -11134,7 +11138,8 @@ try {
 // one's title, image and display come from archive.json meta.webcams
 // (written from [DivumWXCards] by the installer; webcam 1 also falls back to
 // meta.webcam_title / meta.webcam_image):
-//   'daylight' - the live image from sunrise to sunset, and its night-time
+//   'daylight' - the live image from first light to last light (the sun less
+//                than 6 degrees below the horizon), and its night-time
 //                image after dark (night_image, set by the installer;
 //                img/nightTime.svg when there isn't one or it won't load);
 //   '24hr'     - the live image all the time.
@@ -11146,6 +11151,7 @@ try {
   var ASTRO_JSON_URL = './jsondata/almanac.json';
   var POLL_MS = 30 * 1000;
   var IMAGE_STALE_S = 600;   // a live image older than this turns the dot red
+  var FIRST_LIGHT_ALT = -6;  // degrees: civil twilight, as the Sun & Moon card's first and last light
   var MOUNTS = { 1: 'webcamCard24', 2: 'webcam2Card28', 3: 'webcam3Card29', 4: 'webcam4Card30' };
 
   function pad2(n){ return n < 10 ? '0' + n : String(n); }
@@ -11180,7 +11186,7 @@ try {
     }).catch(function(){ return true; });
   }
 
-  // Day or night at the station, shared by all the webcam cards each poll.
+  // Between first and last light at the station or not, shared by all the webcam cards each poll.
   var dayPromise = null, dayAt = 0;
   function isDayNow(){
     if (dayPromise && Date.now() - dayAt < POLL_MS / 2) return dayPromise;
@@ -11191,7 +11197,8 @@ try {
       if (res[0].status === 'rejected') console.warn('cardWebcam: loop.json fetch failed --', res[0].reason.message);
       if (res[1].status === 'rejected') console.warn('cardWebcam: almanac.json fetch failed --', res[1].reason.message);
       var alt = alm['almanac.sun.alt'];
-      if (typeof alt === 'number' && !isNaN(alt)) return alt > 0;
+      if (typeof alt === 'number' && !isNaN(alt)) return alt > FIRST_LIGHT_ALT;
+      // without the almanac, the nearest thing known: sunrise to sunset
       if (o.isDay === 0 || o.isDay === 1) return o.isDay === 1;
       return null;   // unknown
     });
@@ -13424,7 +13431,9 @@ try {
 try {
 /*
 ##############################################################################################
-# cardEcowittBatteries.js version 1.3.1
+# cardEcowittBatteries.js version 1.3.2
+#  1.3.2: the WS68 is always shown as the WS68, never by its gateway field
+#         name wh68 (wh68 in battery_sensors or battery_names still works).
 #  1.3.1: a soil channel with an EC reading is shown as a WH52 (3-in-1);
 #         wh51_ch<n> and wh52_ch<n> in battery_sensors stand for each other.
 #  1.3.0: sensors that send only a voltage (no _batt) are shown with it;
@@ -13491,13 +13500,17 @@ try {
   var VOLT_RE = /^(w[hns]\d+p?)(?:_ch(\d+))?_volt$/;
   var CELL_VOLT = { wh40: 1, wh51: 1, wh68: 1 };
   // Names typed in battery_sensors that the gateway reports under another
-  // one: the WS68's fields are wh68_*; a WH52 3-in-1 soil sensor comes as a
+  // one: a WH52 3-in-1 soil sensor comes as a
   // soil channel, wh51_ch<n>, and is told from a WH51 by its EC reading
   // (soilEC<n>), so wh51_ch<n> and wh52_ch<n> stand for each other.
   function aliasesFor(k){
     var m = /^wh5([12])(?:_ch(\d+))?$/.exec(k);
     if (m) return ['wh5' + (m[1] === '1' ? '2' : '1') + '_ch' + (m[2] || '1'), 'wh5' + m[1] + '_ch' + (m[2] || '1')];
-    return k === 'ws68' ? ['wh68'] : [];
+    return [];
+  }
+  // The gateway names the WS68's fields wh68_*: it is shown as the WS68.
+  function markWs68(out){
+    out.forEach(function(s){ if (s.model === 'wh68'){ s.model = 'ws68'; s.key = s.key.replace('wh68', 'ws68'); } });
   }
   // A soil channel with an EC reading is a WH52 (3-in-1), not a WH51.
   function markWh52(out, loop){
@@ -13577,6 +13590,7 @@ try {
       }
     }
     markWh52(out, loop);
+    markWs68(out);
   out.forEach(state);
     return sortSensors(out);
   }
@@ -13608,20 +13622,20 @@ try {
       heard.forEach(function(s){ byKey[s.key] = s; });
       list = [];
       keys.forEach(function(k){
-        k = String(k).toLowerCase();
+        k = String(k).toLowerCase().replace(/^wh68\b/, 'ws68');   // the sensor is the WS68
         var m = /^(w[hns]\d+p?)(?:_ch(\d+))?$/.exec(k);
         if (!m) return;
         var found = byKey[k] || null;
         aliasesFor(k).forEach(function(a){
-          // the sensor heard under the other name; a WS68 keeps its name
-          if (!found && byKey[a]) found = Object.assign({}, byKey[a], { key: k, model: a === 'wh68' ? m[1] : byKey[a].model });
+          // the sensor heard under the other name
+          if (!found && byKey[a]) found = Object.assign({}, byKey[a], { key: k, model: byKey[a].model });
         });
         list.push(found || { key: k, model: m[1], ch: m[2] ? Number(m[2]) : 0, nosignal: true,
                                 fill: 0, colour: COLOURS.none, low: false, dc: false, binary: !!BINARY[m[1]] });
       });
       sortSensors(list);
     }
-    list.forEach(function(s){ s.name = names[s.key] ? String(names[s.key]) : ''; });
+    list.forEach(function(s){ s.name = names[s.key] ? String(names[s.key]) : names[s.key.replace('ws68', 'wh68')] ? String(names[s.key.replace('ws68', 'wh68')]) : ''; });
     return list;
   }
 

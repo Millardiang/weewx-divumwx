@@ -362,8 +362,9 @@ have (up to four) and, for each one, its title, the path of its image
 (relative to the DivumWX web folder, e.g. `img/picam.jpg`) and how it's
 shown:
 
-- `daylight`: the live image from sunrise to sunset, and a night-time
-  image after dark. The installer then asks for that image's path
+- `daylight`: the live image from first light to last light (civil
+  twilight, about half an hour either side of sunrise and sunset in the
+  UK), and a night-time image after dark. The installer then asks for that image's path
   (default `img/nighttime.jpg`, relative to the DivumWX web folder; put
   your own picture there). If it isn't there or can't be loaded, the
   built-in night-time page (`img/nightTime.svg`) is shown instead.

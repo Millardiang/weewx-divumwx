@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# batteries.html version 1.2.1
+# batteries.html version 1.2.2
+#  1.2.2: the WS68 is always shown as the WS68, never by its gateway field
+#         name wh68.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 #
@@ -106,13 +108,17 @@ const COLOURS = { ok: '#2ecc71', mid: '#f39c12', low: '#e74c3c', dc: '#3498db', 
 const VOLT_RE = /^(w[hns]\d+p?)(?:_ch(\d+))?_volt$/;
 const CELL_VOLT = { wh40: 1, wh51: 1, wh68: 1 };
 // Names typed in battery_sensors that the gateway reports under another
-// one: the WS68's fields are wh68_*; a WH52 3-in-1 soil sensor comes as a
+// one: a WH52 3-in-1 soil sensor comes as a
 // soil channel, wh51_ch<n>, and is told from a WH51 by its EC reading
 // (soilEC<n>), so wh51_ch<n> and wh52_ch<n> stand for each other.
 function aliasesFor(k){
   const m = /^wh5([12])(?:_ch(\d+))?$/.exec(k);
   if (m) return ['wh5' + (m[1] === '1' ? '2' : '1') + '_ch' + (m[2] || '1'), 'wh5' + m[1] + '_ch' + (m[2] || '1')];
-  return k === 'ws68' ? ['wh68'] : [];
+  return [];
+}
+// The gateway names the WS68's fields wh68_*: it is shown as the WS68.
+function markWs68(out){
+  out.forEach(function(s){ if (s.model === 'wh68'){ s.model = 'ws68'; s.key = s.key.replace('wh68', 'ws68'); } });
 }
 // A soil channel with an EC reading is a WH52 (3-in-1), not a WH51.
 function markWh52(out, loop){
@@ -183,6 +189,7 @@ function sensorsFrom(loop){
       if (('batteryStatus' + n) in loop) add('wn31', String(n), num(loop['batteryStatus' + n]), sig('signal' + n, 'wn31_ch' + n + '_sig'), null, true);
   }
   markWh52(out, loop);
+  markWs68(out);
 out.forEach(state);
   return sortSensors(out);
 }
@@ -210,20 +217,20 @@ function applySettings(heard, meta){
     heard.forEach(s => { byKey[s.key] = s; });
     list = [];
     keys.forEach(k => {
-      k = String(k).toLowerCase();
+      k = String(k).toLowerCase().replace(/^wh68\b/, 'ws68');   // the sensor is the WS68
       const m = /^(w[hns]\d+p?)(?:_ch(\d+))?$/.exec(k);
       if (!m) return;
       let found = byKey[k] || null;
       aliasesFor(k).forEach(a => {
-        // the sensor heard under the other name; a WS68 keeps its name
-        if (!found && byKey[a]) found = Object.assign({}, byKey[a], { key: k, model: a === 'wh68' ? m[1] : byKey[a].model });
+        // the sensor heard under the other name
+        if (!found && byKey[a]) found = Object.assign({}, byKey[a], { key: k, model: byKey[a].model });
       });
       list.push(found || { key: k, model: m[1], ch: m[2] ? Number(m[2]) : 0, nosignal: true, sig: 0,
                               fill: 0, colour: COLOURS.none, low: false, dc: false, binary: !!BINARY[m[1]] });
     });
     sortSensors(list);
   }
-  list.forEach(s => { s.name = names[s.key] ? String(names[s.key]) : ''; });
+  list.forEach(s => { s.name = names[s.key] ? String(names[s.key]) : names[s.key.replace('ws68', 'wh68')] ? String(names[s.key.replace('ws68', 'wh68')]) : ''; });
   return list;
 }
 

@@ -60,6 +60,20 @@
   are in the accent colour, not coloured emoji.
 - `modalEarthquakeMap.html` 1.2.1: no request for a missing style sheet.
 
+### Webcams live from first light to last light
+- A `daylight` webcam shows its live image from first light to last light
+  (civil twilight, the times on the Sun & Moon card) instead of sunrise to
+  sunset: `cardWebcam.js` 1.3.0 and `modalWebcam.html` 1.2.0. `24hr`
+  webcams are unchanged, and no setting needs changing.
+- The timelapse records over the same hours. The year and all-time videos,
+  with one frame a day, keep to sunrise to sunset so it is never a dark one.
+
+### WS68, not WH68
+- The Ecowitt Batteries card, the batteries page and the installer's
+  battery question show the WS68 as the WS68. The gateway names its fields
+  `wh68_*`, which were shown as "WH68", a sensor that doesn't exist.
+  `wh68` in `battery_sensors` or `battery_names` still works.
+
 ### Tidied
 - The old copies of `index.html` and `divumwf.html` in the top folder are
   deleted. The site's own are in `divumwx/`.

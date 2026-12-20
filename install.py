@@ -2507,7 +2507,8 @@ def batteries_in_loop(loop):
         if _number((loop or {}).get('soilEC' + key[len('wh51_ch'):])) is not None:
             found.discard(key)
             found.add('wh52' + key[len('wh51'):])
-    return found
+    # The gateway names the WS68's fields wh68_*; the sensor is the WS68.
+    return {'ws68' + k[len('wh68'):] if k.startswith('wh68') else k for k in found}
 
 
 def _read_json_file(path):
@@ -2737,8 +2738,8 @@ DIVUMWX_WEBCAM_DEFAULT_NIGHT_IMAGE = 'img/nighttime.jpg'
 # Settings in [DivumWXCards]: webcam_title / webcam_image / webcam_mode for
 # webcam 1 (the keys it always had), webcam2_* .. webcam4_* for the others,
 # and webcam_count (also marks that the questions have been answered).
-# Each webcam's mode: 'daylight' shows the live image from sunrise to sunset
-# and a night-time image after dark (webcam_night_image / webcamN_night_image,
+# Each webcam's mode: 'daylight' shows the live image from first light to last
+# light (civil twilight) and a night-time image after dark (webcam_night_image / webcamN_night_image,
 # img/nighttime.jpg by default; the built-in night page if it can't be loaded);
 # '24hr' shows the live image all the time.
 DIVUMWX_WEBCAM_MAX = 4
@@ -2961,7 +2962,7 @@ def ask_webcams_once(cfg, prompt, printer=None):
         return None
     if printer:
         printer.out("Webcams: up to %d webcam cards. Each one can show its live image all "
-                    "day and night ('24hr'), or from sunrise to sunset with the night-time "
+                    "day and night ('24hr'), or from first light to last light with the night-time "
                     "page after dark ('daylight', as the webcam card always has). Webcam 1's "
                     "card opens the timelapse; the others open a larger live view."
                     % DIVUMWX_WEBCAM_MAX, level=1)
@@ -2985,7 +2986,7 @@ def ask_webcams_once(cfg, prompt, printer=None):
                            % (label, webcam_default_image(n)),
                            dc.get(ik) or webcam_default_image(n), None)
         mode = prompt("%s display: '24hr' (live all day and night) or 'daylight' (live from "
-                      "sunrise to sunset, night-time image after dark)?" % label,
+                      "first light to last light, night-time image after dark)?" % label,
                       dc.get(mk) if dc.get(mk) in DIVUMWX_WEBCAM_MODES else DIVUMWX_WEBCAM_DEFAULT_MODE,
                       DIVUMWX_WEBCAM_MODES)
         night = None

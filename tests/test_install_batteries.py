@@ -20,6 +20,8 @@ loop = {"soilMoist1": 34, "soilMoist2": 39, "soilMoistBatt1": 1.7, "soilMoistBat
         "soilMoistBatt2": 1.7, "soilMoistBatt2s": 5, "soilad1": 200, "soilad2": 214}
 check(I.batteries_in_loop(loop) == {'wh51_ch1', 'wh51_ch2'}, 'soilMoistBatt1s/2s found as wh51_ch1, wh51_ch2')
 check(I.batteries_in_loop({'soilMoistBatt3s': 9}) == set(), 'level 9 (no reading): not in use')
+check(I.batteries_in_loop({'wh68_batt': 1.5, 'wh68_sig': 4}) == {'ws68'}, 'the gateway\'s wh68 fields are the WS68')
+check(I.batteries_in_loop({'wh68_volt': 1.5, 'wh68_sig': 4}) == {'ws68'}, 'a voltage-only WS68 is the WS68')
 check(I.batteries_in_loop({'soilMoistBatt3s': 4, 'wh51_ch3_sig': 0}) == set(), 'signal 0: not in use')
 check(I.batteries_in_loop({'soilMoistBatt3': 1.6}) == set(), 'voltage alone is not taken as a level')
 check(I.batteries_in_loop({'wh51_ch2_batt': 4, 'wh51_ch2_sig': 4, 'soilMoistBatt2s': 5}) == {'wh51_ch2'},

@@ -81,7 +81,7 @@ DivumWX-3 is the brand name for the 3.x releases; the repository, extension and 
 * **MeteoAlarm weather warnings for Europe** - the official warnings of the European national weather services (the EUMETNET countries, the UK included) in the dashboard's alert bar, with no API key needed. Choose your warning areas on the [weewx-meteoalarm](https://github.com/Millardiang/weewx-meteoalarm) area map during installation; warnings are shown in the dashboard's language where the national service publishes it. OpenWeatherMap alerts remain available as the alternative.
 * **Boltek lightning detectors** - a Boltek Lightning card fed by NexStorm's native ngxarchive.json, with its own strike database, and a modal with a **live strike map** (Equal Earth, centred on your station): strikes coloured by age, and each new strike flashes and sends a tracer streaking to the station. Charts and records for 24 hours to all time on a second tab.
 * **Windy Radar card** - live precipitation radar centred on your station, with a full-size modal.
-* **Up to four webcams** - each card can show its live image around the clock, or from sunrise to sunset with a night-time page after dark. Webcam 1 opens the timelapse; the others open a larger live view.
+* **Up to four webcams** - each card can show its live image around the clock, or from first light to last light with a night-time page after dark. Webcam 1 opens the timelapse; the others open a larger live view.
 * **Earthquake map in the Equal Earth projection** - the last 24 hours of USGS earthquakes replayed on a map matching DivumWX's Equal Earth map, with live day and night shading.
 * **Colour-coded climate reports** - every temperature in the monthly and yearly climate summaries is tinted on the same scale as the forecast pages, with a colour key in your chosen units.
 * **Live lightning map** - strikes from the [Blitzortung.org](https://www.blitzortung.org) community network as they happen, on an Equal Earth map centred on your station: each strike flashes with lines to the detectors that located it, and close strikes send a tracer to the station. Opens from the Lightning card's chart page, and as a "Live Network" tab on the Boltek modal; no API key needed.
@@ -120,7 +120,7 @@ DivumWX-3 is the brand name for the 3.x releases; the repository, extension and 
 * Precipitation radar from Windy, and a live Equal Earth earthquake map.
 * Monthly and yearly climate reports with colour-coded temperatures.
 * Toggle between themes - Auto (day and night - default), Light or Dark. The dark and light themes are inspired by John Kline's styling of his Celestial Live and Skyfield extensions.
-* Up to four webcam cards, each live 24 hours or from sunrise to sunset, with built-in support for the Ecowitt WittCam HP10.
+* Up to four webcam cards, each live 24 hours or from first light to last light, with built-in support for the Ecowitt WittCam HP10.
 * Automatic timelapse video generation from webcam images.
 * Kiosk mode, 3 x 3 grid for displaying on tablet sized screens.
 * Instant language selection for homepage dashboard from drop down menu
