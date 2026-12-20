@@ -1,0 +1,411 @@
+/*
+##############################################################################################
+# celestial.css version 1.0.1
+#  Styling for the live Celestial page (celestial/index.html).
+#  Theme follows body.light / body.dark (set by the page's theme script), seasonal card
+#  tints follow body.season-*, the same convention as the rest of DivumWX.
+#  Copyright (C) 2026 Ian Millard, Sean Balfour
+#  GPLv3
+##############################################################################################
+*/
+
+/* ---------- Tokens ---------- */
+:root{
+  --cel-body:#EFECE2;
+  --cel-card:#FFFFFF;
+  --cel-ink:#1D2C4E;
+  --cel-ink-2:#5C6672;
+  --cel-ink-3:#8A929C;
+  --cel-line:#C9CFD8;
+  --cel-line-soft:#E2E5EA;
+  --cel-accent:#B45309;
+  --cel-good:#2F8A5B;
+  --cel-warn:#B7791F;
+  --cel-plate:#F7F4EC;          /* dial background: paper atlas */
+  --cel-plate-ring:#D9D4C6;
+  --cel-plate-ink:#6B6455;
+  --cel-shadow:0 1px 2px rgba(0,0,0,0.12), 0 8px 20px -8px rgba(0,0,0,0.25);
+  --cel-radius:12px;
+
+  /* Body marks: light plate */
+  --b-sun:#D99A0B; --b-moon:#7D828C; --b-mercury:#8F8273; --b-venus:#B8862B;
+  --b-mars:#C0502E; --b-jupiter:#A8703E; --b-saturn:#A08442; --b-uranus:#2F8C99;
+  --b-neptune:#3456A8; --b-pluto:#7E6E60; --b-proxima_centauri:#B83A2C;
+  --moon-dark:#C9CCD3; --moon-lit:#F4F1E6;
+  /* Comets and satellites (any not named here use the generic pair) */
+  --b-comet:#5E7FA8; --b-halley:#2E7FB8; --b-hale_bopp:#7A5BB8;
+  --b-satellite:#8A6D2B; --b-iss:#C2410C; --b-tiangong:#B91C5C; --b-terra:#15803D; --b-noaa21:#1D4ED8;
+
+  --header-height:60px;
+  --bs-body-color:var(--cel-ink);
+  --bs-secondary-color:var(--cel-ink-2);
+  --bs-border-color:var(--cel-line);
+  --bs-card-bg:var(--cel-card);
+  --bw-accent:var(--cel-accent);
+  --bw-shadow:var(--cel-shadow);
+  --light-body:#EFECE2;
+  --light-text:#1D2C4E;
+  --dark-body:#0A0F22;
+  --dark-text:#E9E4D4;
+  --dark-card:#111834;
+}
+body.dark{
+  --cel-body:#0A0F22;
+  --cel-card:#111834;
+  --cel-ink:#E9E4D4;
+  --cel-ink-2:#9AA2C4;
+  --cel-ink-3:#6E769A;
+  --cel-line:#2A3358;
+  --cel-line-soft:#1C2445;
+  --cel-accent:#D3A94C;
+  --cel-good:#5BBB8A;
+  --cel-warn:#E0B04F;
+  --cel-plate:#070B1A;         /* dial background: night plate */
+  --cel-plate-ring:#1F2848;
+  --cel-plate-ink:#7F88AE;
+  --cel-shadow:0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -8px rgba(0,0,0,0.5);
+
+  --b-sun:#F2C14E; --b-moon:#C9CCD3; --b-mercury:#B8AE9F; --b-venus:#E8C77A;
+  --b-mars:#E07A55; --b-jupiter:#D9A877; --b-saturn:#D8C287; --b-uranus:#7FCBD3;
+  --b-neptune:#86A3EA; --b-pluto:#B5A595; --b-proxima_centauri:#E36B57;
+  --moon-dark:#2B3150; --moon-lit:#ECE8DA;
+  --b-comet:#8FB4E0; --b-halley:#6FB7EA; --b-hale_bopp:#B9A0F0;
+  --b-satellite:#E8D08A; --b-iss:#FF9A5C; --b-tiangong:#F472B6; --b-terra:#6EDB98; --b-noaa21:#7FA8FF;
+
+  --bs-body-color:var(--cel-ink);
+  --bs-secondary-color:var(--cel-ink-2);
+  --bs-border-color:var(--cel-line);
+  --bs-card-bg:var(--cel-card);
+  --bw-accent:var(--cel-accent);
+  --bw-shadow:var(--cel-shadow);
+}
+body.dark.season-winter{ --cel-card:#24312a; --dark-card:#24312a; }
+body.dark.season-spring{ --cel-card:#26301f; --dark-card:#26301f; }
+body.dark.season-summer{ --cel-card:#332c16; --dark-card:#332c16; }
+body.dark.season-autumn{ --cel-card:#2c2118; --dark-card:#2c2118; }
+body.light.season-winter{ --cel-card:#f4f9f6; }
+body.light.season-spring{ --cel-card:#f5faef; }
+body.light.season-summer{ --cel-card:#fffbef; }
+body.light.season-autumn{ --cel-card:#f8f0e7; }
+
+/* ---------- Page ---------- */
+*{ box-sizing:border-box; }
+html, body{ margin:0; padding:0; }
+body{
+  background:var(--cel-body);
+  color:var(--cel-ink);
+  font-family:'Lexend','Helvetica Neue',Helvetica,Arial,sans-serif;
+  font-size:14px;
+  line-height:1.5;
+  transition:background .3s, color .3s;
+}
+.container{ max-width:1400px; margin:10px auto; padding:0 10px 40px; }   /* as every other DivumWX page */
+a{ color:var(--cel-accent); }
+.cel-visually-hidden{ position:absolute !important; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.num{ text-align:right; font-variant-numeric:tabular-nums; }
+
+/* ---------- Heading + live badge ---------- */
+.cel-head{
+  display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap;
+  margin:20px 0 20px;
+}
+/* Title and subtitle sized as the other astronomy pages' .page-title / .page-subtitle */
+.cel-title{ margin:0 0 4px; font-size:1.4rem; font-weight:700; }
+.cel-sub{ margin:0; font-size:.9rem; color:var(--cel-ink-2); }
+
+.cel-live{
+  display:inline-flex; align-items:center; gap:8px;
+  padding:5px 12px 5px 10px; border-radius:999px;
+  background:var(--cel-card); box-shadow:var(--cel-shadow);
+  font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase;
+  color:var(--cel-ink-2);
+}
+.cel-live-dot{ width:8px; height:8px; border-radius:50%; background:var(--cel-ink-3); }
+.cel-live-age{ font-weight:500; letter-spacing:0; text-transform:none; color:var(--cel-ink-3); font-variant-numeric:tabular-nums; }
+.cel-live[data-state="live"] .cel-live-dot{ background:var(--cel-good); animation:celPulse 2s ease-in-out infinite; }
+.cel-live[data-state="live"] .cel-live-label{ color:var(--cel-good); }
+.cel-live[data-state="stale"] .cel-live-dot{ background:var(--cel-warn); }
+.cel-live[data-state="stale"] .cel-live-label{ color:var(--cel-warn); }
+@keyframes celPulse{ 0%,100%{ opacity:1; } 50%{ opacity:.35; } }
+@media (prefers-reduced-motion: reduce){ .cel-live-dot{ animation:none !important; } }
+
+/* ---------- Countdown chips ---------- */
+.cel-countdowns{
+  display:grid;
+  grid-template-columns:repeat(auto-fill, minmax(200px, 1fr));
+  gap:12px;
+  margin-bottom:18px;
+}
+.cel-chip{
+  background:var(--cel-card);
+  border-radius:var(--cel-radius);
+  box-shadow:var(--cel-shadow);
+  padding:12px 14px 11px;
+  border-top:3px solid var(--chip-accent, var(--cel-accent));
+  min-width:0;
+}
+.cel-chip-label{
+  font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase;
+  color:var(--cel-ink-2); margin:0 0 4px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.cel-chip-count{
+  font-size:22px; font-weight:600; line-height:1.15;
+  font-variant-numeric:tabular-nums; letter-spacing:.01em;
+}
+.cel-chip-count small{ font-size:13px; font-weight:500; color:var(--cel-ink-2); margin:0 1px 0 1px; }
+.cel-chip-when{ font-size:12px; color:var(--cel-ink-2); margin-top:3px; font-variant-numeric:tabular-nums; }
+.cel-chip-extra{ font-size:11.5px; color:var(--cel-ink-3); margin-top:1px; }
+.cel-chip[data-kind="sun"]{ --chip-accent:var(--b-sun); }
+.cel-chip[data-kind="dark"]{ --chip-accent:var(--b-neptune); }
+.cel-chip[data-kind="meteor"]{ --chip-accent:var(--b-uranus); }
+.cel-chip[data-kind="season"]{ --chip-accent:var(--cel-good); }
+.cel-chip[data-kind="orbit"]{ --chip-accent:var(--b-jupiter); }
+.cel-chip[data-kind="moon"]{ --chip-accent:var(--b-moon); }
+.cel-chip[data-kind="eclipse"]{ --chip-accent:var(--b-mars); }
+.cel-chip[data-kind="sat"]{ --chip-accent:var(--b-iss); }
+.cel-chip[data-kind="comet"]{ --chip-accent:var(--b-comet); }
+.cel-chip.is-now .cel-chip-count{ color:var(--cel-accent); }
+
+/* ---------- Panels ---------- */
+.cel-panel{
+  background:var(--cel-card);
+  border-radius:var(--cel-radius);
+  box-shadow:var(--cel-shadow);
+  padding:16px 18px 18px;
+  margin-bottom:18px;
+}
+.cel-panel-head{ margin-bottom:10px; }
+.cel-panel-title{ margin:0; font-size:17px; font-weight:700; font-variant-caps:small-caps; letter-spacing:.04em; }
+.cel-panel-sub{ margin:2px 0 0; font-size:12.5px; color:var(--cel-ink-2); max-width:72ch; }
+
+.cel-geo-body{
+  display:grid;
+  grid-template-columns:minmax(0, 1.25fr) minmax(300px, 1fr);
+  gap:22px;
+  align-items:start;
+}
+@media (max-width: 900px){
+  .cel-geo-body{ grid-template-columns:minmax(0, 1fr); }
+}
+
+/* ---------- Dial ---------- */
+.cel-dial-wrap{ position:relative; width:100%; max-width:720px; margin:0 auto; }
+.cel-dial{ display:block; width:100%; height:auto; overflow:visible; }
+.cel-dial text{ font-family:'Lexend','Helvetica Neue',Helvetica,Arial,sans-serif; }
+.cel-dial .plate{ fill:var(--cel-plate); }
+.cel-dial .ring{ fill:none; stroke:var(--cel-plate-ring); stroke-width:1; }
+.cel-dial .ring-outer{ stroke:var(--cel-line); stroke-width:1.5; }
+.cel-dial .spoke{ stroke:var(--cel-plate-ring); stroke-width:1; }
+.cel-dial .tick{ stroke:var(--cel-plate-ink); stroke-width:1; opacity:.7; }
+.cel-dial .ring-label{ fill:var(--cel-plate-ink); font-size:10px; }
+.cel-dial .compass{ fill:var(--cel-ink-2); font-size:12px; font-weight:600; }
+.cel-dial .compass-n{ fill:var(--cel-accent); }
+.cel-dial .break{ stroke:var(--cel-plate-ink); stroke-width:1.2; }
+.cel-dial .earth{ fill:#3B7CC4; stroke:var(--cel-plate); stroke-width:2; }
+.cel-dial .earth-shine{ fill:#FFFFFF; opacity:.28; }
+.cel-dial .trail{ fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; opacity:.45; }
+.cel-dial .body-mark{ stroke:var(--cel-plate); stroke-width:2; }
+/* Below the horizon: a faint fill inside a dashed ring in the body's own colour. */
+.cel-dial .body.below .body-mark{ fill-opacity:.28; stroke:var(--mark-col); stroke-width:1.4; stroke-dasharray:2.2 1.8; }
+.cel-dial .body.below .body-label{ fill:var(--cel-ink-2); }
+.cel-dial .body.below .trail{ opacity:.25; stroke-dasharray:3 3; }
+.cel-dial .body-label{ fill:var(--cel-ink); font-size:11.5px; font-weight:500; paint-order:stroke; stroke:var(--cel-plate); stroke-width:3px; stroke-linejoin:round; }
+.cel-dial .body-hit{ fill:transparent; cursor:pointer; }
+.cel-dial .sun-glow{ opacity:.22; }
+.cel-dial .moon-dark{ fill:var(--moon-dark); }
+.cel-dial .moon-lit{ fill:var(--moon-lit); }
+.cel-dial .moon-edge{ fill:none; stroke:var(--b-moon); stroke-width:1; }
+.cel-dial .body.focus .body-label{ font-weight:700; }
+/* Comets: diamond with a three-ray tail away from the Sun; hollow when
+   too faint to see with the naked eye. */
+.cel-dial .comet-tail{ fill:none; stroke-width:1.4; stroke-linecap:round; opacity:.75; }
+.cel-dial .body.faint .comet-mark{ fill:var(--cel-plate); stroke:var(--mark-col); stroke-width:1.5; }
+.cel-dial .body.faint .comet-tail{ stroke-dasharray:2.5 2; opacity:.7; }
+.cel-dial.small .body-label{ font-size:10.5px; }
+.cel-dial.small .ring-label{ font-size:8.5px; }
+.cel-dial.small .compass{ font-size:11px; }
+
+.cel-tip{
+  position:absolute; pointer-events:none; z-index:5;
+  background:var(--cel-card); color:var(--cel-ink);
+  border:1px solid var(--cel-line); border-radius:8px; box-shadow:var(--cel-shadow);
+  padding:7px 10px; font-size:12px; line-height:1.45; min-width:150px;
+  transform:translate(-50%, calc(-100% - 12px));
+}
+.cel-tip b{ font-weight:600; }
+.cel-tip .k{ color:var(--cel-ink-2); }
+
+/* ---------- Roster ---------- */
+.cel-roster-wrap{ min-width:0; }
+.cel-roster{ width:100%; border-collapse:collapse; font-size:13px; }
+.cel-roster th{
+  font-size:10.5px; font-weight:700; letter-spacing:.05em; text-transform:uppercase;
+  color:var(--cel-ink-2); text-align:left; padding:0 6px 7px; border-bottom:1px solid var(--cel-line);
+}
+.cel-roster th.num{ text-align:right; }
+.cel-roster td{ padding:7px 6px; border-bottom:1px solid var(--cel-line-soft); vertical-align:top; }
+.cel-roster tr:last-child td{ border-bottom:0; }
+.cel-roster tr.below td{ color:var(--cel-ink-2); }
+.cel-roster tr.focus td{ background:color-mix(in srgb, var(--cel-accent) 9%, transparent); }
+.cel-roster .who{ display:flex; align-items:center; gap:8px; white-space:nowrap; font-weight:600; }
+.cel-roster tr.below .who{ font-weight:500; }
+.cel-roster .swatch{ width:9px; height:9px; border-radius:50%; flex-shrink:0; background:var(--sw); }
+.cel-roster tr.below .swatch{ background:transparent; border:1.5px dashed var(--sw); }
+.cel-roster .state{ display:block; font-size:10.5px; font-weight:500; color:var(--cel-ink-3); margin-left:17px; letter-spacing:.02em; }
+.cel-roster .sub{ display:block; font-size:10.5px; color:var(--cel-ink-3); }
+.cel-roster .odo{ font-variant-numeric:tabular-nums; white-space:nowrap; }
+.cel-roster .rate{ display:block; font-size:10.5px; color:var(--cel-ink-3); white-space:nowrap; }
+.cel-note{ font-size:11px; color:var(--cel-ink-3); font-style:italic; margin:10px 6px 0; }
+
+.cel-roster td.az, .cel-roster td.alt{ white-space:nowrap; }
+.cel-roster .alt-inline{ display:none; }
+@media (max-width: 370px){
+  .cel-roster th:nth-child(3), .cel-roster td.alt{ display:none; }
+  .cel-roster .alt-inline{ display:block; }
+}
+@media (max-width: 520px){
+  .cel-roster{ font-size:11.5px; }
+  .cel-roster .rate, .cel-roster .sub, .cel-roster .state{ font-size:10px; }
+  .cel-roster .rate{ white-space:normal; }
+  .cel-roster .state{ margin-left:0; }
+  .cel-roster .who{ gap:6px; white-space:normal; align-items:flex-start; }
+  .cel-roster .who .swatch{ margin-top:4px; }
+  .cel-roster th{ font-size:9.5px; letter-spacing:.03em; }
+  .cel-roster td, .cel-roster th{ padding-left:4px; padding-right:4px; }
+  .cel-chip-count{ font-size:19px; }
+  .cel-countdowns{ grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; }
+  .cel-panel{ padding:14px 12px 14px; }
+}
+
+/* ---------- Sky dome ---------- */
+:root{
+  --dome-ink:#1D2C4E;            /* stars on the paper plate */
+  --dome-line:#9AA3B6;
+  --dome-ecl:#B45309;
+  --dome-grid:#CFC8B6;
+  --dome-label:#5C6672;
+  --dome-con:#8A8576;
+  --dome-rim:#B9B2A0;
+}
+body.dark{
+  --dome-ink:#FFFFFF;
+  --dome-line:#4C5F98;
+  --dome-ecl:#C99A3E;
+  --dome-grid:#24315E;
+  --dome-label:#C9CFEA;
+  --dome-con:#6E7BAE;
+  --dome-rim:#2F3B66;
+}
+.cel-sky-body{
+  display:grid;
+  grid-template-columns:minmax(0, 1.25fr) minmax(260px, 1fr);
+  gap:22px;
+  align-items:start;
+}
+@media (max-width: 900px){ .cel-sky-body{ grid-template-columns:minmax(0, 1fr); } }
+.cel-dome-wrap{ position:relative; width:100%; max-width:720px; margin:0 auto; }
+.cel-dome{ display:block; width:100%; height:auto; overflow:visible; }
+.cel-dome text{ font-family:'Lexend','Helvetica Neue',Helvetica,Arial,sans-serif; }
+.cel-dome .dome-plate{ transition:fill 1.5s linear; }
+.cel-dome .alt-ring{ fill:none; stroke:var(--dome-grid); stroke-width:1; stroke-dasharray:2 4; }
+.cel-dome .zenith{ stroke:var(--dome-grid); stroke-width:1.2; }
+.cel-dome .alt-label{ fill:var(--dome-con); font-size:9.5px; }
+.cel-dome .figures path{ fill:none; stroke:var(--dome-line); stroke-width:1; stroke-linejoin:round; opacity:.85; }
+.cel-dome .ecliptic path{ fill:none; stroke:var(--dome-ecl); stroke-width:1.2; stroke-dasharray:5 4; opacity:.7; }
+.cel-dome .star-ink{ fill:var(--dome-ink); }
+.cel-dome .horizon{ fill:none; stroke:var(--dome-rim); stroke-width:2; }
+.cel-dome .rim-tick{ stroke:var(--cel-ink-3); stroke-width:1; }
+.cel-dome .compass{ fill:var(--cel-ink-2); font-size:12px; font-weight:600; }
+.cel-dome .compass-minor{ font-size:10px; font-weight:500; fill:var(--cel-ink-3); }
+.cel-dome .compass-n{ fill:var(--cel-accent); }
+.cel-dome .sun-glow{ opacity:.25; }
+.cel-dome .mark{ stroke:rgba(0,0,0,.35); stroke-width:1; }
+.cel-dome .moon-dark{ fill:var(--moon-dark); }
+.cel-dome .moon-lit{ fill:var(--moon-lit); }
+.cel-dome .moon-edge{ fill:none; stroke:var(--b-moon); stroke-width:1; }
+.cel-dome .lbl-body{ fill:var(--dome-label); font-size:11px; font-weight:600; paint-order:stroke; stroke:var(--cel-body); stroke-opacity:.0; }
+.cel-dome .lbl-star{ fill:var(--dome-label); font-size:10px; opacity:.85; }
+.cel-dome .lbl-con{ fill:var(--dome-con); font-size:9.5px; font-weight:500; letter-spacing:.12em; }
+.cel-dome.small .lbl-body{ font-size:10px; }
+.cel-dome.small .lbl-star{ font-size:9px; }
+.cel-dome.small .lbl-con{ font-size:8.5px; }
+.cel-dome.small .compass{ font-size:11px; }
+.cel-dome .focus-ring circle{ fill:none; stroke:var(--cel-accent); stroke-width:1.5; }
+.cel-dome .lbl-sat{ fill:var(--dome-label); font-size:11px; font-weight:600; }
+.cel-dome .lbl-tick{ fill:var(--dome-label); font-size:10.5px; font-weight:500; font-variant-numeric:tabular-nums; }
+.cel-dome.small .lbl-sat{ font-size:10px; }
+.cel-dome.small .lbl-tick{ font-size:9.5px; }
+/* Satellites: solid when sunlit, a hollow ring in Earth's shadow, dimmed
+   under a bright sky. */
+.cel-dome .mark-sat .mark{ stroke:var(--cel-body); stroke-width:1.5; }
+.cel-dome .mark-sat.in-shadow .mark{ fill:none !important; stroke:var(--mark-col); stroke-width:1.6; }
+.cel-dome .mark-sat.dim{ opacity:.6; }
+.cel-dome .mark-comet .comet-mark{ stroke-width:1.2; }
+.cel-dome .mark-comet.faint .comet-mark{ fill:none !important; stroke:var(--mark-col); stroke-width:1.4; }
+.cel-dome .tick-mark{ fill:var(--mark-col); stroke:var(--cel-body); stroke-width:1.5; }
+.cel-dome .arc-seen{ fill:none; stroke:var(--b-iss); stroke-width:2.4; stroke-dasharray:7 4; stroke-linecap:round; }
+.cel-dome .arc-unseen{ fill:none; stroke:var(--dome-con); stroke-width:1.4; stroke-dasharray:1.5 4; stroke-linecap:round; }
+.cel-dome .arc-arrow{ fill:var(--b-iss); }
+.cel-dome .arc-ahead{ fill:none; stroke-width:1.4; stroke-dasharray:2 4; opacity:.7; }
+.cel-passchart .arc-seen{ stroke:var(--pass-col, var(--b-iss)); }
+.cel-passchart .arc-arrow{ fill:var(--pass-col, var(--b-iss)); }
+
+/* Pass details and the satellites table */
+.cel-passinfo{ min-width:0; }
+.pass-head{ display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+.pass-head .sw{ width:11px; height:11px; border-radius:50%; background:var(--sw); }
+.pass-name{ font-size:17px; font-weight:700; }
+.pass-date{ font-size:13px; color:var(--cel-ink-2); }
+.pass-count{ font-size:22px; font-weight:600; margin:4px 0 10px; font-variant-numeric:tabular-nums; }
+.pass-count small{ font-size:13px; font-weight:500; color:var(--cel-ink-2); }
+.pass-count.is-now{ color:var(--cel-accent); }
+.pass-steps{ margin:0 0 8px; padding-left:20px; font-size:13px; line-height:1.55; }
+.pass-steps b{ font-variant-numeric:tabular-nums; font-weight:600; }
+.pass-meta{ font-size:12px; color:var(--cel-ink-2); margin:0 0 16px; }
+.cel-sats td{ vertical-align:top; }
+.cel-sats tbody tr[tabindex]{ cursor:pointer; }
+.cel-sats tbody tr[tabindex]:hover td, .cel-sats tbody tr[tabindex]:focus-visible td{ background:color-mix(in srgb, var(--cel-accent) 6%, transparent); }
+.cel-sats tbody tr.sel td{ background:color-mix(in srgb, var(--cel-accent) 11%, transparent); }
+.cel-sats tbody tr:focus-visible{ outline:2px solid var(--cel-accent); outline-offset:-2px; }
+.cel-sats .when{ display:block; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.cel-sats .when.on{ color:var(--cel-accent); font-weight:600; }
+.cel-sats .sub{ display:block; font-size:10.5px; color:var(--cel-ink-3); }
+.cel-sats .dim{ color:var(--cel-ink-3); font-size:12px; }
+.cel-sats .state{ margin-left:17px; }
+.cel-passinfo #celPassInfo .cel-note{ margin:0 0 16px; }
+.sat-why{ margin:6px 0 0; padding-left:18px; font-style:normal; }
+.sat-why li{ margin:3px 0; }
+
+/* "Up now" list beside the dome */
+.cel-upnow{ min-width:0; }
+.up-state{
+  display:flex; flex-direction:column; gap:1px;
+  padding:10px 12px; border-radius:10px; margin-bottom:14px;
+  background:color-mix(in srgb, var(--cel-ink) 5%, transparent);
+  border-left:3px solid var(--state-col, var(--cel-accent));
+}
+.up-state[data-state="daylight"]{ --state-col:var(--b-sun); }
+.up-state[data-state="civil"]{ --state-col:#E08A4C; }
+.up-state[data-state="nautical"]{ --state-col:#5C7CC0; }
+.up-state[data-state="astronomical"]{ --state-col:#3D4F9A; }
+.up-state[data-state="dark"]{ --state-col:#7A6FC2; }
+.up-state-name{ font-size:15px; font-weight:600; }
+.up-state-sub{ font-size:12px; color:var(--cel-ink-2); }
+.up-h{ margin:0 0 6px; font-size:10.5px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--cel-ink-2); }
+.up-list{ list-style:none; margin:0 0 16px; padding:0; }
+.up-list li{
+  display:grid; grid-template-columns:12px minmax(0, 1fr) auto auto; align-items:center; gap:4px 9px;
+  padding:6px 0; border-bottom:1px solid var(--cel-line-soft); font-size:13px;
+}
+.up-list li:last-child{ border-bottom:0; }
+.up-list .sw{ width:9px; height:9px; border-radius:50%; background:var(--sw); }
+.up-list .sw-star{ --sw:var(--cel-ink-3); width:6px; height:6px; margin-left:1.5px; }
+.up-name{ font-weight:600; min-width:0; }
+.up-sub{ display:block; font-size:10.5px; font-weight:400; color:var(--cel-ink-3); }
+.up-where{ font-size:12px; color:var(--cel-ink-2); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.up-seen{ font-size:10.5px; color:var(--cel-ink-3); white-space:nowrap; text-align:right; min-width:58px; }
+.up-seen[data-seen="naked-eye"]{ color:var(--cel-good); font-weight:600; }
+.up-none{ font-size:12.5px; color:var(--cel-ink-3); margin:0 0 16px; }
+
+.cel-credit{ font-size:11px; color:var(--cel-ink-3); margin:6px 4px 0; }
