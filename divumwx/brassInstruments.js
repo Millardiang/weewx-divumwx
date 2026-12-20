@@ -1,10 +1,12 @@
 /*
 ##############################################################################################
-# brassInstruments.js version 1.1.0
+# brassInstruments.js version 1.2.0
+#  1.2.0: the clock's seconds as a sweep hand on the main face, in place of
+#         the small seconds dial at six o'clock.
 #  1.1.0: the Sun & Moon card's arched scene; a plain dial and a compass, for the
 #         METAR modal; a thermometer without high and low marks.
 #  The DivumWX Brass and Enamel instruments that aren't round dials: the
-#  regulator clock, the wall thermometer (and, in a gabled case, the indoor
+#  clock, the wall thermometer (and, in a gabled case, the indoor
 #  one), the piezo and tipping bucket rain gauges and the piezo wind sensor.
 #  The cards in cardsBundleNew.js own the readings; this file only draws.
 #  Colours are the aneroid dial's (DivumWXAneroid.palette in aneroidDial.js,
@@ -14,7 +16,7 @@
 #  GPLv3
 ##############################################################################################
 #
-#  DivumWXBrass.clock(svg)        -> { set(h, m, s) }
+#  DivumWXBrass.clock(svg)        -> { set(h, m, s) }: s sweeps on smoothly
 #  DivumWXBrass.thermometer(svg, { c, minC, maxC, unit:'C'|'F', indoor })
 #  DivumWXBrass.piezoRain(svg)    -> { update(r) }
 #  DivumWXBrass.tippingRain(svg)  -> { update(r), tilt(deg, animate), fill(side, 0-1), drip(side) }
@@ -87,7 +89,7 @@ if (!document.getElementById('brass-instruments-style')){
   document.head.appendChild(st);
 }
 
-// ---- regulator clock: the seconds on a dial of their own ----
+// ---- the clock: a sweep seconds hand on the main face ----
 function clock(svg){
   var k = kit(svg, '0 0 600 600'), p = k.p, C = 300, n, d, s = k.defs;
   s += '<circle cx="300" cy="300" r="296" fill="' + k.url('bz') + '"/><circle cx="300" cy="300" r="284" fill="none" stroke="' + p.brass2 + '" stroke-width="1.2" opacity=".6"/>' +
@@ -96,23 +98,39 @@ function clock(svg){
   for (n = 0; n < 60; n++) s += line(pol(236, n * 6, C, C), pol(250, n * 6, C, C), n % 5 ? 2 : 6, p.ink);
   var figures = '';
   for (n = 0; n < 12; n++){
-    if (n === 6) continue;
     d = n * 30;
     if (n % 3 === 0){ var at = pol(194, d, C, C); figures += text(at[0], at[1], 74, n || 12, p.ink); }
     else s += line(pol(176, d, C, C), pol(218, d, C, C), 11, p.ink);
   }
-  s += serif(figures) + '<circle cx="300" cy="418" r="76" fill="' + p.face1 + '" stroke="' + p.brass1 + '" stroke-width="6"/>';
-  for (n = 0; n < 12; n++) s += line(pol(56, n * 30, C, 418), pol(68, n * 30, C, 418), n % 3 ? 2.5 : 5, p.ink);
-  s += '<g class="b-s"><path d="M297 436L298.500 356L301.500 356L303 436Z" fill="' + p.red + '"/><circle cx="300" cy="418" r="7" fill="' + p.red + '"/></g>' +
+  s += serif(figures) +
     '<g filter="' + k.url('sh') + '"><g class="b-h"><path fill="' + k.url('st') + '" d="M289 330L292 182L300 150L308 182L311 330Z"/></g></g>' +
     '<g filter="' + k.url('sh') + '"><g class="b-m"><path fill="' + k.url('st') + '" d="M292 338L294.500 94L300 62L305.500 94L308 338Z"/></g></g>' +
     '<circle cx="300" cy="300" r="22" fill="' + k.url('bo') + '" stroke="' + p.brass2 + '"/><circle cx="300" cy="300" r="8" fill="' + p.brass2 + '"/>' +
+    // the sweep seconds hand: long and slender, with a counterweight, over the others
+    '<g filter="' + k.url('sh') + '"><g class="b-s"><path fill="' + p.red + '" d="M296 376L297.600 70L300 44L302.400 70L304 376Z"/>' +
+    '<circle cx="300" cy="354" r="14" fill="' + p.red + '"/><circle cx="300" cy="300" r="10" fill="' + p.red + '"/><circle cx="300" cy="300" r="3.500" fill="' + p.brass2 + '"/></g></g>' +
     '<path pointer-events="none" fill="' + k.url('gl') + '" d="M50 300A250 250 0 0 1 460 108Q280 180 50 300Z"/>';
   svg.innerHTML = s;
+  // The seconds sweep: the hand runs on smoothly from the last second the
+  // card gave, counted from the start of that second (a time zone is whole
+  // minutes, so the station's seconds turn with the computer's). A tick a
+  // second where people ask for less motion. It stops when the clock is
+  // drawn again or taken away.
+  var hand = q(svg, '.b-s'), given = null, from = 0;
+  var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function place(){ hand.setAttribute('transform', 'rotate(' + f(((given + (still ? 0 : Math.min(2, (Date.now() - from) / 1000))) % 60) * 6) + ' 300 300)'); }
+  function sweep(){
+    if (!hand.isConnected) return;
+    if (given !== null) place();
+    requestAnimationFrame(sweep);
+  }
+  if (!still) requestAnimationFrame(sweep);
   return { set: function(h, m, sec){
     q(svg, '.b-h').setAttribute('transform', 'rotate(' + ((h % 12) * 30 + m / 2) + ' 300 300)');
     q(svg, '.b-m').setAttribute('transform', 'rotate(' + (m * 6 + sec / 10) + ' 300 300)');
-    q(svg, '.b-s').setAttribute('transform', 'rotate(' + sec * 6 + ' 300 418)');
+    var now = Date.now();
+    given = sec; from = now - now % 1000;
+    place();
   } };
 }
 
