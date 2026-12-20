@@ -2214,6 +2214,7 @@ DIVUMWX_MANDATORY_CARDS = [
 ]
 
 DIVUMWX_NO_SENSOR_OPTIONAL_CARDS = [
+    # cardSolarDial is the Sun & Moon card, cardGeocentric the Analemma card
     'cardEarthDaylight', 'cardSolarDial', 'cardGeocentric', 'cardMoonPhase',
     'cardPollen', 'cardGreenhouseGas', 'cardEarthquake', 'cardWindyRadar',
 ]

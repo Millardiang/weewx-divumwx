@@ -74,6 +74,17 @@
   `wh68_*`, which were shown as "WH68", a sensor that doesn't exist.
   `wh68` in `battery_sensors` or `battery_names` still works.
 
+### The Analemma card (was Geocentric)
+- `cardGeocentric` 2.0.0: the sky-path chart is gone. The analemma fills
+  the left of the card as it stands in the station's sky: where the sun is
+  at 12:00 standard time each day, on one scale both ways, so it has its
+  true shape and tilt, with the horizon, the altitude, the first of each
+  month and today's sun. The right shows the sun's passage: solar noon,
+  noon altitude (and the year's range), declination and its trend, the
+  equation of time, day length and its change since yesterday, solar
+  longitude, and the next equinox or solstice. The card's id is unchanged,
+  so saved card lists still work; it still opens the Live Meeus page.
+
 ### Tidied
 - The old copies of `index.html` and `divumwf.html` in the top folder are
   deleted. The site's own are in `divumwx/`.

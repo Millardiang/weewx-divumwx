@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 2.0.3
+# cardsBundleNew.js version 2.1.0
+#  2.1.0: cardGeocentric.js 2.0.0: the Geocentric card is now the Analemma card.
 #  2.0.3: cardEcowittBatteries.js 1.3.2: the WS68 is shown as the WS68.
 #  2.0.2: cardWebcam.js 1.3.0: a daylight webcam is live from first light to
 #         last light (was sunrise to sunset).
@@ -7092,166 +7093,125 @@ try {
 try {
 /*
 ##############################################################################################
-# cardGeocentric.js version 1.1.0
+# cardGeocentric.js version 2.0.0
+#  2.0.0: the Analemma card. The analemma fills the left of the card as it
+#         stands in the station's sky: where the sun is at 12:00 (standard
+#         time) on each day of the year, on an equal scale, tilted and
+#         placed as it is seen facing south (north in the southern
+#         hemisphere). The right shows the sun's passage through the year.
+#         The sky-path chart is gone. The card's id is unchanged.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
 */
 
-// ===================== cardGeocentric.js =====================
+// ===================== cardGeocentric.js (Analemma) =====================
 (function(){
   var ASTRO_JSON_URL = './jsondata/almanac.json';
   var ARCHIVE_JSON_URL = './jsondata/archive.json';
   var POLL_MS = 30 * 1000;
+  var DAY = 864e5;
 
+  function T(s){ return DivumWXI18N.t(s); }
+  function tz(){ try { return StationTime.getTZ(); } catch (e) { return undefined; } }
   function stationParts(date){
     var parts = {};
     new Intl.DateTimeFormat('en-GB', {
-      timeZone: StationTime.getTZ(), hourCycle: 'h23',
+      timeZone: tz(), hourCycle: 'h23',
       year: 'numeric', month: '2-digit', day: '2-digit',
       hour: '2-digit', minute: '2-digit', second: '2-digit'
     }).formatToParts(date).forEach(function(p){ parts[p.type] = p.value; });
     return parts;
   }
-  function stationNow(){
-    var p = stationParts(new Date());
-    return new Date(Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second));
+  // minutes the station's clock is ahead of UTC at that moment
+  function offsetMinutes(date){
+    var p = stationParts(date);
+    return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(date.getTime() / 1000) * 1000) / 60000);
   }
   function pad2(n){ return n < 10 ? '0' + n : String(n); }
-  function toDegrees(x){ return x * (180 / Math.PI); }
-  function toRadians(x){ return x * (Math.PI / 180); }
+  function rad(x){ return x * Math.PI / 180; }
+  function deg(x){ return x * 180 / Math.PI; }
 
-  function computeSkyPath(dec, lat, hemisphere, numPoints){
-    var cosdec = Math.cos(toRadians(dec)), sindec = Math.sin(toRadians(dec));
-    var coslat = Math.cos(toRadians(lat)), sinlat = Math.sin(toRadians(lat));
-    var pts = [];
-    for (var i = 0; i < numPoints; i++){
-      var sha = 180 + i * (360 / numPoints);
-      var cossha = Math.cos(toRadians(sha));
-      var sinelevation = cossha * cosdec * coslat + sindec * sinlat;
-      var alt = toDegrees(Math.asin(sinelevation));
-      var shaWrapped = sha - 360;
-
-      var azmathA = Math.cos(toRadians(shaWrapped)) * cosdec * sinlat - sindec * coslat;
-      var azmathB = Math.cos(toRadians(alt));
-      var cosaz = azmathA / azmathB;
-      cosaz = Math.max(-1, Math.min(1, cosaz));
-      var azRaw = toDegrees(Math.acos(cosaz));
-      var az;
-      if (hemisphere === 0){
-        az = (shaWrapped < 0) ? (azRaw - 180) * -1 : azRaw + 180;
-      } else {
-        az = (shaWrapped < 0) ? (azRaw - 360) * -1 : azRaw;
-      }
-      if (isNaN(az)) az = 180;
-      pts.push({ x: az, y: alt });
-    }
-    pts.sort(function(a, b){ return a.x - b.x; });
-    return pts;
+  // ---- the sun (Meeus, as before) ----
+  function jc(ms){ return (ms - Date.UTC(2000, 0, 1, 12)) / DAY / 36525; }
+  function meanObliquity(t){ return rad(23 + (26 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001813))) / 60) / 60); }
+  function eccentricity(t){ return 0.016708634 - t * (0.000042037 + 0.0000001267 * t); }
+  function meanAnomaly(t){ return rad(357.52911 + t * (35999.05029 - 0.0001537 * t)); }
+  function meanLongitude(t){ var l = (280.46646 + t * (36000.76983 + t * 0.0003032)) % 360; return rad(l < 0 ? l + 360 : l); }
+  function centre(t){
+    var m = meanAnomaly(t);
+    return rad(Math.sin(m) * (1.914602 - t * (0.004817 + 0.000014 * t)) + Math.sin(2 * m) * (0.019993 - 0.000101 * t) + Math.sin(3 * m) * 0.000289);
+  }
+  function obliquity(t){ return meanObliquity(t) + rad(0.00256 * Math.cos(rad(125.04 - 1934.136 * t))); }
+  function apparentLongitude(t){ return meanLongitude(t) + centre(t) - rad(0.00569 + 0.00478 * Math.sin(rad(125.04 - 1934.136 * t))); }
+  function declination(t){ return deg(Math.asin(Math.sin(obliquity(t)) * Math.sin(apparentLongitude(t)))); }
+  function equationOfTime(t){       // minutes: the sundial ahead of the clock
+    var e = eccentricity(t), m = meanAnomaly(t), l = meanLongitude(t), y = Math.tan(obliquity(t) / 2);
+    y *= y;
+    return 4 * deg(y * Math.sin(2 * l) - 2 * e * Math.sin(m) + 4 * e * y * Math.sin(m) * Math.cos(2 * l)
+                   - 0.5 * y * y * Math.sin(4 * l) - 1.25 * e * e * Math.sin(2 * m));
+  }
+  // The sun at a moment, seen from the station: altitude, and its angle
+  // across the sky from the meridian (west positive), both in degrees.
+  function seen(ms, lat, lon){
+    var t = jc(ms), d = rad(declination(t)), f = rad(lat);
+    var minutes = ((ms % DAY) + DAY) % DAY / 60000;
+    var h = rad((minutes + equationOfTime(t) + 4 * lon) / 4 - 180);
+    var alt = Math.asin(Math.sin(f) * Math.sin(d) + Math.cos(f) * Math.cos(d) * Math.cos(h));
+    var az = Math.atan2(Math.sin(h), Math.cos(h) * Math.sin(f) - Math.tan(d) * Math.cos(f));   // from the south, west positive
+    var across = deg(Math.asin(Math.sin(az) * Math.cos(alt)));
+    return { alt: deg(alt), x: lat >= 0 ? across : -across };   // facing south, or north in the south
+  }
+  // hours of daylight on a day, sunrise to sunset (0 or 24 where the sun doesn't rise or set)
+  function dayLength(ms, lat){
+    var d = rad(declination(jc(ms))), f = rad(lat);
+    var c = (Math.sin(rad(-0.833)) - Math.sin(f) * Math.sin(d)) / (Math.cos(f) * Math.cos(d));
+    return c > 1 ? 0 : c < -1 ? 24 : deg(Math.acos(c)) / 7.5;
   }
 
+  // ---- the card ----
   var mount = document.getElementById('geocentricCard15');
   if (!mount || !window.d3) return;
   mount.innerHTML = '';
   mount.style.position = 'relative';
   mount.style.display = 'flex';
   mount.style.flexDirection = 'column';
-
   mount.style.borderBottom = '0';
-
-  var overlayTextColor = 'var(--bs-body-color)';
+  var ink = 'var(--bs-body-color)';
 
   var titleBar = document.createElement('div');
-  titleBar.style.position = 'absolute';
-  titleBar.style.top = '-20px';
-  titleBar.style.left = '0';
-  titleBar.style.right = '0';
-  titleBar.style.height = '20px';
-  titleBar.style.boxSizing = 'border-box';
-  titleBar.style.display = 'flex';
-  titleBar.style.alignItems = 'center';
-  titleBar.style.justifyContent = 'space-between';
-  titleBar.style.gap = '8px';
-  titleBar.style.padding = '0 14px';
-  titleBar.style.fontSize = '9px';
-  titleBar.style.color = overlayTextColor;
-  titleBar.style.background = 'transparent';
-
+  titleBar.style.cssText = 'position:absolute;top:-20px;left:0;right:0;height:20px;box-sizing:border-box;display:flex;' +
+    'align-items:center;justify-content:space-between;gap:8px;padding:0 14px;font-size:9px;background:transparent;';
+  titleBar.style.color = ink;
   var titleLabel = document.createElement('span');
-  DivumWXI18N.applyLabel(titleLabel, 'Geocentric');
-  titleLabel.style.fontWeight = '600';
-  titleLabel.style.whiteSpace = 'nowrap';
-  titleLabel.style.overflow = 'hidden';
-  titleLabel.style.textOverflow = 'ellipsis';
-
+  DivumWXI18N.applyLabel(titleLabel, 'Analemma');
+  titleLabel.style.cssText = 'font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
   var statusWrap = document.createElement('span');
-  statusWrap.style.display = 'flex';
-  statusWrap.style.alignItems = 'center';
-  statusWrap.style.gap = '4px';
-  statusWrap.style.flexShrink = '0';
-  statusWrap.style.opacity = '0.85';
-
+  statusWrap.style.cssText = 'display:flex;align-items:center;gap:4px;flex-shrink:0;opacity:.85;';
   var statusDot = document.createElement('span');
-  statusDot.style.width = '6px';
-  statusDot.style.height = '6px';
-  statusDot.style.borderRadius = '50%';
-  statusDot.style.background = '#999';
-  statusDot.style.flexShrink = '0';
-
+  statusDot.style.cssText = 'width:6px;height:6px;border-radius:50%;background:#999;flex-shrink:0;';
   var statusTime = document.createElement('span');
-
-  statusWrap.appendChild(statusDot);
-  statusWrap.appendChild(statusTime);
-  titleBar.appendChild(titleLabel);
-  titleBar.appendChild(statusWrap);
+  statusWrap.appendChild(statusDot); statusWrap.appendChild(statusTime);
+  titleBar.appendChild(titleLabel); titleBar.appendChild(statusWrap);
   mount.appendChild(titleBar);
-
   function setStatus(ok){
     statusDot.style.background = ok ? '#2ecc71' : '#e74c3c';
-    var t = stationNow();
-    statusTime.textContent = pad2(t.getUTCHours()) + ':' + pad2(t.getUTCMinutes()) + ':' + pad2(t.getUTCSeconds());
+    var p = stationParts(new Date());
+    statusTime.textContent = p.hour + ':' + p.minute + ':' + p.second;
   }
 
-  // ---- 60:40 content split (left: sky-path chart, right: analemma) ----
+  // 60:40, left the analemma, right the readouts
   var contentWrap = document.createElement('div');
-  contentWrap.style.height = '175px';
-  contentWrap.style.width = '100%';
-  contentWrap.style.boxSizing = 'border-box';
-  contentWrap.style.overflow = 'hidden';
-  contentWrap.style.display = 'flex';
-  contentWrap.style.alignItems = 'stretch';
+  contentWrap.style.cssText = 'height:175px;width:100%;box-sizing:border-box;overflow:hidden;display:flex;align-items:stretch;';
   mount.appendChild(contentWrap);
-
   var divider = document.createElement('div');
-  divider.style.position = 'absolute';
-  divider.style.left = '60%';
-  divider.style.top = '6px';
-  divider.style.bottom = '6px';
-  divider.style.width = '1px';
-  divider.style.background = 'var(--bs-border-color)';
-  divider.style.pointerEvents = 'none';
+  divider.style.cssText = 'position:absolute;left:60%;top:6px;bottom:6px;width:1px;background:var(--bs-border-color);pointer-events:none;';
   mount.appendChild(divider);
-
   var leftPane = document.createElement('div');
-  leftPane.style.flex = '0 0 60%';
-  leftPane.style.width = '60%';
-  leftPane.style.height = '175px';
-  leftPane.style.boxSizing = 'border-box';
-  leftPane.style.overflow = 'hidden';
-  leftPane.style.display = 'flex';
-  leftPane.style.alignItems = 'center';
-  leftPane.style.justifyContent = 'center';
+  leftPane.style.cssText = 'flex:0 0 60%;width:60%;height:175px;box-sizing:border-box;overflow:hidden;';
   contentWrap.appendChild(leftPane);
-
   var rightPane = document.createElement('div');
-  rightPane.style.flex = '0 0 40%';
-  rightPane.style.width = '40%';
-  rightPane.style.height = '175px';
-  rightPane.style.boxSizing = 'border-box';
-  rightPane.style.overflow = 'hidden';
-  rightPane.style.display = 'flex';
-  rightPane.style.alignItems = 'center';
-  rightPane.style.justifyContent = 'center';
+  rightPane.style.cssText = 'flex:0 0 40%;width:40%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:0 10px 0 14px;';
   contentWrap.appendChild(rightPane);
 
   var cardLink = document.createElement('a');
@@ -7266,213 +7226,179 @@ try {
   cardLink.setAttribute('data-modal-width', '1600px');
   cardLink.setAttribute('data-modal-height', '1400px');
   cardLink.setAttribute('data-url', 'modalMeeusLive.html');
-  cardLink.style.position = 'absolute';
-  cardLink.style.top = '-20px';
-  cardLink.style.left = '0';
-  cardLink.style.right = '0';
-  cardLink.style.bottom = '0';
-  cardLink.style.display = 'block';
+  cardLink.style.cssText = 'position:absolute;top:-20px;left:0;right:0;bottom:0;display:block;';
   mount.appendChild(cardLink);
 
-  var chartWrap = document.createElement('div');
-  chartWrap.style.height = '100%';
-  chartWrap.style.width = '100%';
-  chartWrap.style.boxSizing = 'border-box';
-  leftPane.appendChild(chartWrap);
+  // readouts, as the Sun & Moon card's
+  function row(label){
+    var r = document.createElement('div');
+    r.style.cssText = 'display:flex;flex-direction:column;justify-content:center;height:21px;box-sizing:border-box;overflow:hidden;border-bottom:1px solid var(--bs-border-color);';
+    var l = document.createElement('span');
+    l.style.cssText = 'font-size:7px;font-variant-caps:small-caps;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;letter-spacing:.06em;opacity:.85;';
+    l.style.color = ink;
+    var v = document.createElement('span');
+    v.style.cssText = 'font-size:9.5px;font-family:"IBM Plex Mono",ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--bw-accent);';
+    v.textContent = '\u2014';
+    r.appendChild(l); r.appendChild(v); rightPane.appendChild(r);
+    return { label: function(s){ DivumWXI18N.applyLabel(l, s); }, set: function(s){ v.textContent = s; } };
+  }
+  var rNoon = row(), rHigh = row(), rDec = row(), rEot = row(), rDay = row(), rLon = row(), rNext = row();
+  rNoon.label('Solar noon'); rHigh.label('Noon altitude'); rDec.label('Declination');
+  rEot.label('Equation of time'); rDay.label('Day length'); rLon.label('Solar longitude');
+
+  function hm(ms){ var p = stationParts(new Date(ms)); return p.hour + ':' + p.minute; }
+  function signed(x, digits){ return (x < 0 ? '\u2212' : '+') + Math.abs(x).toFixed(digits); }
+  function minSec(minutes){
+    var s = Math.round(Math.abs(minutes) * 60);
+    return (minutes < 0 ? '\u2212' : '+') + (s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + pad2(s % 60) + 's');
+  }
+  function dateText(ms){
+    try { return new Date(ms).toLocaleDateString(DivumWXI18N.getLocale(), { timeZone: tz(), day: 'numeric', month: 'short' }); }
+    catch (e) { return new Date(ms).toDateString().slice(4, 10); }
+  }
+  function stationDay(ms){ var p = stationParts(new Date(ms)); return Date.UTC(+p.year, +p.month - 1, +p.day) / DAY; }
+
+  // the year's points: 12:00 standard time (no summer time) each day
+  var curve = null, curveKey = '';
+  function buildCurve(year, lat, lon){
+    var std = Math.min(offsetMinutes(new Date(Date.UTC(year, 0, 15))), offsetMinutes(new Date(Date.UTC(year, 6, 15))));
+    var n = Math.round((Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / DAY), pts = [];
+    for (var d = 0; d < n; d++){
+      var ms = Date.UTC(year, 0, 1 + d, 12) - std * 60000, s = seen(ms, lat, lon);
+      s.ms = ms; s.month = new Date(Date.UTC(year, 0, 1 + d)).getUTCMonth(); s.first = new Date(Date.UTC(year, 0, 1 + d)).getUTCDate() === 1;
+      pts.push(s);
+    }
+    return { pts: pts, std: std };
+  }
 
   var W = 176, H = 175;
-  var padLeft = 22, padRight = 4, padTop = 10, padBottom = 16;
+  function draw(lat, lon){
+    var now = Date.now(), p = stationParts(new Date(now)), year = +p.year;
+    var key = year + '|' + lat + '|' + lon;
+    if (key !== curveKey){ curve = buildCurve(year, lat, lon); curveKey = key; }
+    var pts = curve.pts;
+    var lo = Math.min(0, d3.min(pts, function(q){ return q.alt; })), hi = d3.max(pts, function(q){ return q.alt; });
+    var span = Math.max(hi - lo + 10, 40);
+    // one scale both ways, so the figure keeps its true shape and tilt
+    var top = 14, bottom = H - 18, k = (bottom - top) / span, yTop = hi + 5;
+    var y = function(a){ return top + (yTop - a) * k; };
+    var cx = 102;
+    var x = function(v){ return cx + v * k; };
 
-  function renderCard(v, lat){
-    var svgSel = d3.select(chartWrap);
-    var svg = svgSel.select('svg');
-    svg.remove();
-    svg = svgSel.append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%');
-
-    var hemisphere = lat >= 0 ? 0 : 1;
-    var xDomain = hemisphere === 0 ? [0, 360] : [360, 0];
-    var yDomain = hemisphere === 0 ? [-80, 80] : [-100, 100];
-    var yTicks = hemisphere === 0 ? [-80, -40, 0, 40, 80] : [-100, -60, -20, 20, 60, 100];
-
-    var xScale = d3.scaleLinear().domain(xDomain).range([padLeft, W - padRight]);
-    var yScale = d3.scaleLinear().domain(yDomain).range([H - padBottom, padTop]);
-
-    var xAxis = d3.axisBottom(xScale).tickValues([0, 90, 180, 270, 360]).tickSize(3).tickPadding(2).tickFormat(function(d){ return d + '\u00B0'; });
-    var yAxis = d3.axisLeft(yScale).tickValues(yTicks).tickSize(3).tickPadding(2).tickFormat(function(d){ return d + '\u00B0'; });
-    var xAxisG = svg.append('g').attr('transform', 'translate(0,' + (H - padBottom) + ')').call(xAxis);
-    var yAxisG = svg.append('g').attr('transform', 'translate(' + padLeft + ',0)').call(yAxis);
-    [xAxisG, yAxisG].forEach(function(g){
-      g.selectAll('text').style('fill', 'var(--bs-secondary-color)').style('font-family', 'inherit').style('font-size', '6px');
-      g.selectAll('line').style('stroke', 'var(--bs-border-color)');
-      g.select('path').style('stroke', 'var(--bs-border-color)');
-    });
-
-    svg.append('line').attr('x1', xScale(xDomain[0])).attr('y1', yScale(0)).attr('x2', xScale(xDomain[1])).attr('y2', yScale(0))
-      .style('stroke', '#007fff').style('stroke-width', 1);
-    svg.append('line').attr('x1', xScale(180)).attr('y1', yScale(yDomain[0])).attr('x2', xScale(180)).attr('y2', yScale(yDomain[1]))
-      .style('stroke', '#2e8b57').style('stroke-width', 1);
-    svg.append('text').attr('x', xScale(180)).attr('y', padTop - 2).style('text-anchor', 'middle')
-      .style('font-family', 'inherit').style('font-size', '6px').style('fill', overlayTextColor).text(DivumWXI18N.t('Zenith'));
-    svg.append('text').attr('x', padLeft + 3).attr('y', yScale(0) - 4)
-      .style('font-family', 'inherit').style('font-size', '6px').style('fill', overlayTextColor).text(DivumWXI18N.t('Horizon'));
-
-    var lineGen = d3.line().x(function(d){ return xScale(d.x); }).y(function(d){ return yScale(d.y); }).curve(d3.curveBasisOpen);
-    var sunPath = computeSkyPath(v.sunDec, lat, hemisphere, 360);
-    var moonPath = computeSkyPath(v.moonDec, lat, hemisphere, 360);
-    svg.append('path').datum(moonPath).attr('d', lineGen).style('fill', 'none').style('stroke', 'silver').style('stroke-width', 1);
-    svg.append('path').datum(sunPath).attr('d', lineGen).style('fill', 'none').style('stroke', 'rgba(255,99,71,1)').style('stroke-width', 1);
-
-    var sunX = hemisphere === 0 ? v.sunAz : (v.sunAz < 180 ? 180 - v.sunAz : 360 + 180 - v.sunAz);
-    var moonX = hemisphere === 0 ? v.moonAz : (v.moonAz < 180 ? 180 - v.moonAz : 360 + 180 - v.moonAz);
+    var svg = d3.select(leftPane).selectAll('svg').data([0]).join('svg')
+      .attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%').attr('role', 'img');
+    svg.selectAll('*').remove();
     var defs = svg.append('defs');
-    var sunGrad = defs.append('radialGradient').attr('id', 'geoSunGrad');
-    sunGrad.append('stop').attr('offset', '0%').style('stop-color', 'rgb(230,200,200)');
-    sunGrad.append('stop').attr('offset', '90%').style('stop-color', 'tomato');
-    var moonGrad = defs.append('radialGradient').attr('id', 'geoMoonGrad');
-    moonGrad.append('stop').attr('offset', '0%').style('stop-color', 'rgb(230,200,200)');
-    moonGrad.append('stop').attr('offset', '90%').style('stop-color', '#555');
+    var sky = defs.append('linearGradient').attr('id', 'anaSky').attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 1);
+    sky.append('stop').attr('offset', 0).style('stop-color', '#3F86CF').style('stop-opacity', .22);
+    sky.append('stop').attr('offset', 1).style('stop-color', '#BBDDF4').style('stop-opacity', .18);
+    var sunG = defs.append('radialGradient').attr('id', 'anaSun');
+    sunG.append('stop').attr('offset', '0%').style('stop-color', '#FBE6A6');
+    sunG.append('stop').attr('offset', '90%').style('stop-color', '#E0A23A');
 
-    svg.append('circle').attr('cx', xScale(moonX)).attr('cy', yScale(v.moonAlt)).attr('r', 3.5).style('fill', 'url(#geoMoonGrad)');
-    svg.append('circle').attr('cx', xScale(sunX)).attr('cy', yScale(v.sunAlt)).attr('r', 5.5).style('fill', 'url(#geoSunGrad)');
-  }
-
-  var analemmaWrap = document.createElement('div');
-  analemmaWrap.style.height = '100%';
-  analemmaWrap.style.width = '100%';
-  analemmaWrap.style.boxSizing = 'border-box';
-  rightPane.appendChild(analemmaWrap);
-
-  function meanObliquityOfEcliptic(T){
-    return toRadians(23 + (26 + (21.448 - T * (46.815 + T * (0.00059 - T * 0.001813))) / 60) / 60);
-  }
-  function eccentricityEarthOrbit(T){ return 0.016708634 - T * (0.000042037 + 0.0000001267 * T); }
-  function solarGeoMeanAnomaly(T){ return toRadians(357.52911 + T * (35999.05029 - 0.0001537 * T)); }
-  function solarGeoMeanLongitude(T){
-    var l = (280.46646 + T * (36000.76983 + T * 0.0003032)) % 360;
-    return (l < 0 ? l + 360 : l) * Math.PI / 180;
-  }
-  function solarEquationOfCenter(T){
-    var m = solarGeoMeanAnomaly(T);
-    return toRadians(
-      Math.sin(m) * (1.914602 - T * (0.004817 + 0.000014 * T)) +
-      Math.sin(2 * m) * (0.019993 - 0.000101 * T) +
-      Math.sin(3 * m) * 0.000289
-    );
-  }
-  function obliquityCorrection(T){
-    return meanObliquityOfEcliptic(T) + toRadians(0.00256 * Math.cos(toRadians(125.04 - 1934.136 * T)));
-  }
-  function solarApparentLongitude(T){
-    var trueLon = solarGeoMeanLongitude(T) + solarEquationOfCenter(T);
-    return trueLon - toRadians(0.00569 + 0.00478 * Math.sin(toRadians(125.04 - 1934.136 * T)));
-  }
-  function solarDeclinationDeg(T){
-    return toDegrees(Math.asin(Math.sin(obliquityCorrection(T)) * Math.sin(solarApparentLongitude(T))));
-  }
-  function equationOfTimeMinutes(T){
-    var e = eccentricityEarthOrbit(T), m = solarGeoMeanAnomaly(T), l = solarGeoMeanLongitude(T);
-    var y = Math.tan(obliquityCorrection(T) / 2); y *= y;
-    var raw = y * Math.sin(2 * l) - 2 * e * Math.sin(m) + 4 * e * y * Math.sin(m) * Math.cos(2 * l)
-            - 0.5 * y * y * Math.sin(4 * l) - 1.25 * e * e * Math.sin(2 * m);
-    return 4 * toDegrees(raw);
-  }
-  function julianCenturies(date){ return (date.getTime() - Date.UTC(2000, 0, 1, 12)) / 864e5 / 36525; }
-  function isLeapYear(y){ return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
-
-  var analemmaCurve = (function(){
-    var year = stationNow().getUTCFullYear();
-    var n = isLeapYear(year) ? 366 : 365;
-    var pts = [];
-    for (var d = 0; d < n; d++){
-      var T = julianCenturies(new Date(Date.UTC(year, 0, 1, 12) + d * 864e5));
-      pts.push({ x: equationOfTimeMinutes(T), y: solarDeclinationDeg(T) });
+    var hz = Math.min(y(0), bottom);
+    svg.append('rect').attr('x', 26).attr('y', top).attr('width', W - 30).attr('height', hz - top).attr('rx', 3).style('fill', 'url(#anaSky)');
+    if (y(0) < bottom) svg.append('rect').attr('x', 26).attr('y', y(0)).attr('width', W - 30).attr('height', bottom - y(0)).style('fill', '#4C7C58').style('opacity', .35);
+    // altitude scale
+    for (var a = Math.ceil(lo / 10) * 10; a <= yTop; a += 10){
+      if (y(a) < top - 1 || y(a) > bottom + 1) continue;
+      svg.append('line').attr('x1', 26).attr('x2', W - 4).attr('y1', y(a)).attr('y2', y(a))
+        .style('stroke', 'var(--bs-border-color)').style('stroke-width', a === 0 ? 1 : .5).style('stroke-dasharray', a === 0 ? null : '2,2');
+      svg.append('text').attr('x', 23).attr('y', y(a) + 2).style('text-anchor', 'end').style('font-size', '6px')
+        .style('fill', 'var(--bs-secondary-color)').text(a + '\u00B0');
     }
-    return pts;
-  })();
+    // the meridian, and the way the station faces
+    svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', top).attr('y2', bottom)
+      .style('stroke', 'var(--bs-border-color)').style('stroke-width', .6);
+    svg.append('text').attr('x', x(0)).attr('y', bottom + 9).style('text-anchor', 'middle').style('font-size', '7px').style('font-weight', 600)
+      .style('fill', ink).text(T(lat >= 0 ? 'S' : 'N'));
+    svg.append('text').attr('x', 28).attr('y', bottom + 9).style('font-size', '6px').style('fill', 'var(--bs-secondary-color)')
+      .text(T(lat >= 0 ? 'E' : 'W'));
+    svg.append('text').attr('x', W - 4).attr('y', bottom + 9).style('text-anchor', 'end').style('font-size', '6px').style('fill', 'var(--bs-secondary-color)')
+      .text(T(lat >= 0 ? 'W' : 'E'));
+    var std = curve.std, clock = '12:00 UTC' + (std ? (std > 0 ? '+' : '\u2212') + Math.floor(Math.abs(std) / 60) + (Math.abs(std) % 60 ? ':' + pad2(Math.abs(std) % 60) : '') : '');
+    svg.append('text').attr('x', 30).attr('y', top + 8).style('font-size', '6px').style('fill', 'var(--bs-secondary-color)').text(clock);
 
-  var W2 = 100, H2 = 175;
-  var padLeft2 = 20, padRight2 = 6, padTop2 = 12, padBottom2 = 14;
-  var xs = analemmaCurve.map(function(p){ return p.x; });
-  var ys = analemmaCurve.map(function(p){ return p.y; });
-  var xExtent = [Math.min.apply(null, xs), Math.max.apply(null, xs)];
-  var yExtent = [Math.min.apply(null, ys), Math.max.apply(null, ys)];
-  var xPad2 = (xExtent[1] - xExtent[0]) * 0.14;
-  var yPad2 = (yExtent[1] - yExtent[0]) * 0.06;
-
-  var xScale2 = d3.scaleLinear().domain([xExtent[0] - xPad2, xExtent[1] + xPad2]).range([padLeft2, W2 - padRight2]);
-  var yScale2 = d3.scaleLinear().domain([yExtent[0] - yPad2, yExtent[1] + yPad2]).range([H2 - padBottom2, padTop2]);
-
-  function renderAnalemma(v){
-    var svgSel = d3.select(analemmaWrap);
-    var svg = svgSel.select('svg');
-    svg.remove();
-    svg = svgSel.append('svg').attr('viewBox', '0 0 ' + W2 + ' ' + H2).attr('width', '100%').attr('height', '100%');
-
-    svg.append('text').attr('x', W2 / 2).attr('y', padTop2 - 4).style('text-anchor', 'middle')
-      .style('font-family', 'inherit').style('font-size', '6px').style('fill', overlayTextColor)
-      .style('font-variant-caps', 'small-caps').style('letter-spacing', '.04em').text(DivumWXI18N.t('Analemma'));
-
-    svg.append('line').attr('x1', padLeft2).attr('y1', yScale2(0)).attr('x2', W2 - padRight2).attr('y2', yScale2(0))
-      .style('stroke', 'var(--bs-border-color)').style('stroke-width', 1).style('stroke-dasharray', '2,2');
-
-    var yAxis = d3.axisLeft(yScale2).tickValues([-20, 0, 20]).tickSize(2).tickPadding(2).tickFormat(function(d){ return d + '\u00B0'; });
-    var yAxisG = svg.append('g').attr('transform', 'translate(' + padLeft2 + ',0)').call(yAxis);
-    yAxisG.selectAll('text').style('fill', 'var(--bs-secondary-color)').style('font-family', 'inherit').style('font-size', '6px');
-    yAxisG.selectAll('line').style('stroke', 'var(--bs-border-color)');
-    yAxisG.select('path').style('stroke', 'var(--bs-border-color)');
-
-    var lineGen2 = d3.line().x(function(d){ return xScale2(d.x); }).y(function(d){ return yScale2(d.y); }).curve(d3.curveCatmullRomClosed);
-    svg.append('path').datum(analemmaCurve).attr('d', lineGen2).style('fill', 'none').style('stroke', 'rgba(255,99,71,0.75)').style('stroke-width', 1);
-
-    var defs2 = svg.append('defs');
-    var sunGrad2 = defs2.append('radialGradient').attr('id', 'geoAnalemmaSunGrad');
-    sunGrad2.append('stop').attr('offset', '0%').style('stop-color', 'rgb(230,200,200)');
-    sunGrad2.append('stop').attr('offset', '90%').style('stop-color', 'tomato');
-
-    var todayT = julianCenturies(new Date()); // real epoch time, not stationNow()
-    var todayX = equationOfTimeMinutes(todayT);
-    svg.append('circle').attr('cx', xScale2(todayX)).attr('cy', yScale2(v.sunDec)).attr('r', 3.5).style('fill', 'url(#geoAnalemmaSunGrad)');
+    // the figure, and the first of each month
+    var line = d3.line().x(function(q){ return x(q.x); }).y(function(q){ return y(q.alt); }).curve(d3.curveCatmullRomClosed);
+    svg.append('path').datum(pts).attr('d', line).style('fill', 'none').style('stroke', '#E0703F').style('stroke-width', 1.3);
+    var initials = d3.range(12).map(function(m){
+      return new Date(Date.UTC(2000, m, 15)).toLocaleDateString(DivumWXI18N.getLocale(), { month: 'narrow', timeZone: 'UTC' });
+    });
+    pts.forEach(function(q){
+      if (!q.first) return;
+      svg.append('circle').attr('cx', x(q.x)).attr('cy', y(q.alt)).attr('r', 1.2).style('fill', '#E0703F');
+      // the month's letter, outside the figure
+      svg.append('text').attr('x', x(q.x) + (q.x >= 0 ? 5 : -5)).attr('y', y(q.alt) + 2)
+        .style('text-anchor', q.x >= 0 ? 'start' : 'end').style('font-size', '5.5px').style('fill', 'var(--bs-secondary-color)').text(initials[q.month]);
+    });
+    // today
+    var today = pts[Math.min(pts.length - 1, Math.round(stationDay(now) - Date.UTC(year, 0, 1) / DAY))];
+    svg.append('circle').attr('cx', x(today.x)).attr('cy', y(today.alt)).attr('r', 4).style('fill', 'url(#anaSun)').style('stroke', '#B38A3A').style('stroke-width', .6);
+    svg.attr('aria-label', T('Analemma') + ': ' + clock + ', ' + today.alt.toFixed(1) + '\u00B0');
   }
 
-  var lastData = null, stationLat = 51.94;
+  function readouts(v, lat, lon){
+    var now = Date.now(), t = jc(now);
+    var noon = typeof v.transit === 'number' ? v.transit * 1000 : null;
+    if (noon === null){   // the clock time of the sun on the meridian, near enough
+      var mid = Date.UTC(+stationParts(new Date(now)).year, +stationParts(new Date(now)).month - 1, +stationParts(new Date(now)).day);
+      noon = mid + (720 - 4 * lon - equationOfTime(t)) * 60000;
+    }
+    rNoon.set(hm(noon));
+    var dec = typeof v.dec === 'number' ? v.dec : declination(t);
+    var noonAlt = 90 - Math.abs(lat - dec);
+    var span = lat >= 0 ? [90 - lat - 23.44, 90 - lat + 23.44] : [90 + lat - 23.44, 90 + lat + 23.44];
+    rHigh.set(noonAlt.toFixed(1) + '\u00B0 (' + Math.max(0, span[0]).toFixed(0) + '\u2013' + Math.min(90, span[1]).toFixed(0) + '\u00B0)');
+    var trend = declination(jc(now + DAY)) - declination(jc(now - DAY));
+    rDec.set(signed(dec, 2) + '\u00B0 ' + (Math.abs(trend) < 0.004 ? '\u2194' : trend > 0 ? '\u2191' : '\u2193'));
+    var eot = equationOfTime(t);
+    rEot.set(minSec(eot) + ' ' + T(eot >= 0 ? 'fast' : 'slow'));
+    var len = typeof v.daylight === 'number' && v.daylight > 0 ? v.daylight / 3600 : dayLength(now, lat);
+    var change = (dayLength(now, lat) - dayLength(now - DAY, lat)) * 60;
+    rDay.set(Math.floor(len) + 'h ' + pad2(Math.round((len % 1) * 60) % 60) + 'm ' + minSec(change));
+    rLon.set((((deg(apparentLongitude(t)) % 360) + 360) % 360).toFixed(1) + '\u00B0');
+    // the next equinox or solstice
+    var ev = [v.equinox, v.solstice].filter(function(s){ return typeof s === 'number' && s * 1000 > now - DAY; }).sort()[0];
+    if (ev){
+      var m = new Date(ev * 1000).getUTCMonth(), north = lat >= 0;
+      var names = { 2: north ? 'Spring Equinox' : 'Autumn Equinox', 5: north ? 'Summer Solstice' : 'Winter Solstice',
+                    8: north ? 'Autumn Equinox' : 'Spring Equinox', 11: north ? 'Winter Solstice' : 'Summer Solstice' };
+      var days = Math.round(stationDay(ev * 1000) - stationDay(now));
+      rNext.label(names[m] || 'Next equinox');
+      rNext.set(dateText(ev * 1000) + ' \u00B7 ' + (days <= 0 ? T('today') : days === 1 ? T('tomorrow') : days + ' ' + T('days')));
+    } else { rNext.label('Next solstice'); rNext.set('\u2014'); }
+  }
+
+  var lastData = null, lat = 51.94, lon = -0.88;
+  function render(){
+    if (!lastData) return;
+    try { draw(lat, lon); } catch (e) { console.warn('cardGeocentric: drawing failed --', e.message); }
+    readouts(lastData, lat, lon);
+  }
+  function getJson(url){
+    return fetch(url + (url.indexOf('?') > -1 ? '&' : '?') + '_=' + Date.now(), { cache: 'no-store' })
+      .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
   function refresh(){
-    Promise.allSettled([
-      fetch(ASTRO_JSON_URL + ((ASTRO_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }),
-      fetch(ARCHIVE_JSON_URL + ((ARCHIVE_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-    ]).then(function(results){
-      var almResult = results[0], archResult = results[1];
-      if (almResult.status === 'rejected') console.warn('cardGeocentric: almanac.json fetch failed --', almResult.reason.message);
-      if (archResult.status === 'rejected') console.warn('cardGeocentric: archive.json fetch failed --', archResult.reason.message);
-
-      var alm = almResult.status === 'fulfilled' ? almResult.value : {};
-      var arch = archResult.status === 'fulfilled' ? archResult.value : {};
-      var meta = arch.meta || {};
-      function num(x, fallback){ return (typeof x === 'number' && !isNaN(x)) ? x : (fallback || 0); }
-
-      stationLat = num(meta.latitude, stationLat);
-
-      lastData = {
-        sunDec: num(alm['almanac.sun.dec'], 0),
-        sunAz: num(alm['almanac.sun.az'], 0),
-        sunAlt: num(alm['almanac.sun.alt'], 0),
-        moonDec: num(alm['almanac.moon.dec'], 0),
-        moonAz: num(alm['almanac.moon.az'], 0),
-        moonAlt: num(alm['almanac.moon.alt'], 0)
-      };
-      renderCard(lastData, stationLat);
-      renderAnalemma(lastData);
-      setStatus(almResult.status === 'fulfilled' && archResult.status === 'fulfilled');
-    }).catch(function(e){
-      console.warn('cardGeocentric: refresh failed --', e.message);
-      setStatus(false);
-    });
+    Promise.allSettled([getJson(ASTRO_JSON_URL), getJson(ARCHIVE_JSON_URL)]).then(function(res){
+      if (res[0].status === 'rejected') console.warn('cardGeocentric: almanac.json fetch failed --', res[0].reason.message);
+      if (res[1].status === 'rejected') console.warn('cardGeocentric: archive.json fetch failed --', res[1].reason.message);
+      var alm = res[0].status === 'fulfilled' ? res[0].value : {};
+      var meta = (res[1].status === 'fulfilled' ? res[1].value : {}).meta || {};
+      var num = function(x){ return typeof x === 'number' && !isNaN(x) ? x : null; };
+      if (num(meta.latitude) !== null) lat = meta.latitude;
+      if (num(meta.longitude) !== null) lon = meta.longitude;
+      lastData = { dec: num(alm['almanac.sun.dec']), transit: num(alm['almanac.sun.next_transit.unix_epoch.raw']),
+                   daylight: num(alm['almanac.sun.daylight_seconds']),
+                   equinox: num(alm['almanac.next_equinox.unix_epoch.raw']), solstice: num(alm['almanac.next_solstice.unix_epoch.raw']) };
+      render();
+      setStatus(res[0].status === 'fulfilled' && res[1].status === 'fulfilled');
+    }).catch(function(e){ console.warn('cardGeocentric: refresh failed --', e.message); setStatus(false); });
   }
   refresh();
   setInterval(refresh, POLL_MS);
-
-  window.addEventListener('i18nready', function(){
-    if (lastData) { renderCard(lastData, stationLat); renderAnalemma(lastData); }
-  });
+  ['i18nready', 'themechange'].forEach(function(ev){ window.addEventListener(ev, render); });
 })();
 } catch (e) {
   console.error("cardsBundle: cardGeocentric.js failed:", e);
