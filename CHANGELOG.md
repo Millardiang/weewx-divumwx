@@ -41,6 +41,25 @@
 - `cardRainfall`, used only by the kiosk, is removed: the kiosk shows
   `cardTippingRain`.
 
+### Sun & Moon (was Solar Dial), METAR pop-up and Live Gauges in brass (brassInstruments.js 1.1.0)
+- `cardSolarDial` 2.0.0: the card's title is now Sun & Moon, as it is no
+  longer a dial. The card's id is unchanged, so saved card lists still
+  work. It shows an arched scene, as on a longcase clock. The sun
+  crosses the sky from sunrise (left) to sunset (right) by day; by night
+  the moon does, in its phase, while it is up. The hours are round the
+  arch, with the countdown below. The readouts beside it are unchanged.
+  New phrases "Sunset in" and "Sunrise in"; languages without them yet
+  keep "Sun Set" and "Sun Rise".
+- `modalMetar.html` 1.2.0: a brass thermometer, hygrometer, wind dial and
+  compass, with the dew point as text. A calm or variable wind shows no
+  needle. The wind scale's range steps up in a gale.
+- `csGauges.js` 1.1.0, `csGauges.css` 1.1.0: every Live Gauge has a brass
+  case, an enamel face (cream, or dark blue on the dark theme) and a
+  blued-steel or silver needle, in place of chrome and carbon fibre.
+- `constellations.html` 1.1.1, `astronomy.html` 1.2.1: the zodiac symbols
+  are in the accent colour, not coloured emoji.
+- `modalEarthquakeMap.html` 1.2.1: no request for a missing style sheet.
+
 ### Tidied
 - The old copies of `index.html` and `divumwf.html` in the top folder are
   deleted. The site's own are in `divumwx/`.

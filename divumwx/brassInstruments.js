@@ -1,6 +1,8 @@
 /*
 ##############################################################################################
-# brassInstruments.js version 1.0.0
+# brassInstruments.js version 1.1.0
+#  1.1.0: the Sun & Moon card's arched scene; a plain dial and a compass, for the
+#         METAR modal; a thermometer without high and low marks.
 #  The DivumWX Brass and Enamel instruments that aren't round dials: the
 #  regulator clock, the wall thermometer (and, in a gabled case, the indoor
 #  one), the piezo and tipping bucket rain gauges and the piezo wind sensor.
@@ -18,6 +20,13 @@
 #  DivumWXBrass.tippingRain(svg)  -> { update(r), tilt(deg, animate), fill(side, 0-1), drip(side) }
 #       r = { total, label, raining } with total in the unit shown, and unit 'mm'|'in'
 #  DivumWXBrass.piezoWind(svg)    -> { streaks: <g>, direction(text, deg|null) }
+#  DivumWXBrass.solarArch(svg, o): the sun's way across the sky by day, the
+#       moon's by night. o = { day, low: near the horizon, at: 0-1 along the
+#       way or null (nothing up), from, to: local hours of the way's ends or
+#       null, moon: { lit: 0-1, waxing, tilt }, left: [name, time],
+#       right: [name, time], middle: [name, text] }
+#  DivumWXBrass.dial(svg, { min, max, major, minor, value, text, unit, bands })
+#  DivumWXBrass.compass(svg, { deg|null, text })
 #  Movement is only ever live: drops fall while it rains, the bucket tips at
 #  the rain's rate, and the wind card moves its own streaks.
 */
@@ -110,7 +119,8 @@ function clock(svg){
 // ---- thermometer: enamel plate in both units, glass tube, brass frame ----
 function thermometer(svg, o){
   var k = kit(svg, '0 0 189 175'), p = k.p, s = k.defs, X = 94.5;
-  var lo = Math.min(o.minC, o.c), hi = Math.max(o.maxC, o.c), major = o.indoor ? 5 : 10;
+  var marks = o.minC != null && o.maxC != null;         // the day's low and high, if known
+  var lo = marks ? Math.min(o.minC, o.c) : o.c, hi = marks ? Math.max(o.maxC, o.c) : o.c, major = o.indoor ? 5 : 10;
   // the plate's range in deg C: 40 (20 indoors), with the day near its
   // middle, and longer if the day needs it
   var span = o.indoor ? 20 : 40, spare = o.indoor ? 1 : 2;
@@ -153,7 +163,7 @@ function thermometer(svg, o){
     '<path d="M91.200 ' + (tubeTop + 4) + 'V' + (y0 - 1) + '" stroke="#fff" stroke-width="1.300" stroke-linecap="round" opacity=".5"/>' +
     (o.indoor ? '' : rect(85, 22, 19, 3.6, 1, k.url('cy'))) + rect(85, y0 + 2.4, 19, 3.6, 1, k.url('cy')) +
     // the day's high and low, as on the dials
-    '<path class="b-hi" d="M88 ' + f(y(o.maxC)) + 'l-6.500 -3v6Z" fill="' + p.red + '"/><path class="b-lo" d="M88 ' + f(y(o.minC)) + 'l-6.500 -3v6Z" fill="' + p.blue + '"/>';
+    (!marks ? '' : '<path class="b-hi" d="M88 ' + f(y(o.maxC)) + 'l-6.500 -3v6Z" fill="' + p.red + '"/><path class="b-lo" d="M88 ' + f(y(o.minC)) + 'l-6.500 -3v6Z" fill="' + p.blue + '"/>');
   var shown = isF ? o.c * 1.8 + 32 : o.c;
   s += frame(k, 69.5, winY, 50, o.indoor ? 15.5 : 18) + serif(text(X, winY + (o.indoor ? 8.2 : 9.5), o.indoor ? 13 : 14, minus(shown.toFixed(1)) + '°', p.ink, 'class="b-value" font-weight="700"'));
   svg.innerHTML = s;
@@ -248,5 +258,106 @@ function piezoWind(svg){
   };
 }
 
-window.DivumWXBrass = { clock: clock, thermometer: thermometer, piezoRain: piezoRain, tippingRain: tippingRain, piezoWind: piezoWind };
+// ---- round dials: a plain one, and a compass ----
+function roundCase(k){
+  var p = k.p;
+  return '<circle cx="300" cy="300" r="296" fill="' + k.url('bz') + '"/><circle cx="300" cy="300" r="284" fill="none" stroke="' + p.brass2 + '" stroke-width="1.2" opacity=".6"/>' +
+    '<circle cx="300" cy="300" r="272" fill="' + k.url('bi') + '"/><circle cx="300" cy="300" r="264" fill="' + k.url('fa') + '"/><circle cx="300" cy="300" r="263" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="2"/>';
+}
+function roundTop(k){
+  return '<circle cx="300" cy="300" r="22" fill="' + k.url('bo') + '" stroke="' + k.p.brass2 + '"/><circle cx="300" cy="300" r="8" fill="' + k.p.brass2 + '"/><path pointer-events="none" fill="' + k.url('gl') + '" d="M50 300A250 250 0 0 1 460 108Q280 180 50 300Z"/>';
+}
+function steelNeedle(k, deg){
+  return '<g filter="' + k.url('sh') + '"><g transform="translate(300 300) rotate(' + f(deg) + ')" fill="' + k.url('st') + '"><path d="M-5.500 0L-1.600 -196L0 -252L1.600 -196L5.500 0L4.400 34L-4.400 34Z"/><circle cy="-168" r="11" fill="none" stroke="' + k.url('st') + '" stroke-width="5"/><circle cy="42" r="10.500" fill="none" stroke="' + k.url('st') + '" stroke-width="5"/></g></g>';
+}
+function arcPath(r, a, b, w, c){
+  return '<path d="M' + pol(r, a, 300, 300).map(f).join(' ') + 'A' + r + ' ' + r + ' 0 ' + (b - a > 180 ? 1 : 0) + ' 1 ' + pol(r, b, 300, 300).map(f).join(' ') + '" fill="none" stroke="' + c + '" stroke-width="' + w + '"/>';
+}
+function turnedText(r, deg, size, str, c){
+  var at = pol(r, deg, 300, 300);
+  return '<g transform="rotate(' + (Math.abs(deg) > 95 ? deg + 180 : deg) + ' ' + f(at[0]) + ' ' + f(at[1]) + ')">' + text(at[0], at[1], size, str, c) + '</g>';
+}
+function windowed(k, y, w, h, str, size){
+  var fit = size * Math.min(1, 7 / Math.max(1, String(str).length));
+  return '<rect x="' + (300 - w / 2) + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="8" fill="' + k.p.face1 + '" stroke="' + k.p.brass1 + '" stroke-width="4"/>' + text(300, y + h / 2 + 1, f(fit), str, k.p.ink);
+}
+function dial(svg, o){
+  var k = kit(svg, '0 0 600 600'), p = k.p, s = k.defs + roundCase(k), g = '', v;
+  var at = function(x){ return -150 + (Math.max(o.min, Math.min(o.max, x)) - o.min) / (o.max - o.min) * 300; };
+  var n = Math.round((o.max - o.min) / o.minor), per = Math.round(o.major / o.minor);
+  for (var i = 0; i <= n; i++){
+    v = o.min + i * o.minor;
+    var big = i % per === 0;
+    s += line(pol(big ? 222 : 238, at(v), 300, 300), pol(250, at(v), 300, 300), big ? 3.6 : 1.5, p.ink);
+    if (big) g += turnedText(192, at(v), 42, minus(+v.toFixed(2)), p.ink);
+  }
+  s += arcPath(250, -150, 150, 2, p.ink);
+  (o.bands || []).forEach(function(b){ if (b[0] < o.max) s += arcPath(152, at(b[0]), at(Math.min(b[1], o.max)), 10, b[2]); });
+  s += serif(g + text(300, 512, 40, o.unit, p.ink, 'font-weight="600" font-style="italic"') + windowed(k, 362, 184, 76, o.text, 56)) + steelNeedle(k, at(o.value)) + roundTop(k);
+  svg.innerHTML = s;
+}
+function compass(svg, o){
+  var k = kit(svg, '0 0 600 600'), p = k.p, s = k.defs + roundCase(k), g = '', d;
+  for (d = 0; d < 360; d += 5) s += line(pol(d % 30 ? (d % 10 ? 240 : 234) : 226, d, 300, 300), pol(250, d, 300, 300), d % 30 ? 1.6 : 3.6, p.ink);
+  s += '<circle cx="300" cy="300" r="250" fill="none" stroke="' + p.ink + '" stroke-width="2"/>';
+  ['N', 'E', 'S', 'W'].forEach(function(c, i){ var a = pol(188, i * 90, 300, 300); g += text(a[0], a[1], 58, c, i ? p.ink : p.red); });
+  for (d = 30; d < 360; d += 30) if (d % 90) g += turnedText(200, d > 180 ? d - 360 : d, 36, d, p.inkSoft);
+  // a compass rose, engraved on the enamel
+  for (d = 0; d < 360; d += 45){
+    var R = d % 90 ? 84 : 128, t = pol(R, d, 300, 300), l = pol(24, d - 45, 300, 300), r = pol(24, d + 45, 300, 300);
+    s += '<path d="M300 300L' + l.map(f).join(' ') + 'L' + t.map(f).join(' ') + 'Z" fill="' + p.inkSoft + '" opacity=".28"/><path d="M300 300L' + r.map(f).join(' ') + 'L' + t.map(f).join(' ') + 'Z" fill="' + p.inkSoft + '" opacity=".14"/>';
+  }
+  s += serif(g) + serif(windowed(k, 362, 200, 62, o.text, 42));
+  if (o.deg != null) s += steelNeedle(k, o.deg);
+  svg.innerHTML = s + roundTop(k);
+}
+
+// ---- the Sun & Moon card: an arched scene, as on an old longcase clock ----
+function sunRose(x, y, R, k){
+  var s = '<g transform="translate(' + f(x) + ' ' + f(y) + ')">';
+  [[22.5, .76, '#D9B45F', '#94702B'], [0, 1, '#F8DC93', '#B98F3E']].forEach(function(q){
+    for (var n = 0; n < 8; n++){
+      var d = n * 45 + q[0], t = pol(R * q[1], d, 0, 0).map(f).join(' ');
+      s += '<path d="M0 0L' + pol(R * .44, d - 15, 0, 0).map(f).join(' ') + 'L' + t + 'Z" fill="' + q[2] + '"/><path d="M0 0L' + pol(R * .44, d + 15, 0, 0).map(f).join(' ') + 'L' + t + 'Z" fill="' + q[3] + '"/>';
+    }
+  });
+  return s + '<circle r="' + f(R * .42) + '" fill="' + k.url('bo') + '" stroke="#7A5A20" stroke-width=".5"/></g>';
+}
+function moonDisc(x, y, r, m){
+  var c = 1 - 2 * Math.max(0, Math.min(1, m.lit)), sw = m.waxing ? 1 : 0;
+  return '<g transform="translate(' + f(x) + ' ' + f(y) + ') rotate(' + f(m.tilt || 0) + ')"><circle r="' + r + '" fill="#4A5878" stroke="#B38A3A" stroke-width="1.600"/>' +
+    '<path d="M0 ' + -r + 'A' + r + ' ' + r + ' 0 0 ' + sw + ' 0 ' + r + 'A' + f(Math.abs(c) * r) + ' ' + r + ' 0 0 ' + (c >= 0 ? 1 - sw : sw) + ' 0 ' + -r + 'Z" fill="#FBF3DC"/></g>';
+}
+var STARS = [[48, 80], [60, 58], [78, 50], [112, 46], [130, 62], [142, 84], [88, 72], [118, 78], [70, 92], [104, 64]];
+function solarArch(svg, o){
+  var k = kit(svg, '0 0 189 175'), p = k.p, X = 94.5, Y = 101, s = k.defs, g = '', h;
+  s += '<defs>' + grad(k.id + 'day', [[0, '#3F86CF'], [1, '#BBDDF4']], [0, 0, 0, 1]) + grad(k.id + 'low', [[0, '#2A3A78'], [.55, '#8A6A9A'], [1, '#F0B27A']], [0, 0, 0, 1]) + grad(k.id + 'nt', [[0, '#0D1640'], [1, '#33458A']], [0, 0, 0, 1]) +
+    '<clipPath id="' + k.id + 'sky"><path d="M29.500 101A65 65 0 0 1 159.500 101V119H29.500Z"/></clipPath></defs>' +
+    '<path d="M6 101A88.500 88.500 0 0 1 183 101V166Q183 171 178 171H11Q6 171 6 166Z" fill="' + k.url('bz') + '" stroke="' + p.brass2 + '" stroke-width=".8"/>' +
+    '<path d="M11.500 101A83 83 0 0 1 177.500 101V165.500H11.500Z" fill="' + p.face0 + '" stroke="' + p.brass2 + '" stroke-width="1.200"/>';
+  if (o.from != null && o.to > o.from){
+    // the hours it is up, round the arch
+    var span = o.to - o.from, every = span > 18 ? 4 : span > 10 ? 3 : 2;
+    for (h = Math.ceil(o.from); h <= o.to; h++){
+      var a = -90 + (h - o.from) / span * 180, big = h % every === 0, edge = Math.abs(a) > 84;
+      s += line(pol(big ? 76.5 : 78, a, X, Y), pol(81.5, a, X, Y), big ? 1.2 : .7, p.ink);
+      if (big && !edge){ var q0 = pol(71, a, X, Y); g += '<g transform="rotate(' + f(a) + ' ' + f(q0[0]) + ' ' + f(q0[1]) + ')">' + text(q0[0], q0[1], 8.5, ((h % 24) + 24) % 24, p.ink) + '</g>'; }
+    }
+  }
+  s += '<g clip-path="url(#' + k.id + 'sky)"><rect x="29" y="35" width="131" height="85" fill="' + k.url(o.low ? 'low' : o.day ? 'day' : 'nt') + '"/>';
+  if (!o.day && !o.low) s += STARS.map(function(t, n){ return '<circle cx="' + t[0] + '" cy="' + t[1] + '" r="' + (n % 3 ? .8 : 1.2) + '" fill="#F6E6B4"/>'; }).join('');
+  if (o.at != null){
+    var u = pol(50, -90 + Math.max(0, Math.min(1, o.at)) * 180, X, Y);
+    s += '<path d="M44.500 101A50 50 0 0 1 144.500 101" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".9" stroke-dasharray="2 2.500"/>' + (o.day ? sunRose(u[0], u[1], 16, k) : moonDisc(u[0], u[1], 10, o.moon));
+  }
+  s += '<path d="M20 120V106Q48 92 78 105T134 101T170 104V120Z" fill="' + (o.day ? '#6E9E73' : '#26386A') + '"/><path d="M20 120V113Q60 100 100 112T170 110V120Z" fill="' + (o.day ? '#4C7C58' : '#1A2850') + '"/></g>' +
+    '<path d="M29.500 101A65 65 0 0 1 159.500 101V119H29.500Z" fill="none" stroke="' + p.brass1 + '" stroke-width="2"/>' + rect(61, 126, 67, 35, 3.5, p.face1, p.brass1, 1.4);
+  // names shrink to fit: some languages are long
+  var name = function(x, y, size, str, chars){ return text(x, y, f(size * Math.min(1, chars / Math.max(1, str.length))), str, p.inkSoft, 'font-weight="600"'); };
+  g += name(X, 135, 9, o.middle[0], 13) + text(X, 149.5, o.middle[1].length > 6 ? 14 : 16, o.middle[1], p.ink) +
+    name(36.5, 136, 8.5, o.left[0], 9) + text(36.5, 149, 12.5, o.left[1], p.ink) + name(152.5, 136, 8.5, o.right[0], 9) + text(152.5, 149, 12.5, o.right[1], p.ink);
+  svg.innerHTML = s + serif(g);
+}
+
+window.DivumWXBrass = { clock: clock, thermometer: thermometer, piezoRain: piezoRain, tippingRain: tippingRain, piezoWind: piezoWind, dial: dial, compass: compass, solarArch: solarArch };
 })();

@@ -1,7 +1,8 @@
 /*
 ##############################################################################################
 # csGauges.js version 1.1.0
-#  1.1.0: gauges follow the brass instrument cards.
+#  1.1.0: brass cases, enamel faces and blued-steel needles, as the dashboard's
+#         instruments; gauges follow the brass instrument cards.
 #  Live gauges for DivumWX, using the gauges from weewx-carbonsteel-series.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
@@ -11,8 +12,8 @@
 #  pressure trend) and jsondata/charts.json (24-hour history, daily series
 #  for the calendar). All three are in METRICWX units (degree_C, m/s, hPa,
 #  mm, m); the gauges convert to the unit system chosen in the navbar.
-#  Theme: follows DivumWX's data-bs-theme on <html> (light -> chrome bezel
-#  and beige face, dark -> black-metal bezel and carbon fibre face).
+#  Theme: follows DivumWX's data-bs-theme on <html> (brass cases;
+#  light -> cream enamel face, dark -> dark blue).
 #  Uses D3 v7.
 ##############################################################################################
 */
@@ -68,14 +69,13 @@
 
   // ------------------------------------------------------------------ theme
   // DivumWX sets data-bs-theme="light|dark" on <html> (its navbar theme
-  // button, including auto). Light: chrome bezel + classic beige face;
-  // dark: black-metal bezel + carbon fibre face.
+  // button, including auto). Brass either way: a cream enamel face on the
+  // light theme, a dark blue one on the dark, as on the aneroid dial.
   const pageIsDark = () => document.documentElement.getAttribute('data-bs-theme') === 'dark';
   function applyLook() {
     const dark = pageIsDark();
     document.querySelectorAll('.gauge-svg').forEach(svg => {
-      svg.dataset.face = dark ? 'carbon' : 'beige';
-      svg.dataset.bezel = dark ? 'black' : 'chrome';
+      svg.dataset.face = dark ? 'night' : 'cream';
     });
   }
   new MutationObserver(applyLook).observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
@@ -213,8 +213,8 @@
   const arcPath = (r0, r1, a0, a1) => arcGen({ innerRadius: r0, outerRadius: r1, startAngle: deg(a0), endAngle: deg(a1) });
 
   // Shared graphics, defined once and reused by every gauge (<use>).
-  // The bezel is a polished-chrome ring: SVG has no conic gradient, so it is
-  // built from thin wedges whose colours follow the original SteelSeries gauges' chrome sweep.
+  // The bezel is a turned brass ring: SVG has no conic gradient, so it is
+  // built from thin wedges whose colours sweep round as the light does.
   const R_FACE = 84;           // face radius
   const R_BEZEL = 98.5;        // outer bezel radius
   (function defineShared() {
@@ -222,50 +222,18 @@
     const defs = svg.append('defs');
     const stops = (el, list) => list.forEach(([o, c]) => el.append('stop').attr('offset', o).attr('stop-color', c));
 
-    // chrome sweep: angle (deg clockwise from 12 o'clock) -> colour
+    // brass sweep: angle (deg clockwise from 12 o'clock) -> colour
     const sweep = d3.scaleLinear()
       .domain([0, 25, 55, 95, 125, 150, 185, 215, 245, 285, 305, 330, 360])
-      .range(['#e8e8e8', '#a2a4a8', '#c4c7ca', '#f4f4f4', '#ffffff', '#d4d5d7', '#9a9ca1', '#7e8086', '#b3b6ba', '#f1f1f1', '#ffffff', '#cfd0d2', '#e8e8e8'])
+      .range(['#d9b66a', '#9c7630', '#b38a3a', '#d6b264', '#efd291', '#b8903f', '#80601f', '#6a4f1b', '#97732f', '#d4b062', '#f2d488', '#b78f3f', '#d9b66a'])
       .interpolate(d3.interpolateRgb);
-    const ring = defs.append('g').attr('id', 'ss-chrome');
+    const ring = defs.append('g').attr('id', 'ss-brass');
     const N = 120;
     for (let i = 0; i < N; i++) {
       const a0 = 360 * i / N, a1 = 360 * (i + 1) / N;
       ring.append('path').attr('transform', 'translate(100,100)')
         .attr('d', arcPath(R_FACE - .5, R_BEZEL, a0, a1 + .6)).attr('fill', sweep((a0 + a1) / 2));
     }
-    // black-metal bezel, same construction with a darker sweep
-    const sweepBlack = d3.scaleLinear()
-      .domain([0, 25, 55, 95, 125, 150, 185, 215, 245, 285, 305, 330, 360])
-      .range(['#4a4c50', '#1c1d20', '#303236', '#6c6f74', '#8a8d92', '#3c3e42', '#17181a', '#0f1012', '#2a2c2f', '#63666b', '#84878c', '#35373a', '#4a4c50'])
-      .interpolate(d3.interpolateRgb);
-    const ringB = defs.append('g').attr('id', 'ss-blackmetal');
-    for (let i = 0; i < N; i++) {
-      const a0 = 360 * i / N, a1 = 360 * (i + 1) / N;
-      ringB.append('path').attr('transform', 'translate(100,100)')
-        .attr('d', arcPath(R_FACE - .5, R_BEZEL, a0, a1 + .6)).attr('fill', sweepBlack((a0 + a1) / 2));
-    }
-
-    // Carbon fibre: a 2x2 twill of tiles, alternating weave direction, each
-    // tile shaded across its width like a round tow of fibres.
-    const CF = 5.2, half = CF / 2;
-    const tow = (id, horiz) => {
-      const g = defs.append('linearGradient').attr('id', id)
-        .attr('x1', 0).attr('y1', 0).attr('x2', horiz ? 0 : 1).attr('y2', horiz ? 1 : 0);
-      stops(g, [['0%', '#0c0d0e'], ['30%', '#26282b'], ['50%', '#34373b'], ['70%', '#232528'], ['100%', '#0b0c0d']]);
-    };
-    tow('ss-cf-h', true); tow('ss-cf-v', false);
-    const pat = defs.append('pattern').attr('id', 'ss-carbon-weave').attr('patternUnits', 'userSpaceOnUse')
-      .attr('width', CF).attr('height', CF).attr('patternTransform', 'rotate(45 100 100)');
-    pat.append('rect').attr('width', CF).attr('height', CF).attr('fill', '#060607');
-    [[0, 0, 'h'], [half, half, 'h'], [half, 0, 'v'], [0, half, 'v']].forEach(([x, y, d]) =>
-      pat.append('rect').attr('x', x + .15).attr('y', y + .15).attr('width', half - .3).attr('height', half - .3)
-        .attr('rx', .35).attr('fill', `url(#ss-cf-${d})`));
-    // gloss: a soft sheen across the upper half, as on a lacquered face
-    const gloss = defs.append('linearGradient').attr('id', 'ss-carbon-gloss').attr('gradientUnits', 'userSpaceOnUse')
-      .attr('x1', 0).attr('y1', 100 - R_FACE).attr('x2', 0).attr('y2', 100 + R_FACE);
-    stops(gloss, [['0%', 'rgba(255,255,255,.16)'], ['38%', 'rgba(255,255,255,.05)'], ['52%', 'rgba(255,255,255,0)'], ['100%', 'rgba(0,0,0,.25)']]);
-
     // depth: darker outer lip, light inner lip
     const shade = defs.append('radialGradient').attr('id', 'ss-bezel-shade').attr('gradientUnits', 'userSpaceOnUse')
       .attr('cx', 100).attr('cy', 100).attr('r', R_BEZEL);
@@ -274,53 +242,39 @@
     // faces: radial gradient light centre -> darker rim, colours from CSS vars
     // (gradients resolve colours where they are defined, so each face style
     // gets its own gradient; CSS picks one via --g-face-fill / --g-lcd-fill)
-    const FACES = { white: ['#ffffff', '#e1e4e8'], anthracite: ['#454a51', '#1b1e22'] };
-    const LCDS = { carbon: ['#2c3035', '#0b0d0f'], beige: ['#aeb6a2', '#a2ab96'], white: ['#f1f3f5', '#c8cdd3'], anthracite: ['#2d3238', '#121518'] };
+    const FACES = { cream: ['#FBF6E8', '#E9DEC2'], night: ['#232741', '#151829'] };   // aneroidDial.js's faces
     for (const [name, [hi, lo]] of Object.entries(FACES)) {
       const g = defs.append('radialGradient').attr('id', 'ss-face-' + name).attr('gradientUnits', 'userSpaceOnUse')
-        .attr('cx', 100).attr('cy', 78).attr('r', 112);
-      stops(g, [['0%', hi], ['100%', lo]]);
-    }
-    // Beige as on the original SteelSeries gauges: darker at the top, lighter towards the bottom
-    // (colours sampled from the original gauges).
-    const beige = defs.append('linearGradient').attr('id', 'ss-face-beige').attr('gradientUnits', 'userSpaceOnUse')
-      .attr('x1', 0).attr('y1', 100 - R_FACE).attr('x2', 0).attr('y2', 100 + R_FACE);
-    stops(beige, [['0%', '#c3c0aa'], ['12%', '#c8c5b3'], ['50%', '#d2d2c0'], ['85%', '#e1e1d0'], ['100%', '#e4e4d4']]);
-    for (const [name, [hi, lo]] of Object.entries(LCDS)) {
-      const g = defs.append('linearGradient').attr('id', 'ss-lcd-' + name).attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 1);
-      stops(g, [['0%', hi], ['100%', lo]]);
+        .attr('cx', 100).attr('cy', 100).attr('r', R_FACE);
+      stops(g, [['0%', hi], ['78%', hi], ['100%', lo]]);
     }
     const inner = defs.append('radialGradient').attr('id', 'ss-face-shadow').attr('gradientUnits', 'userSpaceOnUse')
       .attr('cx', 100).attr('cy', 100).attr('r', R_FACE);
     stops(inner, [['0.86', 'rgba(0,0,0,0)'], ['1', 'rgba(0,0,0,.22)']]);
 
-    // LCD panel
-
-    // chrome knob
-    const knob = defs.append('radialGradient').attr('id', 'ss-knob').attr('cx', '38%').attr('cy', '32%').attr('r', '75%');
-    stops(knob, [['0%', '#ffffff'], ['35%', '#d6d7d9'], ['75%', '#8d8f93'], ['100%', '#55575b']]);
+    // brass knob
+    const knob = defs.append('radialGradient').attr('id', 'ss-knob').attr('cx', '38%').attr('cy', '35%').attr('r', '70%');
+    stops(knob, [['0%', '#F2D488'], ['60%', '#B38A3A'], ['100%', '#6E521D']]);
   })();
 
   function drawCase(svg) {
-    svg.append('circle').attr('cx', 100).attr('cy', 100).attr('r', R_BEZEL + .8).attr('fill', '#6e7075');
-    svg.append('use').attr('href', '#ss-chrome').attr('class', 'bz-chrome');
-    svg.append('use').attr('href', '#ss-blackmetal').attr('class', 'bz-black');
+    svg.append('circle').attr('cx', 100).attr('cy', 100).attr('r', R_BEZEL + .8).attr('fill', '#5C4417');
+    svg.append('use').attr('href', '#ss-brass');
     svg.append('circle').attr('cx', 100).attr('cy', 100).attr('r', R_BEZEL).attr('fill', 'url(#ss-bezel-shade)');
     svg.append('circle').attr('cx', 100).attr('cy', 100).attr('r', R_BEZEL - .7).attr('fill', 'none')
-      .attr('stroke', 'rgba(255,255,255,.55)').attr('stroke-width', .7);
+      .attr('stroke', 'rgba(255,240,200,.45)').attr('stroke-width', .7);
     svg.append('circle').attr('cx', 100).attr('cy', 100).attr('r', R_FACE).style('fill', 'var(--g-face-fill)');
-    svg.append('circle').attr('cx', 100).attr('cy', 100).attr('r', R_FACE).style('fill', 'var(--g-face-gloss, none)');
     svg.append('circle').attr('cx', 100).attr('cy', 100).attr('r', R_FACE).attr('fill', 'url(#ss-face-shadow)')
       .attr('stroke', 'rgba(0,0,0,.45)').attr('stroke-width', 1);
   }
   function drawHub(g) {
     g.append('circle').attr('cx', 100).attr('cy', 101).attr('r', 8.5).attr('fill', 'rgba(0,0,0,.25)');
     g.append('circle').attr('cx', 100).attr('cy', 100).attr('r', 8).attr('fill', 'url(#ss-knob)')
-      .attr('stroke', '#5a5c60').attr('stroke-width', .6);
+      .attr('stroke', '#5C4417').attr('stroke-width', .6);
     g.append('circle').attr('cx', 100).attr('cy', 100).attr('r', 3.2).attr('fill', 'none')
-      .attr('stroke', 'rgba(255,255,255,.55)').attr('stroke-width', .6);
+      .attr('stroke', '#5C4417').attr('stroke-width', .8);
   }
-  // Two-tone tapered pointer, as on the original SteelSeries gauges (lit left edge, shaded right).
+  // Two-tone tapered pointer, in blued steel (lit left edge, shaded right).
   function drawPointer(g, tipR, tailR) {
     const t = 100 - tipR, b = 100 + tailR;
     g.append('path').attr('d', `M100 ${t} L96.8 ${b} L100 ${b} Z`).attr('fill', 'var(--g-needle-hi)');
@@ -501,8 +455,8 @@
       this.needle = this.svg.append('g');
       this.needle.append('path').attr('d', 'M100 27 L95 100 L100 100 Z').attr('fill', 'var(--g-needle-hi)');
       this.needle.append('path').attr('d', 'M100 27 L105 100 L100 100 Z').attr('fill', 'var(--g-needle-lo)');
-      this.needle.append('path').attr('d', 'M95 100 L100 100 L100 173 Z').attr('fill', '#d9dadc');
-      this.needle.append('path').attr('d', 'M105 100 L100 100 L100 173 Z').attr('fill', '#a9abaf');
+      this.needle.append('path').attr('d', 'M95 100 L100 100 L100 138 Z').attr('fill', 'var(--g-tail-hi)');
+      this.needle.append('path').attr('d', 'M105 100 L100 100 L100 138 Z').attr('fill', 'var(--g-tail-lo)');
       this.needle.attr('filter', 'drop-shadow(0 1.2px 1.2px rgba(0,0,0,.4))');
       const lcd = this.svg.append('g');
       drawLcd(lcd, 66, 116, 68, 22);

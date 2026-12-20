@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# constellations.html version 1.1.0
+# constellations.html version 1.1.1
+#  1.1.1: the zodiac symbols in the accent colour, not as coloured emoji.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -338,19 +339,19 @@ includeHTML(() => {
 
   function N_(k){ return k; }
   var CONSTELLATIONS = [
-    { name:N_('Sagittarius'), abbr:'Sgr', glyph:'\u2650', startLonDeg:267.1, dates:'18 Dec \u2013 18 Jan' },
-    { name:N_('Capricornus'), abbr:'Cap', glyph:'\u2651', startLonDeg:298.9, dates:'19 Jan \u2013 15 Feb' },
-    { name:N_('Aquarius'),    abbr:'Aqr', glyph:'\u2652', startLonDeg:326.5, dates:'16 Feb \u2013 11 Mar' },
-    { name:N_('Pisces'),      abbr:'Psc', glyph:'\u2653', startLonDeg:350.1, dates:'12 Mar \u2013 18 Apr' },
-    { name:N_('Aries'),       abbr:'Ari', glyph:'\u2648', startLonDeg:27.6,  dates:'19 Apr \u2013 13 May' },
-    { name:N_('Taurus'),      abbr:'Tau', glyph:'\u2649', startLonDeg:52.2,  dates:'14 May \u2013 19 Jun' },
-    { name:N_('Gemini'),      abbr:'Gem', glyph:'\u264A', startLonDeg:88.7,  dates:'20 Jun \u2013 20 Jul' },
-    { name:N_('Cancer'),      abbr:'Cnc', glyph:'\u264B', startLonDeg:119.3, dates:'21 Jul \u2013 9 Aug' },
-    { name:N_('Leo'),         abbr:'Leo', glyph:'\u264C', startLonDeg:139.0, dates:'10 Aug \u2013 15 Sep' },
-    { name:N_('Virgo'),       abbr:'Vir', glyph:'\u264D', startLonDeg:175.5, dates:'16 Sep \u2013 30 Oct' },
-    { name:N_('Libra'),       abbr:'Lib', glyph:'\u264E', startLonDeg:219.8, dates:'31 Oct \u2013 22 Nov' },
-    { name:N_('Scorpius'),    abbr:'Sco', glyph:'\u264F', startLonDeg:242.5, dates:'23 Nov \u2013 29 Nov' },
-    { name:N_('Ophiuchus'),   abbr:'Oph', glyph:'\u26CE', startLonDeg:249.4, dates:'30 Nov \u2013 17 Dec' }
+    { name:N_('Sagittarius'), abbr:'Sgr', glyph:'\u2650\uFE0E', startLonDeg:267.1, dates:'18 Dec \u2013 18 Jan' },
+    { name:N_('Capricornus'), abbr:'Cap', glyph:'\u2651\uFE0E', startLonDeg:298.9, dates:'19 Jan \u2013 15 Feb' },
+    { name:N_('Aquarius'),    abbr:'Aqr', glyph:'\u2652\uFE0E', startLonDeg:326.5, dates:'16 Feb \u2013 11 Mar' },
+    { name:N_('Pisces'),      abbr:'Psc', glyph:'\u2653\uFE0E', startLonDeg:350.1, dates:'12 Mar \u2013 18 Apr' },
+    { name:N_('Aries'),       abbr:'Ari', glyph:'\u2648\uFE0E', startLonDeg:27.6,  dates:'19 Apr \u2013 13 May' },
+    { name:N_('Taurus'),      abbr:'Tau', glyph:'\u2649\uFE0E', startLonDeg:52.2,  dates:'14 May \u2013 19 Jun' },
+    { name:N_('Gemini'),      abbr:'Gem', glyph:'\u264A\uFE0E', startLonDeg:88.7,  dates:'20 Jun \u2013 20 Jul' },
+    { name:N_('Cancer'),      abbr:'Cnc', glyph:'\u264B\uFE0E', startLonDeg:119.3, dates:'21 Jul \u2013 9 Aug' },
+    { name:N_('Leo'),         abbr:'Leo', glyph:'\u264C\uFE0E', startLonDeg:139.0, dates:'10 Aug \u2013 15 Sep' },
+    { name:N_('Virgo'),       abbr:'Vir', glyph:'\u264D\uFE0E', startLonDeg:175.5, dates:'16 Sep \u2013 30 Oct' },
+    { name:N_('Libra'),       abbr:'Lib', glyph:'\u264E\uFE0E', startLonDeg:219.8, dates:'31 Oct \u2013 22 Nov' },
+    { name:N_('Scorpius'),    abbr:'Sco', glyph:'\u264F\uFE0E', startLonDeg:242.5, dates:'23 Nov \u2013 29 Nov' },
+    { name:N_('Ophiuchus'),   abbr:'Oph', glyph:'\u26CE\uFE0E', startLonDeg:249.4, dates:'30 Nov \u2013 17 Dec' }
   ];
 
   var SORTED = CONSTELLATIONS.slice().sort(function(a, b){ return a.startLonDeg - b.startLonDeg; });

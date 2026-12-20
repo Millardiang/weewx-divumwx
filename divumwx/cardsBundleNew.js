@@ -1,6 +1,8 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 2.0.0
+# cardsBundleNew.js version 2.0.1
+#  2.0.1: Solar Dial card 2.0.0: an arched scene in brass and enamel, and the
+#         title Sun & Moon.
 #  2.0.0: DivumWX Brass and Enamel. The arc gauge cards (Anemometer, Wind
 #         Compass, Barometer, Solar Radiation, UV Index, Humidity) are removed
 #         for the brass instruments (Wind Instrument / Piezo Wind, Aneroid
@@ -8,7 +10,7 @@
 #         brass/: animated (live/) on cards showing live readings, still
 #         (still/) on the Forecast and weather fact cards.
 #         The clock, Temperature, Indoor Temperature, Piezo Rain, Tipping
-#         Rain and Piezo Wind cards drawn in brass (brassInstruments.js).
+#         Rain, Piezo Wind and Solar Dial cards drawn in brass (brassInstruments.js).
 #         cardRainfall is removed: the kiosk shows cardTippingRain.
 #  1.42.0: fourteen weather fact cards; the choice is drawn again every 30 minutes.
 #  1.41.1: the Snow card's snowflake is still.
@@ -6696,7 +6698,9 @@ try {
 try {
 /*
 ##############################################################################################
-# cardSolarDial.js version 1.2.0
+# cardSolarDial.js version 2.0.0
+#  2.0.0: an arched scene in brass and enamel (brassInstruments.js): the sun's
+#         way across the sky by day, the moon's by night. The card's title is now Sun & Moon.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -6733,11 +6737,6 @@ try {
     } catch (e) { return null; }
     return p;
   }
-  function epochToDegrees(ts){
-    var p = epochParts(ts);
-    if (!p) return 0;
-    return (360 / 24) * (+p.hour) + (360 / 60 * (+p.minute)) / 24;
-  }
   function epochToHHMM(ts, withSeconds){
     var p = epochParts(ts);
     if (!p) return '--:--';
@@ -6764,6 +6763,7 @@ try {
     var lo = up ? rose : set, hi = up ? after(S) : after(R);
     if (lo === null || hi === null || !(hi > lo)) return null;
     return {
+      up: up,
       bands: [[lo, hi, up ? '#d9d6cc' : '#565f67']], lo: lo, hi: hi, cur: now,
       loText: '\u263E ' + epochToHHMM(lo, false), hiText: epochToHHMM(hi, false)
     };
@@ -6813,7 +6813,7 @@ try {
   titleBar.style.background = 'transparent';
 
   var titleLabel = document.createElement('span');
-  DivumWXI18N.applyLabel(titleLabel, 'Solar Dial');
+  DivumWXI18N.applyLabel(titleLabel, 'Sun & Moon');
   titleLabel.style.fontWeight = '600';
   titleLabel.style.whiteSpace = 'nowrap';
   titleLabel.style.overflow = 'hidden';
@@ -6953,61 +6953,26 @@ try {
   cardLink.style.display = 'block';
   mount.appendChild(cardLink);
 
-  var W = 180, H = 175, cx = 90, cy = 85, R = 65;
+  // Hours since the station's last midnight, running on past 24 (or below 0)
+  // with the moment, for the scale round the arch.
+  function localHours(ts, now){
+    var t = epochParts(now);
+    return (+t.hour) + (+t.minute) / 60 + (ts - now) / 3600;
+  }
+  // a language without the phrase yet keeps the older label
+  function countLabel(key, older){
+    var t = DivumWXI18N.t(key), o = DivumWXI18N.t(older);
+    return t === key && o !== older ? o : t;
+  }
+  // When the moon's present time above the horizon began and ends, or null
+  // when it is down or that isn't known.
+  function moonUp(v, now){
+    var line = moonLine(v, now);
+    if (line) return line.up ? { lo: line.lo, hi: line.hi } : null;
+    return null;
+  }
 
   function renderCard(v){
-    var svgSel = d3.select(leftPane);
-    var svg = svgSel.select('svg');
-    svg.remove();
-    svg = svgSel.append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%');
-
-    var sunAngle = ((v.hourSun % 360) + 360) % 360;
-    var moonAngle = ((v.hourMoon % 360) + 360) % 360;
-    var sunriseAngle = epochToDegrees(v.sunRiseTs);
-    var transitAngle = epochToDegrees(v.sunTransitTs);
-    var sunsetAngle = epochToDegrees(v.sunSetTs);
-
-    var dialG = svg.append('g').attr('transform', 'translate(' + cx + ',' + cy + ')');
-
-    dialG.append('circle').attr('r', R).style('fill', 'none').style('stroke', 'var(--bs-border-color)').style('stroke-width', R * (7 / 52.5));
-
-    function tickPoint(angleDeg, r){
-      var rad = angleDeg * Math.PI / 180;
-      return [-r * Math.sin(rad), r * Math.cos(rad)];
-    }
-
-    var arcGen = d3.arc().innerRadius(R - 0.5).outerRadius(R + 0.5);
-    var a0 = (sunriseAngle + 180) * Math.PI / 180, a1 = (sunsetAngle + 180) * Math.PI / 180;
-    if (a1 < a0) a1 += 2 * Math.PI;
-    dialG.append('path').attr('d', arcGen({ startAngle: a0, endAngle: a1 })).style('fill', '#007fff');
-
-    for (var i = 0; i < 24; i++){
-      var p1 = tickPoint(i / 24 * 360, R * (43 / 52.5));
-      var p2 = tickPoint(i / 24 * 360, R * (43 / 52.5) + R * (3 / 52.5));
-      dialG.append('line')
-        .attr('x1', p1[0]).attr('y1', p1[1]).attr('x2', p2[0]).attr('y2', p2[1])
-        .style('stroke', 'var(--bs-secondary-color)').style('stroke-width', 1).style('stroke-linecap', 'round');
-    }
-    [sunriseAngle, transitAngle, sunsetAngle].forEach(function(deg){
-      var p1 = tickPoint(deg, R * (48 / 52.5));
-      var p2 = tickPoint(deg, R * (48 / 52.5) + R * (9 / 52.5));
-      dialG.append('line')
-        .attr('x1', p1[0]).attr('y1', p1[1]).attr('x2', p2[0]).attr('y2', p2[1])
-        .style('stroke', '#ff6347').style('stroke-width', 1.5).style('stroke-linecap', 'round');
-    });
-
-    var moonRad = (moonAngle - 90) * Math.PI / 180;
-    var moonCx = Math.cos(moonRad) * R, moonCy = Math.sin(moonRad) * R;
-    dialG.append('circle').attr('cx', moonCx).attr('cy', moonCy).attr('r', R * (3 / 52.5))
-      .style('fill', '#fff').style('stroke', '#fff').style('stroke-width', 1);
-    dialG.append('circle').attr('cx', moonCx).attr('cy', moonCy).attr('r', R * (3.5 / 52.5))
-      .style('fill', 'none').style('stroke', '#000').style('stroke-width', 0.5);
-
-    var sunRad = (sunAngle - 90) * Math.PI / 180;
-    var sunColor = v.sunAlt > 0.5 ? '#ff7c39' : (v.sunAlt > -4 ? 'rgba(255,112,50,0.5)' : 'rgba(86,95,103,0.7)');
-    dialG.append('circle').attr('cx', Math.cos(sunRad) * R).attr('cy', Math.sin(sunRad) * R).attr('r', R * (5.5 / 52.5))
-      .style('fill', sunColor).style('stroke', sunColor).style('stroke-width', 1);
-
     var isDay = v.sunAlt > 0;
     var futureMs = isDay ? v.sunSetTs * 1000 : v.sunRiseTs * 1000;
     var nowMs = Date.now();
@@ -7017,12 +6982,36 @@ try {
     var days = Math.floor(totalHours / 24);
     var hrs = totalHours - days * 24;
     var mins = Math.floor(diff / (1000 * 60)) - totalHours * 60;
-    dialG.append('text').attr('y', -4).style('text-anchor', 'middle')
-      .style('font-family', 'inherit').style('font-size', '11px').style('fill', overlayTextColor)
-      .text(isDay ? DivumWXI18N.t('Sun Set') : DivumWXI18N.t('Sun Rise'));
-    dialG.append('text').attr('y', 10).style('text-anchor', 'middle')
-      .style('font-family', 'inherit').style('font-size', '8.5px').style('fill', overlayTextColor)
-      .text(hrs + ' hrs ' + mins + ' mins');
+    var T = DivumWXI18N.t, now = nowMs / 1000;
+    var el = leftPane.querySelector('svg.brass');
+    if (!el){
+      el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      el.setAttribute('class', 'brass'); el.setAttribute('width', '100%'); el.setAttribute('height', '100%');
+      el.setAttribute('role', 'img');
+      el.style.display = 'block';
+      leftPane.appendChild(el);
+    }
+    // in the far north or south the sun may not rise or set for weeks
+    var counted = typeof (isDay ? v.sunSetTs : v.sunRiseTs) === 'number';
+    var way = null, scene = { day: isDay, low: v.sunAlt < 4 && v.sunAlt > -6, at: null, from: null, to: null,
+      moon: { lit: v.luminancePct / 100, waxing: /wax|first/i.test(v.moonPhaseName), tilt: v.moonTilt },
+      middle: [countLabel(isDay ? 'Sunset in' : 'Sunrise in', isDay ? 'Sun Set' : 'Sun Rise'), counted ? (days * 24 + hrs) + 'h ' + pad2(mins) + 'm' : '\u2014'] };
+    if (isDay){
+      if (counted && v.daylightSeconds > 0) way = { lo: v.sunSetTs - v.daylightSeconds, hi: v.sunSetTs };
+      else scene.at = 0.5;
+      scene.left = [T('Sunrise'), way ? epochToHHMM(way.lo, false) : '\u2014'];
+      scene.right = [T('Sunset'), way ? epochToHHMM(way.hi, false) : '\u2014'];
+    } else {
+      way = moonUp(v, now);                       // nothing crosses the sky while the moon is down
+      scene.left = [T('Moonrise'), epochToHHMM(way ? way.lo : v.moonRiseTs, false)];
+      scene.right = [T('Moonset'), epochToHHMM(way ? way.hi : v.moonSetTs, false)];
+    }
+    if (way){
+      scene.at = (now - way.lo) / (way.hi - way.lo);
+      scene.from = localHours(way.lo, now); scene.to = localHours(way.hi, now);
+    }
+    DivumWXBrass.solarArch(el, scene);
+    el.setAttribute('aria-label', scene.middle.join(' ') + ', ' + scene.left.join(' ') + ', ' + scene.right.join(' '));
 
     // ---- Right pane: 8 readouts as label/value chip rows ----
     var daylightHHMM = secondsToHHMM(v.daylightSeconds);
@@ -7055,8 +7044,8 @@ try {
   }
 
   var lastData = null;
-  window.addEventListener('i18nready', function(){
-    if (lastData) renderCard(lastData);
+  ['i18nready', 'themechange'].forEach(function(ev){
+    window.addEventListener(ev, function(){ if (lastData) renderCard(lastData); });
   });
   function refresh(){
     fetch(ASTRO_JSON_URL + ((ASTRO_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
@@ -7076,6 +7065,7 @@ try {
           moonRisings: alm['almanac.moon.risings'],
           moonSettings: alm['almanac.moon.settings'],
           moonPhaseName: alm['almanac.moon.phase_name'] || '\u2014',
+          moonTilt: num(alm['almanac.moon.parallactic_angle'], 0),
           luminancePct: num(alm['almanac.moon.phase'], 0),
           civilTwilightBeginTs: alm['almanac(horizon=-6).sun.next_rising.unix_epoch.raw'],
           civilTwilightEndTs: alm['almanac(horizon=-6).sun.next_setting.unix_epoch.raw'],

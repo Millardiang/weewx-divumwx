@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# csGauges.css version 1.0.0
+# csGauges.css version 1.1.0
+#  1.1.0: brass and enamel, with the aneroid dial's colours.
 #  Styles for the live gauges page (gauges.html), from weewx-carbonsteel-series'
 #  components.css. Every rule is scoped to .cs-embed, and the colours come from
 #  the DivumWX theme (light/dark and the seasonal card colours).
@@ -38,7 +39,7 @@
 .cs-embed .card select { appearance: none; background: var(--panel-2); border: 1px solid var(--line); color: var(--ink-2); font-size: 12px; padding: 3px 22px 3px 8px; border-radius: 8px; cursor: pointer; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 11px) 55%, calc(100% - 7px) 55%; background-size: 4px 4px; background-repeat: no-repeat; }
 .cs-embed .gauge-svg { width: 100%; height: auto; display: block; max-width: 300px; margin: 2px auto 0; }
 .cs-embed .gauge-svg text { font-family: var(--font); }
-.cs-embed .gauge-svg .lcd { font-family: "Lexend", var(--font); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.cs-embed .gauge-svg .lcd { font-variant-numeric: tabular-nums; }
 .cs-embed .card-foot { display: flex; justify-content: space-between; align-items: end; gap: 8px; font-size: 12px; color: var(--muted); }
 .cs-embed .spark { flex: 1; height: 34px; min-width: 0; cursor: pointer; }
 .cs-embed .spark svg { width: 100%; height: 100%; display: block; overflow: visible; }
@@ -83,13 +84,8 @@
 @media (max-width: 360px) {
   .cs-embed .gauges { grid-template-columns: 1fr; }
 }
-.cs-embed .gauge-svg, .cs-embed .gauge-svg[data-face="beige"] { --g-face-fill: url(#ss-face-beige); --g-lcd-fill: url(#ss-lcd-beige); --g-face-lo: #d2d2c0; --g-tick: #2b2b27; --g-tick-minor: #6d6b5f; --g-ink-2: #3d3c36; --g-lcd-edge: #6f7465; --g-lcd-ink: #1b1d17; --g-needle-hi: #e3261b; --g-needle-lo: #9e140c; --g-north: #c0170f; --g-range: rgba(178, 106, 58, .28); --g-accent: #b8741a; --g-band-op: .55; }
-.cs-embed .gauge-svg[data-face="white"] { --g-face-fill: url(#ss-face-white); --g-lcd-fill: url(#ss-lcd-white); --g-face-lo: #e1e4e8; --g-tick: #22262b; --g-tick-minor: #7a828b; --g-ink-2: #3c434a; --g-lcd-edge: #8a9199; --g-lcd-ink: #111418; --g-range: rgba(59, 130, 246, .18); --g-accent: #c97a0a; }
-.cs-embed .gauge-svg[data-face="anthracite"] { --g-face-fill: url(#ss-face-anthracite); --g-lcd-fill: url(#ss-lcd-anthracite); --g-face-lo: #1b1e22; --g-tick: #e9edf1; --g-tick-minor: #8b939c; --g-ink-2: #c3cad2; --g-lcd-edge: #50565d; --g-lcd-ink: #f1f4f7; --g-needle-hi: #ff5a3a; --g-needle-lo: #c23a1d; --g-north: #ff6a4a; --g-range: rgba(240, 167, 58, .25); --g-accent: #f0a73a; }
-.cs-embed .gauge-svg[data-face="carbon"] { --g-face-fill: url(#ss-carbon-weave); --g-face-gloss: url(#ss-carbon-gloss); --g-lcd-fill: url(#ss-lcd-carbon); --g-face-lo: #111214; --g-tick: #eef0f2; --g-tick-minor: #8d9197; --g-ink-2: #c7cbd0; --g-lcd-edge: #3d4146; --g-lcd-ink: #eef4f8; --g-needle-hi: #ff4a2e; --g-needle-lo: #b52615; --g-north: #ff5a3c; --g-range: rgba(240, 167, 58, .28); --g-accent: #f0a73a; --g-band-op: .9; }
-.cs-embed .gauge-svg .bz-black { display: none; }
-.cs-embed .gauge-svg[data-bezel="black"] .bz-black { display: inline; }
-.cs-embed .gauge-svg[data-bezel="black"] .bz-chrome { display: none; }
+.cs-embed .gauge-svg { --g-face-fill: url(#ss-face-cream); --g-lcd-fill: #E9DEC2; --g-face-lo: #E9DEC2; --g-tick: #2B2418; --g-tick-minor: #6B5E45; --g-ink-2: #6B5E45; --g-lcd-edge: #B38A3A; --g-lcd-ink: #2B2418; --g-needle-hi: #2E4A7C; --g-needle-lo: #0E1A30; --g-tail-hi: #B38A3A; --g-tail-lo: #6E521D; --g-north: #9E2B1E; --g-range: rgba(179, 138, 58, .3); --g-accent: #B45309; --g-band-op: .8; }
+.cs-embed .gauge-svg[data-face="night"] { --g-face-fill: url(#ss-face-night); --g-lcd-fill: #151829; --g-face-lo: #151829; --g-tick: #E8DDBF; --g-tick-minor: #B9AE92; --g-ink-2: #B9AE92; --g-lcd-edge: #8C6A2A; --g-lcd-ink: #E8DDBF; --g-needle-hi: #F6F3EC; --g-needle-lo: #9AA3B2; --g-tail-hi: #D9B66A; --g-tail-lo: #8C6A2A; --g-north: #D97A62; --g-range: rgba(211, 169, 76, .3); --g-accent: #D3A94C; --g-band-op: .9; }
 
 /* ---------- DivumWX page fit ---------- */
 .cs-embed .cs-layout { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }

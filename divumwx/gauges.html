@@ -6,7 +6,7 @@
 #         a short last row centred; the Year at a Glance panel and the footer
 #         (now a box like the dashboard's) as wide as the last row.
 #         Year at a Glance contents centred.
-#  Live gauges: the CarbonSteel Series gauges, fed by DivumWX's own loop.json,
+#  Live gauges: brass and enamel gauges (from the CarbonSteel Series), fed by DivumWX's own loop.json,
 #  archive.json and charts.json, in the DivumWX theme and unit system.
 #  Replaces the earlier Live Gauges and Range Gauges (gauges2.html) pages.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
@@ -25,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="csGauges.css?v=1.0.0">
+<link rel="stylesheet" href="csGauges.css?v=1.1.0">
 <style>
 
 :root,
@@ -264,8 +264,8 @@ function setStationTitle(){
 }
 
 // ===================== Theme (DivumWX dark / light / auto) =====================
-// The gauges follow data-bs-theme on <html>: light -> chrome bezel and beige
-// face, dark -> black-metal bezel and carbon fibre face.
+// The gauges follow data-bs-theme on <html>: light -> a cream enamel
+// face, dark -> a dark blue one; the cases are brass.
 var root = document.documentElement;
 var themeMode = localStorage.getItem('dashboardThemeMode') || 'dark';
 var lastIsDay = null;
