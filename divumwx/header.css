@@ -1,0 +1,491 @@
+/*
+##############################################################################################
+# header.css version 1.2.0
+#  Shared header/nav styling for every page.
+#  Copyright © 2026 Ian Millard, Sean Balfour
+#  GPLv3
+##############################################################################################
+*/
+
+:root {
+  --header-height: 60px;
+}
+
+:root, [data-bs-theme="light"] {
+  --dark-bg: #FFFFFF;
+  --card-bg: #FFFFFF;
+}
+body.dark, [data-bs-theme="dark"] {
+  --dark-bg: #111834;
+  --card-bg: #111834;
+}
+
+/*
+ ---- Seasonal accent palette (shared by every page) ----
+*/
+body.season-winter {
+  --dark-bg: #b3242c; --light-card: #e9f2ec; --card-bg: #e9f2ec;
+  --light-body: #f4f8f6; --bs-body-bg: #f4f8f6;
+}
+body.dark.season-winter, html[data-bs-theme="dark"] body.season-winter {
+  --dark-bg: #5c1a1d; --card-bg: #24312a; --dark-body: #16201b; --bs-body-bg: #16201b;
+}
+
+body.season-spring {
+  --dark-bg: #8bc34a; --light-card: #eef7e3; --card-bg: #eef7e3;
+  --light-body: #f7fbf1; --bs-body-bg: #f7fbf1;
+}
+body.dark.season-spring, html[data-bs-theme="dark"] body.season-spring {
+  --dark-bg: #3f5c2a; --card-bg: #26301f; --dark-body: #171f13; --bs-body-bg: #171f13;
+}
+
+body.season-summer {
+  --dark-bg: #FFE000; --light-card: #fff6d9; --card-bg: #fff6d9;
+  --light-body: #fffbf0; --bs-body-bg: #fffbf0;
+}
+body.dark.season-summer, html[data-bs-theme="dark"] body.season-summer {
+  --dark-bg: #7a5f10; --card-bg: #332c16; --dark-body: #1f1a0d; --bs-body-bg: #1f1a0d;
+}
+
+body.season-autumn {
+  --dark-bg: #6b8e23; --light-card: #f2e6d8; --card-bg: #f2e6d8;
+  --light-body: #f9f1ea; --bs-body-bg: #f9f1ea;
+}
+body.dark.season-autumn, html[data-bs-theme="dark"] body.season-autumn {
+  --dark-bg: #3c4d13; --card-bg: #2c2118; --dark-body: #1a130d; --bs-body-bg: #1a130d;
+}
+
+body.season-winter { background-color: #f4f8f6 !important; }
+body.dark.season-winter, html[data-bs-theme="dark"] body.season-winter { background-color: #16201b !important; }
+body.season-spring { background-color: #f7fbf1 !important; }
+body.dark.season-spring, html[data-bs-theme="dark"] body.season-spring { background-color: #171f13 !important; }
+body.season-summer { background-color: #fffbf0 !important; }
+body.dark.season-summer, html[data-bs-theme="dark"] body.season-summer { background-color: #1f1a0d !important; }
+body.season-autumn { background-color: #f9f1ea !important; }
+body.dark.season-autumn, html[data-bs-theme="dark"] body.season-autumn { background-color: #1a130d !important; }
+
+/* Seasonal page body background photo. seasonalBackground.js sets
+   <html data-bg-season="..."> from the date and the station latitude (seasons
+   are swapped for the southern hemisphere), and each value maps to a photo in
+   img/seasons/. A translucent veil in the current theme's body colour sits over
+   the photo so cards and text stay readable in both light and dark modes. The
+   season rules above set background-color only, so they don't clear it. */
+body {
+  --body-photo-veil: color-mix(in srgb, var(--bs-body-bg, #ffffff) 55%, transparent);
+  background-size: cover !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  background-attachment: fixed !important;
+}
+body.dark, html[data-bs-theme="dark"] body {
+  --body-photo-veil: color-mix(in srgb, var(--bs-body-bg, #000000) 65%, transparent);
+}
+html[data-bg-season="winter"] body {
+  background-image: linear-gradient(var(--body-photo-veil), var(--body-photo-veil)), url("img/seasons/winter.jpg") !important;
+}
+html[data-bg-season="spring"] body {
+  background-image: linear-gradient(var(--body-photo-veil), var(--body-photo-veil)), url("img/seasons/spring.jpg") !important;
+}
+html[data-bg-season="summer"] body {
+  background-image: linear-gradient(var(--body-photo-veil), var(--body-photo-veil)), url("img/seasons/summer.jpg") !important;
+}
+html[data-bg-season="autumn"] body {
+  background-image: linear-gradient(var(--body-photo-veil), var(--body-photo-veil)), url("img/seasons/autumn.jpg") !important;
+}
+
+header {
+  grid-column: 1 / -1;
+  background: var(--dark-bg, rgb(189,206,244));
+  border: 1px solid var(--bs-border-color, rgba(0,0,0,0.15));
+  border-radius: 5px;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  box-sizing: border-box;
+  transition: background 0.3s, border-color 0.3s;
+  min-height: var(--header-height);
+  z-index: 1100;
+  position: relative;
+}
+body.dark header, [data-bs-theme="dark"] header {
+  background: var(--dark-bg);
+}
+body.dark.season-winter header, body.dark.season-spring header,
+body.dark.season-summer header, body.dark.season-autumn header,
+html[data-bs-theme="dark"] body.season-winter header, html[data-bs-theme="dark"] body.season-spring header,
+html[data-bs-theme="dark"] body.season-summer header, html[data-bs-theme="dark"] body.season-autumn header {
+  background: var(--dark-bg);
+}
+
+.container-xl header {
+  margin-bottom: 20px;
+}
+
+.site-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  font-family: 'Lexend', system-ui, sans-serif;
+  font-variant-caps: small-caps;
+  letter-spacing: .08em;
+  font-size: 1.15rem;
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+  line-height: 1.15;
+  color: inherit;
+  text-decoration: none;
+}
+.site-title:hover {
+  text-decoration: underline;
+}
+
+.nav-wrap {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  min-width: 0;
+}
+
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 18px;
+  row-gap: 8px;
+}
+.site-nav.site-nav--menu {
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+.site-nav.site-nav--menu .site-nav-link {
+  width: 100%;
+  padding: 8px 4px;
+  box-sizing: border-box;
+  text-align: center;
+}
+.site-nav.site-nav--menu #unitSystem,
+.site-nav.site-nav--menu #languageSystem,
+.site-nav.site-nav--menu #themeToggle,
+.site-nav.site-nav--menu #seasonToggle {
+  margin-top: 8px;
+}
+
+.site-nav-link {
+  color: inherit;
+  font-family: 'Lexend', system-ui, sans-serif;
+  letter-spacing: .03em;
+  text-decoration: none;
+  font-size: 14.2px;
+  opacity: 0.85;
+  white-space: nowrap;
+  transition: opacity 0.2s;
+}
+.site-nav-link:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+/* "Collapse all" (dashboard, while cards are expanded): a button that
+   reads as a nav link */
+.site-nav-collapse {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.site-nav-collapse[hidden] { display: none; }
+.site-nav-collapse svg { flex-shrink: 0; }
+.site-nav.site-nav--menu .site-nav-collapse { justify-content: center; }
+
+/* "Minimal" switch (dashboard only): values in place of the card graphics */
+.site-nav-minimal {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+  font-family: 'Lexend', system-ui, sans-serif;
+  font-size: 14.2px;
+  letter-spacing: .03em;
+  white-space: nowrap;
+  opacity: 0.85;
+  transition: opacity 0.2s;
+}
+.site-nav-minimal:hover,
+.site-nav-minimal[aria-checked="true"] { opacity: 1; }
+.site-nav-minimal[hidden] { display: none; }
+.site-nav-minimal:focus-visible {
+  outline: 2px solid var(--bw-accent, orange);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+.minimal-switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 18px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  border: 1px solid var(--bs-secondary-color, #8B93B8);
+  transition: background 0.2s, border-color 0.2s;
+}
+.minimal-switch span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--bs-secondary-color, #8B93B8);
+  transition: left 0.2s, background 0.2s;
+}
+.site-nav-minimal[aria-checked="true"] .minimal-switch {
+  background: var(--bw-accent, orange);
+  border-color: var(--bw-accent, orange);
+}
+.site-nav-minimal[aria-checked="true"] .minimal-switch span {
+  left: 18px;
+  background: var(--card-bg, #111834);
+}
+.site-nav.site-nav--menu .site-nav-minimal {
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 8px;
+}
+
+.site-nav-home {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+}
+.site-nav-home:hover {
+  text-decoration: none;
+  color: var(--bw-accent, orange);
+}
+.site-nav.site-nav--menu .site-nav-home {
+  justify-content: center;
+}
+
+.menu-btn {
+  display: none;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 22px;
+  position: relative;
+  cursor: pointer;
+  flex-direction: column;
+  justify-content: space-between;
+  background: none;
+  border: none;
+  padding: 0;
+}
+.menu-btn span {
+  height: 3px;
+  width: 100%;
+  background: var(--bw-accent, orange);
+  border-radius: 2px;
+  transition: 0.4s ease;
+  transform-origin: center;
+}
+body.menu-open .menu-btn span:nth-child(1) {
+  transform: rotate(45deg) translateY(9px);
+}
+body.menu-open .menu-btn span:nth-child(2) {
+  opacity: 0;
+}
+body.menu-open .menu-btn span:nth-child(3) {
+  transform: rotate(-45deg) translateY(-9px);
+}
+
+.select-wrap {
+  position: relative;
+  display: inline-block;
+}
+.select-wrap select {
+  color: transparent !important;
+}
+.select-wrap select option {
+  color: initial !important;
+}
+.select-label {
+  position: absolute;
+  left: calc(50% - 8px);
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  font-size: 13px;
+  color: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: calc(100% - 26px);
+  text-align: center;
+}
+
+#unitSystem {
+  font-family: inherit;
+  font-size: 13px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(128,128,128,0.4);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+#unitSystem {
+  width: 118px;
+}
+#unitSystem option {
+  background: var(--light-card, rgb(204,218,246));
+  color: var(--light-text, #222);
+}
+body.dark #unitSystem option, [data-bs-theme="dark"] #unitSystem option {
+  background: var(--card-bg, #2b2b2b);
+  color: var(--dark-text, #f5f5f5);
+}
+
+#languageSystem {
+  font-family: inherit;
+  font-size: 13px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(128,128,128,0.4);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+#languageSystem {
+  width: 96px;
+}
+#languageSystem option {
+  background: var(--light-card, rgb(204,218,246));
+  color: var(--light-text, #222);
+}
+body.dark #languageSystem option, [data-bs-theme="dark"] #languageSystem option {
+  background: var(--card-bg, #2b2b2b);
+  color: var(--dark-text, #f5f5f5);
+}
+
+#languageFlag {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 12px;
+  object-fit: cover;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(128,128,128,0.35);
+  pointer-events: none;
+}
+.select-wrap--lang .select-label {
+  left: 32px;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: left;
+  max-width: calc(100% - 48px);
+}
+
+#themeToggle {
+  font-size: 22px;
+  color: var(--bs-body-color);
+  background: none;
+  border: none;
+  cursor: pointer;
+  line-height: 1;
+}
+#fullscreenToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  color: var(--bs-body-color);
+  background: none;
+  border: none;
+  cursor: pointer;
+  line-height: 1;
+  opacity: 0.85;
+  transition: opacity 0.2s;
+}
+#fullscreenToggle:hover,
+#fullscreenToggle[aria-pressed="true"] {
+  opacity: 1;
+}
+#fullscreenToggle .fs-icon--exit,
+#fullscreenToggle[aria-pressed="true"] .fs-icon--enter {
+  display: none;
+}
+#fullscreenToggle[aria-pressed="true"] .fs-icon--exit {
+  display: block;
+}
+/* Browsers without the Fullscreen API (e.g. Safari on iPhone) don't get the button */
+html.no-fullscreen #fullscreenToggle {
+  display: none;
+}
+.site-nav.site-nav--menu #fullscreenToggle {
+  margin-top: 8px;
+}
+#seasonToggle {
+  font-size: 22px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  line-height: 1;
+  opacity: .55;
+}
+#seasonToggle[aria-pressed="true"] {
+  opacity: 1;
+}
+
+.menu {
+  grid-column: 1 / -1;
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.35s ease;
+  background: var(--dark-bg, rgb(189,206,244));
+  border: 1px solid var(--bs-border-color, rgba(0,0,0,0.15));
+  border-radius: 5px;
+  box-sizing: border-box;
+}
+body.dark .menu, [data-bs-theme="dark"] .menu {
+  background: var(--dark-bg);
+}
+body.dark.season-winter .menu, body.dark.season-spring .menu,
+body.dark.season-summer .menu, body.dark.season-autumn .menu,
+html[data-bs-theme="dark"] body.season-winter .menu, html[data-bs-theme="dark"] body.season-spring .menu,
+html[data-bs-theme="dark"] body.season-summer .menu, html[data-bs-theme="dark"] body.season-autumn .menu {
+  background: var(--dark-bg);
+}
+
+body.menu-open .menu {
+  max-height: 80vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.menu-inner {
+  padding: 16px 20px;
+  box-sizing: border-box;
+}
+
+* {
+  font-family: 'Lexend', system-ui, sans-serif !important;
+}

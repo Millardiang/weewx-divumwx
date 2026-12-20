@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<!--
+##############################################################################################
+# modalWindyRadar.html version 1.0.0
+#  Copyright (C) 2026 Ian Millard, Sean Balfour
+#  GPLv3
+##############################################################################################
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script src="sharedData.js?v=1.1.0"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<title>Windy Radar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+:root, [data-theme="light"]{
+  --bw-accent:#B45309;
+  --bw-good:#5BBB8A;
+  --bw-danger:#E36B57;
+  --bw-amber:#D97706;
+  --bw-radius:14px;
+  --bw-radius-sm:10px;
+  --bw-shadow:0 1px 2px rgba(0,0,0,0.12), 0 8px 20px -8px rgba(0,0,0,0.25);
+  --bs-body-bg:#EFECE2;
+  --bs-body-color:#1D2C4E;
+  --bs-secondary-color:#5C6672;
+  --bs-card-bg:#FFFFFF;
+  --bs-tertiary-bg:#F4F1E9;
+  --bs-border-color:#C9CFD8;
+}
+[data-theme="dark"]{
+  --bw-accent:#D3A94C;
+  --bw-good:#5BBB8A;
+  --bw-danger:#E36B57;
+  --bw-amber:#D97706;
+  --bw-shadow:0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -8px rgba(0,0,0,0.5);
+  --bs-body-bg:#0A0F22;
+  --bs-body-color:#E9E4D4;
+  --bs-secondary-color:#8B93B8;
+  --bs-card-bg:#111834;
+  --bs-tertiary-bg:#161F3C;
+  --bs-border-color:#2A3358;
+}
+
+:root[data-season="winter"]{ --bs-body-bg:#e9f2ec; --bs-card-bg:#f4f9f6; }
+:root[data-season="spring"]{ --bs-body-bg:#eef7e3; --bs-card-bg:#f5faef; }
+:root[data-season="summer"]{ --bs-body-bg:#fff6d9; --bs-card-bg:#fffbef; }
+:root[data-season="autumn"]{ --bs-body-bg:#f2e6d8; --bs-card-bg:#f8f0e7; }
+
+*{ box-sizing:border-box; }
+html, body{ margin:0; padding:0; }
+body{
+  background:var(--bs-body-bg);
+  color:var(--bs-body-color);
+  font-family:'Lexend', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size:13.5px;
+  line-height:1.5;
+  transition:background-color .2s, color .2s;
+}
+
+.wr-page{ padding:12px 14px 14px; max-width:1350px; margin:0 auto; }
+
+.wr-tabs{ display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
+.wr-tab{
+  font-family:inherit;
+  font-size:11px; font-weight:700; padding:5px 12px; border-radius:999px;
+  border:1px solid var(--bs-border-color); background:var(--bs-tertiary-bg);
+  color:var(--bs-secondary-color); cursor:pointer;
+}
+.wr-tab:hover:not(.active){ border-color:var(--bw-accent); color:var(--bw-accent); }
+.wr-tab.active{ background:var(--bw-accent); border-color:var(--bw-accent); color:#fff; }
+
+.wr-stage{
+  position:relative;
+  width:100%;
+  /* Fixed height: the parent sizes the modal from this page's reported
+     height (and caps it at 92% of its window), so a vh-based height here
+     would shrink to fit the iframe's initial size instead. */
+  height:750px;
+  background:var(--bs-tertiary-bg);
+  border-radius:var(--bw-radius);
+  overflow:hidden;
+  box-shadow:var(--bw-shadow);
+}
+@media (max-width:900px){ .wr-stage{ height:500px; } }
+@media (max-width:600px){ .wr-stage{ height:400px; } }
+.wr-frame{ position:absolute; inset:0; width:100%; height:100%; border:0; }
+/* Station pin: Windy centres the map on the station, so the pin's tip sits
+   mid-frame until a visitor moves the map (then it's hidden until the next
+   load). A pin, in amber, so it can't be mistaken for Windy's pulsing blue
+   "your location" dot (the viewer's guessed location) or for rain. */
+.wr-station{
+  position:absolute; left:50%; top:50%; z-index:1;
+  width:24px; height:34px; margin:-33px 0 0 -12px; line-height:0;
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.7));
+  pointer-events:none; display:none;
+}
+.wr-station svg{ width:24px; height:34px; }
+
+.wr-status{
+  position:absolute; right:12px; top:12px; z-index:2;
+  display:flex; align-items:center; gap:6px;
+  padding:3px 9px; border-radius:999px;
+  background:rgba(0,0,0,.55); color:#fff;
+  font-size:11px; white-space:nowrap;
+  pointer-events:none;
+  transition:opacity .4s;
+}
+.wr-status.hide{ opacity:0; }
+.wr-status-dot{ width:7px; height:7px; border-radius:50%; background:#999; flex-shrink:0; }
+.wr-status-dot.live{ background:var(--bw-good); }
+.wr-status-dot.error{ background:var(--bw-danger); }
+
+.wr-empty{
+  position:absolute; inset:0;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:8px; color:var(--bs-secondary-color); text-align:center; padding:20px;
+}
+.wr-empty-title{ font-weight:700; color:var(--bs-body-color); font-size:14px; }
+.wr-empty-sub{ font-size:12px; max-width:380px; }
+
+.wr-footer{
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  margin-top:8px; flex-wrap:wrap;
+  font-size:10.5px; color:var(--bs-secondary-color);
+}
+.wr-open{
+  display:inline-flex; align-items:center; gap:5px;
+  font-size:11px; font-weight:700; text-decoration:none;
+  padding:5px 10px; border-radius:8px;
+  border:1px solid var(--bs-border-color); background:var(--bs-tertiary-bg);
+  color:var(--bs-body-color); white-space:nowrap;
+}
+.wr-open:hover{ border-color:var(--bw-accent); color:var(--bw-accent); }
+</style>
+</head>
+<body>
+
+<div class="wr-page">
+
+  <div class="wr-tabs" id="wrTabs" role="tablist">
+    <button class="wr-tab active" data-overlay="radar" role="tab">Radar</button>
+    <button class="wr-tab" data-overlay="satellite" role="tab">Satellite</button>
+    <button class="wr-tab" data-overlay="rain" role="tab">Rain &amp; thunder</button>
+    <button class="wr-tab" data-overlay="wind" role="tab">Wind</button>
+    <button class="wr-tab" data-overlay="temp" role="tab">Temperature</button>
+  </div>
+
+  <div class="wr-stage" id="wrStage">
+    <div class="wr-station" id="wrStation" title="Weather station"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="28" viewBox="0 0 20 28" aria-hidden="true"><path d="M10 27C10 27 1.5 16.6 1.5 10.2A8.5 8.5 0 0 1 18.5 10.2C18.5 16.6 10 27 10 27Z" fill="#F59E0B" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="10" cy="10" r="3.2" fill="#fff"/></svg></div>
+    <div class="wr-empty" id="wrEmpty">
+      <div class="wr-empty-title" id="wrEmptyTitle">Loading the map&hellip;</div>
+      <div class="wr-empty-sub" id="wrEmptySub">&nbsp;</div>
+    </div>
+    <div class="wr-status" id="wrStatus">
+      <span class="wr-status-dot" id="wrStatusDot"></span>
+      <span id="wrStatusText">Loading&hellip;</span>
+    </div>
+  </div>
+
+  <div class="wr-footer">
+    <span><span id="wrCoords"></span>Drag to pan, scroll or pinch to zoom. The map plays once when it loads; press &#9654; at the bottom of the map to play it again. The amber pin marks the weather station. Map data &copy; Windy.com.</span>
+    <a class="wr-open" id="wrOpen" href="https://www.windy.com/" target="_blank" rel="noopener">Open in Windy.com &#8599;</a>
+  </div>
+
+</div>
+
+<script>
+(function(){
+
+  // ---- Theme (matches the parent dashboard, or falls back to stored/OS preference) ----
+  function fromParentTheme(){
+    try {
+      var b = window.parent && window.parent.document && window.parent.document.body;
+      if (b && (b.classList.contains('dark') || b.classList.contains('light'))) {
+        return b.classList.contains('dark') ? 'dark' : 'light';
+      }
+    } catch (e) {}
+    return null;
+  }
+  function applyTheme(){
+    var resolved = fromParentTheme();
+    if (!resolved) {
+      var mode = 'auto';
+      try { mode = localStorage.getItem('dashboardThemeMode') || 'dark'; } catch (e) {}
+      resolved = mode === 'light' ? 'light' : mode === 'dark' ? 'dark'
+        : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    }
+    document.documentElement.setAttribute('data-theme', resolved);
+  }
+  applyTheme();
+  window.addEventListener('storage', function(e){ if (e.key === 'dashboardThemeMode') applyTheme(); });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+  try {
+    var __pb = window.parent && window.parent.document && window.parent.document.body;
+    if (__pb) new MutationObserver(applyTheme).observe(__pb, { attributes: true, attributeFilter: ['class'] });
+  } catch (e) {}
+
+  // ---- Config ----
+  var ARCHIVE_JSON_URL = './jsondata/archive.json';
+  var MODAL_ZOOM = 8;
+  // How long the map plays before it's swapped for a still one, counted
+  // from the moment Windy's page loads. Windy's speed can't be set from
+  // the dashboard, so time one run of the loop on your site and adjust.
+  var PLAY_ONCE_SECONDS = 15;
+
+  var frame = null;   // the map currently shown; frames are made per load
+  var emptyEl = document.getElementById('wrEmpty');
+  var emptyTitle = document.getElementById('wrEmptyTitle');
+  var emptySub = document.getElementById('wrEmptySub');
+  var statusEl = document.getElementById('wrStatus');
+  var statusDot = document.getElementById('wrStatusDot');
+  var statusText = document.getElementById('wrStatusText');
+  var tabsEl = document.getElementById('wrTabs');
+  var openLink = document.getElementById('wrOpen');
+  var stageEl = document.getElementById('wrStage');
+  var coordsEl = document.getElementById('wrCoords');
+  var stationEl = document.getElementById('wrStation');
+  // Clicking into a cross-origin frame blurs this window and makes the
+  // frame the active element; that's the only signal the page gets that
+  // the visitor is moving the map, so the dot is hidden then.
+  window.addEventListener('blur', function(){
+    setTimeout(function(){
+      if (frame && document.activeElement === frame) stationEl.style.display = 'none';
+    }, 0);
+  });
+
+  var lat = null, lon = null;
+  var overlay = 'radar';
+  var loadTimer = null, hideTimer = null, stopTimer = null, generation = 0;
+
+  function setStatus(cls, text){
+    statusDot.className = 'wr-status-dot' + (cls ? ' ' + cls : '');
+    statusText.textContent = text;
+    statusEl.classList.remove('hide');
+    clearTimeout(hideTimer);
+    // Once live, get the pill out of the way of Windy's own controls.
+    if (cls === 'live') hideTimer = setTimeout(function(){ statusEl.classList.add('hide'); }, 3000);
+  }
+
+  // The Windy link is kept to exactly the parameters confirmed to centre
+  // on the station. Left out on purpose:
+  //  - product for radar/satellite: they're imagery, not forecast models;
+  //    with product=radar Windy ignored lat/lon and centred on the
+  //    viewer's IP location (forecast layers still get product=ecmwf);
+  //  - metricRain/metricTemp/metricWind: the map went back off-centre
+  //    when these were sent, so Windy picks its own units;
+  //  - marker=true marks the *viewer's* own location (from their IP
+  //    address), not the station; this page draws its own station dot;
+  //  - detailLat/detailLon only matter for Windy's forecast panel.
+  // play=true starts Windy's animation by itself. Windy then loops it,
+  // so the page stops it by swapping in the same map without play.
+  function windyUrl(play){
+    var q = [
+      'type=map', 'location=coordinates',
+      'zoom=' + MODAL_ZOOM,
+      'overlay=' + overlay,
+      'level=surface',
+      'lat=' + lat, 'lon=' + lon,
+      'message=true'
+    ];
+    if (play) q.push('play=true');
+    if (overlay !== 'radar' && overlay !== 'satellite') q.push('product=ecmwf');
+    return 'https://embed.windy.com/embed.html?' + q.join('&');
+  }
+
+  // Windy centres its map in the wrong place if it loads before its frame
+  // is visible and laid out, so wait for a sized stage in a visible tab.
+  function load(){
+    if (lat === null) return;
+    if (document.hidden || stageEl.clientWidth === 0 || stageEl.clientHeight === 0) {
+      setTimeout(load, 200);
+      return;
+    }
+    requestAnimationFrame(function(){ requestAnimationFrame(loadNow); });
+  }
+  // Play once, then stop. Windy's frame comes from another site, so this
+  // page can't pause it. Instead it loads the map with play=true, and
+  // after PLAY_ONCE_SECONDS loads the same map without it underneath the
+  // playing one, removing the playing one once the still map is ready.
+  function newFrame(){
+    var f = document.createElement('iframe');
+    f.className = 'wr-frame';
+    f.title = 'Windy weather map';
+    f.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+    f.setAttribute('allowfullscreen', '');
+    return f;
+  }
+  function showFrame(playing, gen){
+    var f = newFrame();
+    f.onload = function(){
+      if (gen !== generation) { f.remove(); return; }
+      clearTimeout(loadTimer);
+      if (frame && frame !== f) frame.remove();
+      frame = f;
+      emptyEl.style.display = 'none';
+      stationEl.style.display = 'block';
+      if (playing) {
+        setStatus('live', 'Live');
+        stopTimer = setTimeout(function(){ stopPlaying(gen); }, PLAY_ONCE_SECONDS * 1000);
+      }
+    };
+    f.src = windyUrl(playing);
+    stageEl.insertBefore(f, stageEl.firstChild);
+  }
+  function stopPlaying(gen){
+    if (gen !== generation || !frame) return;
+    // A visitor who has clicked into the map is using it: leave it alone.
+    if (document.activeElement === frame) return;
+    if (document.hidden) { setTimeout(function(){ stopPlaying(gen); }, 1000); return; }
+    showFrame(false, gen);
+  }
+  function loadNow(){
+    var gen = ++generation;
+    clearTimeout(stopTimer);
+    Array.prototype.forEach.call(stageEl.querySelectorAll('iframe'), function(f){ if (f !== frame) f.remove(); });
+    emptyEl.style.display = 'flex';
+    emptyTitle.innerHTML = 'Loading the map&hellip;';
+    emptySub.innerHTML = '&nbsp;';
+    setStatus('', 'Loading…');
+    clearTimeout(loadTimer);
+    // Windy gives no error event for a blocked or failed embed.
+    loadTimer = setTimeout(function(){
+      setStatus('error', 'Windy isn’t responding');
+      emptyTitle.textContent = 'The Windy map didn’t load';
+      emptySub.textContent = 'Check your connection, or that a browser extension isn’t blocking embed.windy.com.';
+    }, 20000);
+    showFrame(true, gen);
+    openLink.href = 'https://www.windy.com/-' + overlay + '?' + overlay + ',' + lat + ',' + lon + ',' + MODAL_ZOOM;
+  }
+
+  tabsEl.addEventListener('click', function(e){
+    var btn = e.target.closest('.wr-tab');
+    if (!btn || btn.getAttribute('data-overlay') === overlay) return;
+    overlay = btn.getAttribute('data-overlay');
+    Array.prototype.forEach.call(tabsEl.querySelectorAll('.wr-tab'), function(b){
+      var on = b === btn;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    load();
+  });
+
+
+  fetch(ARCHIVE_JSON_URL + '?_=' + Date.now(), { cache: 'no-store' })
+    .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function(data){
+      var m = (data && data.meta) || {};
+      var la = parseFloat(m.latitude), lo = parseFloat(m.longitude);
+      if (!isFinite(la) || !isFinite(lo)) throw new Error('no station latitude/longitude in archive.json');
+      lat = la.toFixed(3); lon = lo.toFixed(3);
+      coordsEl.textContent = 'Centred on ' + lat + ', ' + lon + ' (weewx.conf [Station] latitude/longitude). ';
+      load();
+    })
+    .catch(function(e){
+      console.warn('modalWindyRadar: config fetch failed —', e.message);
+      setStatus('error', 'No station location');
+      emptyTitle.textContent = 'Station location unavailable';
+      emptySub.textContent = 'The map is centred on the latitude and longitude in jsondata/archive.json, which couldn’t be read.';
+    });
+
+  // ---- Fit the map to the dashboard window ----
+  // The parent caps the modal at 92% of its window height. On a shorter
+  // window, shrink the map so the tabs, map and footer all stay visible
+  // instead of scrolling inside the modal.
+  var stage = document.getElementById('wrStage');
+  function fitStage(){
+    try {
+      if (window.parent === window) return;
+      var pw = window.parent;
+      var header = pw.document.querySelector('.chart-modal-header');
+      var headerH = header ? header.offsetHeight : 50;
+      var nonMap = document.body.scrollHeight - stage.offsetHeight;
+      var room = Math.floor(pw.innerHeight * 0.92) - headerH - nonMap;
+      stage.style.height = room < 750 ? Math.max(260, room) + 'px' : '';
+    } catch (e) {}
+  }
+  fitStage();
+  try {
+    if (window.parent !== window) {
+      window.parent.addEventListener('resize', fitStage);
+      // The dashboard reuses one modal frame; don't leave this listener behind.
+      window.addEventListener('pagehide', function(){
+        try { window.parent.removeEventListener('resize', fitStage); } catch (e) {}
+      });
+    }
+  } catch (e) {}
+
+  // ---- Size reporting to the parent dashboard's modal box ----
+  function reportSize(){
+    if (window.parent === window) return;
+    window.parent.postMessage({
+      type: 'chartModalContentHeight',
+      height: document.body.scrollHeight
+    }, '*');
+  }
+  if (window.parent !== window) {
+    new ResizeObserver(reportSize).observe(document.body);
+    window.addEventListener('load', reportSize);
+    setTimeout(reportSize, 500);
+  }
+})();
+</script>
+<script>
+(function applySeasonFromParent(){
+  function apply(){
+    try {
+      var b = window.parent && window.parent.document && window.parent.document.body;
+      var m = b && /season-(winter|spring|summer|autumn)/.exec(b.className);
+      if (m) document.documentElement.setAttribute('data-season', m[1]);
+      else document.documentElement.removeAttribute('data-season');
+    } catch (e) {}
+  }
+  apply();
+  try {
+    var pb = window.parent && window.parent.document && window.parent.document.body;
+    if (pb) new MutationObserver(apply).observe(pb, { attributes: true, attributeFilter: ['class'] });
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

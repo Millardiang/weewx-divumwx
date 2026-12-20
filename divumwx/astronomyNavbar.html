@@ -1,0 +1,51 @@
+<!--
+##############################################################################################
+# astronomyNavbar.html version 1.2.0
+#  Copyright (C) 2026 Ian Millard, Sean Balfour
+#  GPLv3
+##############################################################################################
+-->
+
+<header>
+  <script src="sharedData.js?v=1.1.0"></script>
+  <a class="site-title" href="/divumwx/index.html"><span class="brand-text">Astronomy</span></a>
+
+  <div class="nav-wrap">
+    <nav id="navbar" class="site-nav">
+      <a class="site-nav-link site-nav-home" href="/divumwx/index.html" aria-label="Home" title="Home" data-i18n-attr="aria-label,title:Home">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 11 L12 4 L20 11"/>
+          <path d="M5.5 10 V20 H18.5 V10"/>
+          <path d="M10 20 V14 H14 V20"/>
+        </svg>
+      </a>
+      <a class="site-nav-link" href="/divumwx/constellations.html" data-i18n="Constellations">Constellations</a>
+      <a class="site-nav-link" href="/divumwx/meteorShowers.html" data-i18n="Meteor Showers">Meteor Showers</a>
+      <a class="site-nav-link" href="/divumwx/visualisations.html" data-i18n="Visualisations">Visualisations</a>
+      <a class="site-nav-link" href="/divumwx/equalEarthMap.html" data-i18n="Equal Earth Map">Equal Earth Map</a>
+      <!-- Optional pages: hidden until siteHeader.js confirms the target index.html exists -->
+      <a class="site-nav-link" href="/divumwx/skyfield/index.html" data-astro-optional="skyfield" data-i18n="Skyfield" hidden>Skyfield</a>
+      <a class="site-nav-link" href="/divumwx/celestial/index.html" data-astro-optional="celestial" data-i18n="Celestial" hidden>Celestial</a>
+
+      <span class="select-wrap select-wrap--lang">
+        <select id="languageSystem" aria-label="Language" data-i18n-attr="aria-label:Select language"></select>
+        <img id="languageFlag" class="select-flag" alt="" aria-hidden="true">
+        <span class="select-label" id="languageLabel" data-i18n="Select language" aria-hidden="true">Select language</span>
+      </span>
+      <button id="themeToggle" aria-label="Toggle Theme (dark, light, seasonal, auto)" data-i18n-attr="aria-label:Toggle Theme (dark, light, seasonal, auto)"></button>
+      <button id="fullscreenToggle" type="button" aria-pressed="false" aria-label="Full screen" title="Full screen" data-i18n-attr="aria-label,title:Full screen">
+        <svg class="fs-icon fs-icon--enter" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 9 V4 H9"/><path d="M15 4 H20 V9"/><path d="M20 15 V20 H15"/><path d="M9 20 H4 V15"/>
+        </svg>
+        <svg class="fs-icon fs-icon--exit" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 4 V9 H4"/><path d="M20 9 H15 V4"/><path d="M15 20 V15 H20"/><path d="M4 15 H9 V20"/>
+        </svg>
+      </button>
+    </nav>
+    <button id="menuBtn" class="menu-btn" aria-label="Menu" data-i18n-attr="aria-label:Menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<div class="menu"><div class="menu-inner"></div></div>

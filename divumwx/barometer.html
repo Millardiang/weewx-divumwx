@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<!--
+##############################################################################################
+# barometer.html version 1.2.0
+#  1.2.0: the dial is drawn by aneroidDial.js, shared with the Aneroid
+#         Barometer card.
+#  1.1.0: one set hand for all three modes (it was kept per mode, so it
+#         vanished on switching); it can be dragged round the dial.
+#  A traditional aneroid barometer, drawn with D3 and fed live from loop.json:
+#  brass bezel, enamel dial with the dashboard's pressure unit on the outer
+#  scale and a second unit inside it, the weather words (Stormy, Rain,
+#  Change, Fair, Very Dry), a blued-steel needle and a brass set hand.
+#  Switches between station pressure, sea level pressure and altimeter.
+#  The dial is engraved in English, like the instrument; the panel beside it
+#  is translated.
+#  Copyright (C) 2026 Ian Millard
+#  GPLv3
+##############################################################################################
+-->
+<html lang="en" data-bs-theme="light">
+<head>
+<meta charset="UTF-8">
+<script src="sharedData.js?v=1.1.0"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>DivumWX Weather</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.8/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="header.css?v=1.1.0">
+<script src="seasonalBackground.js?v=1.0.3"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600&display=swap" rel="stylesheet">
+<style>
+:root,
+[data-bs-theme="light"]{
+  --bw-accent:#B45309;
+  --bw-good:#5BBB8A;
+  --live-good:#39E888;
+  --bw-danger:#E36B57;
+  --bw-shadow:0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -8px rgba(0,0,0,0.5);
+  --bs-body-bg:#EFECE2;
+  --bs-body-color:#1D2C4E;
+  --bs-secondary-color:#5C6672;
+  --bs-border-color:#C9CFD8;
+  --bs-card-bg:#FFFFFF;
+  --bs-font-sans-serif:'Lexend', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+[data-bs-theme="dark"]{
+  --bw-accent:#D3A94C;
+  --bw-good:#5BBB8A;
+  --live-good:#39E888;
+  --bw-danger:#E36B57;
+  --bs-body-bg:#0A0F22;
+  --bs-body-color:#E9E4D4;
+  --bs-secondary-color:#8B93B8;
+  --bs-border-color:#2A3358;
+  --bs-card-bg:#111834;
+}
+body{ font-family:var(--bs-font-sans-serif); padding-bottom:48px; transition:background-color .25s ease, color .25s ease; }
+body.season-winter { --bs-card-bg:#e9f2ec; }
+[data-bs-theme="dark"] body.season-winter { --bs-card-bg:#24312a; }
+body.season-spring { --bs-card-bg:#eef7e3; }
+[data-bs-theme="dark"] body.season-spring { --bs-card-bg:#26301f; }
+body.season-summer { --bs-card-bg:#fff6d9; }
+[data-bs-theme="dark"] body.season-summer { --bs-card-bg:#332c16; }
+body.season-autumn { --bs-card-bg:#f2e6d8; }
+[data-bs-theme="dark"] body.season-autumn { --bs-card-bg:#2c2118; }
+
+.baro-page{ max-width:calc(315px * 4 + 4px * 3); margin:0 auto; padding:0 10px; box-sizing:border-box; }
+
+/* title and live status, as on the Live Gauges page */
+.page-title{ font-size:32px; font-weight:700; margin:0 0 4px; }
+.live-status-wrap{ position:relative; display:inline-flex; width:8px; height:8px; flex-shrink:0; }
+#baroStatusDot{ width:8px; height:8px; border-radius:50%; display:block; position:relative; z-index:1; }
+.live-status-ripple{
+  position:absolute; top:50%; left:50%; width:8px; height:8px; margin:-4px 0 0 -4px; border-radius:50%;
+  background:radial-gradient(circle, var(--live-good) 0%, var(--live-good) 35%, transparent 75%);
+  opacity:0; pointer-events:none; filter:blur(.3px);
+}
+.live-status-ripple.ping{ animation:dot-ripple 1.8s cubic-bezier(.25,.6,.4,1) 1; }
+@keyframes dot-ripple{
+  0%   { width:8px; height:8px; margin:-4px 0 0 -4px; opacity:.8; }
+  45%  { opacity:.45; }
+  100% { width:110px; height:110px; margin:-55px 0 0 -55px; opacity:0; }
+}
+@media (prefers-reduced-motion: reduce){ .live-status-ripple.ping{ animation:none; } }
+
+.box{
+  background:var(--bs-card-bg);
+  border:1px solid color-mix(in srgb, var(--bs-border-color) 70%, transparent);
+  border-radius:5px;
+  box-shadow:var(--bw-shadow);
+  box-sizing:border-box;
+}
+
+/* dial beside the readings; stacked on narrow screens */
+.baro-layout{ display:grid; grid-template-columns:minmax(0, 1fr) 340px; gap:4px; margin-top:8px; align-items:stretch; }
+@media (max-width:900px){ .baro-layout{ grid-template-columns:minmax(0, 1fr); } }
+.dial-box{ display:flex; align-items:center; justify-content:center; padding:18px; }
+#baroDial{ width:100%; max-width:640px; height:auto; display:block; touch-action:manipulation; }
+
+.panel{ padding:16px 18px; display:flex; flex-direction:column; gap:14px; }
+.seg{ display:flex; gap:4px; background:color-mix(in srgb, var(--bs-border-color) 35%, transparent); padding:4px; border-radius:8px; }
+.seg button{
+  flex:1 1 0; border:0; background:transparent; color:var(--bs-body-color);
+  font:500 12.5px/1.2 var(--bs-font-sans-serif); padding:8px 6px; border-radius:6px; cursor:pointer;
+}
+.seg button[aria-selected="true"]{ background:var(--bs-card-bg); box-shadow:0 1px 3px rgba(0,0,0,.25); font-weight:600; }
+.seg button:disabled{ opacity:.4; cursor:not-allowed; }
+.reading{ display:flex; align-items:baseline; gap:8px; }
+#baroValue{ font-size:44px; font-weight:600; letter-spacing:-.5px; font-variant-numeric:tabular-nums; }
+#baroUnit{ font-size:16px; color:var(--bs-secondary-color); }
+#baroModeDesc{ font-size:13px; color:var(--bs-secondary-color); margin:-8px 0 0; }
+.rows{ display:grid; grid-template-columns:auto 1fr; gap:7px 14px; margin:0; font-size:14px; }
+.rows dt{ font-weight:400; color:var(--bs-secondary-color); }
+.rows dd{ margin:0; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.rows .mode-link{ cursor:pointer; text-decoration:underline dotted; text-underline-offset:3px; }
+.rows .mode-link.active{ font-weight:600; text-decoration:none; color:var(--bw-accent); }
+.rows hr{ grid-column:1 / -1; margin:2px 0; opacity:.25; }
+.set-row{ display:flex; gap:6px; }
+.set-row button{
+  flex:1; border:1px solid var(--bs-border-color); background:transparent; color:var(--bs-body-color);
+  font:500 13px var(--bs-font-sans-serif); border-radius:6px; padding:7px 8px; cursor:pointer;
+}
+.set-row button:hover{ border-color:var(--bw-accent); }
+.note{ font-size:12px; color:var(--bs-secondary-color); margin:0; }
+
+footer{ font-size:12px; color:var(--bs-secondary-color); }
+#baroFooter{ padding:10px; margin:16px 0 0; text-align:center; }
+
+/* dial text */
+#baroDial text{ font-family:'Cormorant Garamond', Georgia, 'Times New Roman', serif; }
+#baroDial .knob{ cursor:pointer; }
+#baroDial .set-grab, #baroDial .bezel-grab{ cursor:grab; touch-action:none; }
+#baroDial.turning, #baroDial.turning *{ cursor:grabbing; }
+</style>
+</head>
+<body>
+
+<div class="baro-page">
+  <div w3-include-html="navbar.html"></div>
+
+  <div class="d-flex align-items-baseline justify-content-between flex-wrap gap-2 mt-1">
+    <h1 class="page-title" id="baroTitle">Barometer</h1>
+    <div class="small d-flex align-items-center gap-2" style="color:var(--bs-secondary-color);">
+      <span class="live-status-wrap"><span id="baroStatusDot" style="background:var(--bs-secondary-color);"></span><span id="baroStatusRing" class="live-status-ripple"></span></span>
+      <span id="baroStatusLabel">CONNECTING</span> · <span id="baroUpdatedLabel">UPDATED</span> <span id="baroClock">--:--:--</span>
+    </div>
+  </div>
+
+  <div id="baroErr" class="alert alert-danger mt-3" style="display:none;"></div>
+
+  <div class="baro-layout">
+    <div class="box dial-box">
+      <svg id="baroDial" viewBox="0 0 600 600" role="img" aria-label="Aneroid barometer"></svg>
+    </div>
+
+    <div class="box panel">
+      <div class="seg" id="baroModes" role="tablist" aria-label="Pressure shown">
+        <button type="button" role="tab" data-mode="pressure">Station pressure</button>
+        <button type="button" role="tab" data-mode="barometer">Sea level pressure</button>
+        <button type="button" role="tab" data-mode="altimeter">Altimeter</button>
+      </div>
+      <div class="reading"><span id="baroValue">—</span><span id="baroUnit"></span></div>
+      <p id="baroModeDesc" dir="auto"></p>
+
+      <dl class="rows">
+        <dt id="lblRowStation">Station pressure</dt><dd><span class="mode-link" data-mode="pressure" id="rowStation">—</span></dd>
+        <dt id="lblRowSea">Sea level pressure</dt><dd><span class="mode-link" data-mode="barometer" id="rowSea">—</span></dd>
+        <dt id="lblRowAlt">Altimeter</dt><dd><span class="mode-link" data-mode="altimeter" id="rowAlt">—</span></dd>
+        <hr>
+        <dt id="lblTrend">Trend</dt><dd id="rowTrend">—</dd>
+        <dt id="lblHigh">Today's high</dt><dd id="rowHigh">—</dd>
+        <dt id="lblLow">Today's low</dt><dd id="rowLow">—</dd>
+        <hr>
+        <dt id="lblSet">Set hand</dt><dd id="rowSet">—</dd>
+        <dt id="lblElev">Elevation</dt><dd id="rowElev">—</dd>
+      </dl>
+
+      <div class="set-row">
+        <button type="button" id="btnSet">Set hand to now</button>
+        <button type="button" id="btnClear">Clear</button>
+      </div>
+      <p class="note" id="baroNote" dir="auto">As on a real barometer, the brass hand stays where it is set, so you can see how far the pressure has moved since. Tap the centre knob to set it to the current reading, or drag it round the dial.</p>
+    </div>
+  </div>
+
+  <footer class="box" id="baroFooter">DivumWX — Barometer</footer>
+</div>
+
+<script src="cardI18n.js?v=1.1.0"></script>
+<script src="siteHeader.js?v=1.2.1"></script>
+<script src="stationTime.js"></script>
+<script src="js/d3.7.9.0.min.js"></script>
+<script src="aneroidDial.js?v=1.0.3"></script>
+<script src="units.js?v=1.0.2"></script>
+<script>
+(function(){
+'use strict';
+var T = function(s){ return (window.DivumWXI18N && DivumWXI18N.t) ? DivumWXI18N.t(s) : s; };
+var F = function(s, v){ return (window.DivumWXI18N && DivumWXI18N.f) ? DivumWXI18N.f(s, v) : s.replace('{time}', v.time); };
+var $ = function(id){ return document.getElementById(id); };
+var NOTE = 'As on a real barometer, the brass hand stays where it is set, so you can see how far the pressure has moved since. Tap the centre knob to set it to the current reading, or drag it round the dial.';
+
+// ===================== Units =====================
+// Everything is held in hPa and converted for display, in the dashboard's
+// pressure unit. The dial itself is drawn by aneroidDial.js.
+var A = DivumWXAneroid, HPA_TO = A.HPA_TO, UNIT = A.UNIT, toHpa = A.toHpa, altimeterFrom = A.altimeterFrom;
+function primaryUnit(){
+  var key = 'uk';
+  try { key = localStorage.getItem('dashboardUnitSystem') || 'uk'; } catch(e){}
+  var sys = (typeof SYSTEMS !== 'undefined' && SYSTEMS[key]) || { pressure:'hpa' };
+  return UNIT[sys.pressure] ? sys.pressure : 'hpa';
+}
+var unitP = primaryUnit();
+function fmt(hpa, u, dp){
+  if(hpa == null || !isFinite(hpa)) return '—';
+  return (hpa * HPA_TO[u]).toFixed(dp == null ? UNIT[u].dp : dp);
+}
+function fmtU(hpa, u){ return hpa == null ? '—' : fmt(hpa, u) + ' ' + UNIT[u].label; }
+function fmtDelta(dHpa, u){
+  if(dHpa == null || !isFinite(dHpa)) return '—';
+  var v = dHpa * HPA_TO[u], s = Math.abs(v).toFixed(UNIT[u].dp);
+  if(Number(s) === 0) return '0 ' + UNIT[u].label;
+  return (v > 0 ? '▲ +' : '▼ −') + s + ' ' + UNIT[u].label;
+}
+
+// ===================== Modes =====================
+var MODES = {
+  pressure:  { name:'Station pressure',
+               desc:"Air pressure at the station's height, as the sensor measures it." },
+  barometer: { name:'Sea level pressure',
+               desc:'Station pressure reduced to sea level, allowing for the temperature: the figure on weather maps.' },
+  altimeter: { name:'Altimeter',
+               desc:'Station pressure reduced to sea level with the standard atmosphere: the setting pilots use.' }
+};
+var mode = (function(){
+  var q = new URLSearchParams(location.search).get('mode');
+  if(MODES[q]) return q;
+  try { var s = localStorage.getItem('divumwxBaroMode'); if(MODES[s]) return s; } catch(e){}
+  return 'barometer';
+})();
+
+// ===================== State =====================
+var now = { pressure:null, barometer:null, altimeter:null };   // hPa
+var day = { max:null, min:null, maxTime:0, minTime:0 };       // sea level, hPa
+var trend = { code:0, desc:null };
+var elevM = null;
+var lastTs = null;
+
+// In station pressure and altimeter the dial moves with the mode's difference
+// from sea level, so the weather words still mean what they say.
+function offsetHpa(m){
+  m = m || mode;
+  if(m === 'barometer' || now[m] == null || now.barometer == null) return 0;
+  return now[m] - now.barometer;
+}
+var shown = { shift:null, unit:null, mode:null, theme:null };
+function dialShift(){ return A.shiftFor(offsetHpa()); }
+
+// ===================== Dial =====================
+var dial = A.create($('baroDial'), {
+  interactive: true,
+  onKnob: function(){ setHand(); },
+  onTurn: function(hpa){ saveSet({ sl:hpa - offsetHpa(), at:Date.now(), dragged:true }); render(false); }
+});
+function drawDial(){
+  shown.shift = dialShift(); shown.unit = unitP; shown.mode = mode;
+  shown.theme = document.documentElement.getAttribute('data-bs-theme');
+  dial.draw({ unit:unitP, mode:mode, shift:shown.shift });
+  updateHands(false);
+}
+// The set hand and today's high and low are kept as sea level pressures and
+// shown with the mode's difference from sea level applied.
+function updateHands(animate){
+  var s = loadSet(), off = offsetHpa();
+  dial.update({
+    value: now[mode],
+    set: s ? s.sl + off : null,
+    high: day.max == null ? null : day.max + off,
+    low: day.min == null ? null : day.min + off,
+    animate: animate
+  });
+}
+
+// ===================== Set hand =====================
+// One hand for all three modes. It is kept as a sea level pressure and shown
+// in the other modes with today's difference from sea level applied, like the
+// high and low marks.
+var SET_KEY = 'divumwxBaroHand';
+function readJson(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e){ return null; } }
+function saveSet(s){ try { localStorage.setItem(SET_KEY, JSON.stringify(s)); } catch(e){} }
+function loadSet(){
+  var s = readJson(SET_KEY);
+  if(s && isFinite(s.sl)) return s;
+  // 1.0.0 kept a hand per mode: carry one over
+  var old = readJson('divumwxBaroSet.barometer') || readJson('divumwxBaroSet.altimeter'), p = readJson('divumwxBaroSet.pressure');
+  if(old && isFinite(old.hpa)) s = { sl:old.hpa, at:old.at };
+  else if(p && isFinite(p.hpa) && now.barometer != null && now.pressure != null) s = { sl:p.hpa + now.barometer - now.pressure, at:p.at };
+  else return null;
+  saveSet(s);
+  try { ['barometer', 'altimeter', 'pressure'].forEach(function(m){ localStorage.removeItem('divumwxBaroSet.' + m); }); } catch(e){}
+  return s;
+}
+function setHand(){
+  var v = now[mode];
+  if(v == null) return;
+  saveSet({ sl:v - offsetHpa(), at:Date.now() });
+  render(false);
+}
+function clearHand(){ try { localStorage.removeItem(SET_KEY); } catch(e){} render(false); }
+
+// ===================== Panel =====================
+function timeOf(ms){
+  if(!ms) return '';
+  try { return new Date(ms).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit', hour12:false, timeZone:(window.StationTime ? StationTime.getTZ() : undefined) }); }
+  catch(e){ return ''; }
+}
+function dateTimeOf(ms){
+  var t = timeOf(ms);
+  if(Date.now() - ms < 20 * 3600 * 1000) return t;
+  try { return new Date(ms).toLocaleDateString(document.documentElement.lang || 'en-GB', { day:'numeric', month:'short', timeZone:(window.StationTime ? StationTime.getTZ() : undefined) }) + ' ' + t; }
+  catch(e){ return t; }
+}
+function render(animate){
+  var theme = document.documentElement.getAttribute('data-bs-theme');
+  if(shown.shift !== dialShift() || shown.unit !== unitP || shown.mode !== mode || shown.theme !== theme) drawDial();
+  else updateHands(animate);
+
+  document.querySelectorAll('#baroModes button').forEach(function(b){
+    var m = b.dataset.mode;
+    b.textContent = T(MODES[m].name);
+    b.setAttribute('aria-selected', m === mode ? 'true' : 'false');
+    b.disabled = now[m] == null && lastTs != null;
+  });
+  var v = now[mode];
+  $('baroValue').textContent = fmt(v, unitP);
+  $('baroUnit').textContent = UNIT[unitP].label;
+  $('baroModeDesc').textContent = T(MODES[mode].desc);
+  $('baroNote').textContent = T(NOTE);
+  d3.select('.knob').attr('aria-label', T('Set hand to now')).select('title').text(T('Set hand to now'));
+  $('rowStation').textContent = fmtU(now.pressure, unitP);
+  $('rowSea').textContent = fmtU(now.barometer, unitP);
+  $('rowAlt').textContent = fmtU(now.altimeter, unitP);
+  document.querySelectorAll('.rows .mode-link').forEach(function(el){ el.classList.toggle('active', el.dataset.mode === mode); });
+
+  $('rowTrend').textContent = trend.desc ? T(trend.desc) : '—';
+  $('rowTrend').style.color = trend.code > 0 ? '#3b9cac' : trend.code < 0 ? '#ff7c39' : '';
+  // today's high and low are kept for sea level pressure; the other modes are
+  // shown with today's difference from sea level applied
+  var off = offsetHpa(), approx = mode === 'barometer' ? '' : '≈ ';
+  $('rowHigh').textContent = day.max == null ? '—' : approx + fmtU(day.max + off, unitP) + (day.maxTime ? ' · ' + timeOf(day.maxTime) : '');
+  $('rowLow').textContent = day.min == null ? '—' : approx + fmtU(day.min + off, unitP) + (day.minTime ? ' · ' + timeOf(day.minTime) : '');
+
+  var s = loadSet();
+  // set to a reading: the change since then; dragged: the difference from it
+  $('rowSet').textContent = s && v != null ? fmtDelta(v - (s.sl + offsetHpa()), unitP) +
+    (s.dragged ? '' : ' \u2068' + F('since {time}', { time:dateTimeOf(s.at) }) + '\u2069') : T('Not set');
+  $('btnClear').disabled = !s;
+  $('btnSet').disabled = v == null;
+  $('rowElev').textContent = elevM == null ? '—' :
+    (unitP === 'inhg' ? Math.round(elevM * 3.28084) + ' ft' : Math.round(elevM) + ' m');
+}
+
+function setMode(m){
+  if(!MODES[m] || m === mode) return;
+  mode = m;
+  try { localStorage.setItem('divumwxBaroMode', m); } catch(e){}
+  var u = new URL(location.href); u.searchParams.set('mode', m); history.replaceState(null, '', u);
+  dial.resetNeedle();   // swing up from the stop, as on first showing
+  render(true);
+}
+document.querySelectorAll('[data-mode]').forEach(function(el){ el.addEventListener('click', function(){ setMode(el.dataset.mode); }); });
+$('btnSet').addEventListener('click', setHand);
+$('btnClear').addEventListener('click', clearHand);
+
+// ===================== Live data =====================
+function getJson(url){
+  return fetch(url + '?_=' + Date.now(), { cache:'no-store' }).then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+}
+function num(x){ return typeof x === 'number' && isFinite(x) ? x : (typeof x === 'string' && x !== '' && isFinite(+x) ? +x : null); }
+
+function refresh(){
+  Promise.allSettled([ getJson('./jsondata/loop.json'), getJson('./jsondata/archive.json') ]).then(function(r){
+    var loop = r[0].status === 'fulfilled' ? r[0].value : null;
+    var arch = r[1].status === 'fulfilled' ? r[1].value : null;
+    if(arch){
+      var meta = arch.meta || {}, b = arch.barom || {}, au = meta.barometer_units;
+      elevM = num(meta.elevation_m);
+      day.max = toHpa(num(b.day_max), au); day.min = toHpa(num(b.day_min), au);
+      day.maxTime = num(b.day_maxtime) || 0; day.minTime = num(b.day_mintime) || 0;
+      trend.code = num(b.trend_code) || 0; trend.desc = b.trend_desc || null;
+      var loc = meta.station_location, brand = document.querySelector('.brand-text');
+      if(loc && brand) brand.textContent = loc;
+    }
+    if(!loop){ setStatus('offline'); render(false); return; }
+    var o = loop.observations || {}, lu = (loop.metadata && loop.metadata.units && loop.metadata.units.pressure) || 'mbar';
+    now.pressure  = toHpa(num(o.pressure), lu);
+    now.barometer = toHpa(num(o.barometer), lu);
+    now.altimeter = toHpa(num(o.altimeter), lu);
+    if(now.altimeter == null) now.altimeter = altimeterFrom(now.pressure, elevM);
+    // a mode with no data: show one that has
+    if(now[mode] == null){ var alt = ['barometer', 'pressure', 'altimeter'].filter(function(m){ return now[m] != null; })[0]; if(alt) mode = alt; }
+
+    var ts = num(loop.updated) || num(o.dateTime) || (loop.updated_iso ? Date.parse(loop.updated_iso) / 1000 : null);
+    var age = ts ? Date.now() / 1000 - ts : 0;
+    setStatus(age > 300 ? 'stale' : 'live');
+    if(ts && ts !== lastTs){
+      lastTs = ts;
+      $('baroClock').textContent = new Date(ts * 1000).toLocaleTimeString('en-GB', { hour12:false, timeZone:(window.StationTime ? StationTime.getTZ() : undefined) });
+      pulse();
+    }
+    if(o.isDay != null) window.dispatchEvent(new CustomEvent('divumwxloop', { detail:o }));
+    render(true);
+  });
+}
+
+// ===================== Live status =====================
+var lastStatus = 'connecting';
+function setStatus(s){
+  lastStatus = s;
+  var dot = $('baroStatusDot'), label = $('baroStatusLabel'), err = $('baroErr');
+  dot.style.background = s === 'live' ? 'var(--bw-good)' : s === 'stale' ? 'var(--bw-accent)' : s === 'offline' ? 'var(--bw-danger)' : 'var(--bs-secondary-color)';
+  label.textContent = T(s === 'live' ? 'LIVE' : s === 'stale' ? 'LIVE (stale)' : s === 'offline' ? 'OFFLINE' : 'CONNECTING');
+  if(s === 'offline'){ err.textContent = T('Live data unavailable:') + ' loop.json'; err.style.display = ''; } else err.style.display = 'none';
+}
+function pulse(){ var r = $('baroStatusRing'); r.classList.remove('ping'); void r.offsetWidth; r.classList.add('ping'); }
+
+// ===================== Static text =====================
+function applyLabels(){
+  if(!window.DivumWXI18N) return;
+  DivumWXI18N.applyLabel($('baroTitle'), 'Barometer');
+  DivumWXI18N.applyLabel($('baroUpdatedLabel'), 'UPDATED');
+  DivumWXI18N.applyLabel($('baroFooter'), 'DivumWX — Barometer');
+  DivumWXI18N.applyLabel($('lblRowStation'), 'Station pressure');
+  DivumWXI18N.applyLabel($('lblRowSea'), 'Sea level pressure');
+  DivumWXI18N.applyLabel($('lblRowAlt'), 'Altimeter');
+  DivumWXI18N.applyLabel($('lblTrend'), 'Trend');
+  DivumWXI18N.applyLabel($('lblHigh'), "Today's high");
+  DivumWXI18N.applyLabel($('lblLow'), "Today's low");
+  DivumWXI18N.applyLabel($('lblSet'), 'Set hand');
+  DivumWXI18N.applyLabel($('lblElev'), 'Elevation');
+  DivumWXI18N.applyLabel($('btnSet'), 'Set hand to now');
+  DivumWXI18N.applyLabel($('btnClear'), 'Clear');
+  DivumWXI18N.applyAttr($('baroDial'), 'aria-label', 'Aneroid barometer');
+}
+applyLabels();
+window.addEventListener('i18nready', function(){ applyLabels(); setStatus(lastStatus); render(false); });
+window.addEventListener('unitsystemchange', function(e){
+  var u = e.detail && e.detail.config && e.detail.config.pressure;
+  unitP = UNIT[u] ? u : primaryUnit(); render(false);
+});
+
+// ===================== Theme (DivumWX dark / light / auto) =====================
+var root = document.documentElement;
+var themeMode = localStorage.getItem('dashboardThemeMode') || 'dark';
+var lastIsDay = null;
+var THEME_ICONS = { auto:'\u{1F313}', light:'☀️', dark:'\u{1F319}' };
+var THEME_ORDER = ['dark', 'light', 'auto'];
+if(THEME_ORDER.indexOf(themeMode) < 0) themeMode = 'dark';
+function resolveTheme(){
+  if(themeMode !== 'auto') return themeMode;
+  if(lastIsDay != null) return lastIsDay ? 'light' : 'dark';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+function syncThemeNavUI(){
+  var btn = $('themeToggle'); if(!btn) return;
+  var resolved = resolveTheme();
+  btn.textContent = THEME_ICONS[themeMode];
+  btn.title = themeMode === 'auto' ? ('Auto (currently ' + resolved + ')') : (themeMode.charAt(0).toUpperCase() + themeMode.slice(1));
+}
+function applyTheme(){
+  var t = resolveTheme();
+  if(root.getAttribute('data-bs-theme') !== t){ root.setAttribute('data-bs-theme', t); render(false); }
+  syncThemeNavUI();
+}
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(){ if(themeMode === 'auto') applyTheme(); });
+window.addEventListener('divumwxloop', function(e){
+  var o = e.detail || {};
+  if(o.isDay != null && o.isDay !== lastIsDay){ lastIsDay = o.isDay; if(themeMode === 'auto') applyTheme(); }
+});
+window.addEventListener('storage', function(e){
+  if(e.key === 'dashboardThemeMode'){ themeMode = e.newValue || 'dark'; if(THEME_ORDER.indexOf(themeMode) < 0) themeMode = 'dark'; applyTheme(); }
+  if(e.key === 'dashboardUnitSystem'){ unitP = primaryUnit(); render(false); var sel = $('unitSystem'); if(sel && e.newValue) sel.value = e.newValue; }
+  if(e.key === SET_KEY) render(false);
+});
+root.setAttribute('data-bs-theme', resolveTheme());
+
+// ===================== Start =====================
+render(false);
+refresh();
+if(window.DivumWXData && DivumWXData.live) DivumWXData.live(refresh, 10000);
+else setInterval(function(){ if(!document.hidden) refresh(); }, 10000);
+
+includeHTML(function(){
+  initSharedHeader();
+  var btn = $('themeToggle');
+  if(btn) btn.addEventListener('click', function(){
+    themeMode = THEME_ORDER[(THEME_ORDER.indexOf(themeMode) + 1) % THEME_ORDER.length];
+    localStorage.setItem('dashboardThemeMode', themeMode);
+    applyTheme();
+  });
+  syncThemeNavUI();
+});
+})();
+</script>
+</body>
+</html>

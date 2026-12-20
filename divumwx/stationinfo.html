@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<!--
+##############################################################################################
+# stationinfo.html version 1.0.1
+#  Copyright (C) 2026 Ian Millard, Sean Balfour
+#  GPLv3
+#
+#  Site information: where the station is, what it is and what it runs on.
+#  Opened by the Clock & Outlook card -- in its expanded row on the dashboard
+#  (stationinfo.html?embed=1&compact=1) or in the modal on other pages.
+#  Everything comes from jsondata/archive.json (meta), which the skin builds
+#  from weewx.conf; the globe uses jsondata/countries-110m.json.
+##############################################################################################
+-->
+<html lang="en" data-bs-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Site Information</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="js/d3.7.9.0.min.js"></script>
+<script src="js/topojson.3.0.2.min.js"></script>
+<script src="cardI18n.js?v=1.1.0"></script>
+<script>
+  (function(){
+    var q = new URL(location.href).searchParams;
+    document.documentElement.dataset.embed = q.get('embed') === '1' ? '1' : '0';
+    document.documentElement.dataset.compact = q.get('compact') === '1' ? '1' : '0';
+    // same theme as the dashboard (dashboardThemeMode), set before first paint
+    // In the dashboard's frame, follow the dashboard itself (body.dark);
+    // on its own, the saved theme mode.
+    window.siIsDark = function(){
+      try { if (window.parent !== window && parent.document.body) return parent.document.body.classList.contains('dark'); } catch (e) {}
+      var mode = 'auto';
+      try { mode = localStorage.getItem('dashboardThemeMode') || 'dark'; } catch (e) {}
+      return mode === 'dark' || (mode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    };
+    document.documentElement.setAttribute('data-bs-theme', window.siIsDark() ? 'dark' : 'light');
+  })();
+</script>
+<style>
+:root, [data-bs-theme="light"]{
+  --si-text:#1D2C4E; --si-muted:#5C6672; --si-tile:#FFFFFF; --si-border:#E1E6EE; --si-rule:#C9CFD8;
+  --si-accent:#B45309; --si-page:#EFECE2;
+  --si-ocean:#D6E7F2; --si-land:#E9E2CC; --si-land-edge:#B9B094; --si-grat:rgba(29,44,78,.10);
+  --si-night:rgba(16,24,56,.30); --si-rim:#9FB3C8;
+  color-scheme: light;
+}
+[data-bs-theme="dark"]{
+  --si-text:#E9E4D4; --si-muted:#8B93B8; --si-tile:#111834; --si-border:#2A3358; --si-rule:#2A3358;
+  --si-accent:#D3A94C; --si-page:#0A0F22;
+  --si-ocean:#0E1B36; --si-land:#3A4C6E; --si-land-edge:#5A6E94; --si-grat:rgba(233,228,212,.08);
+  --si-night:rgba(0,0,8,.45); --si-rim:#2A3358;
+  color-scheme: dark;
+}
+*{ box-sizing:border-box; }
+html, body{ margin:0; font-family:'Lexend', 'Helvetica Neue', Helvetica, Arial, sans-serif; color:var(--si-text); background:var(--si-page); }
+[data-embed="1"], [data-embed="1"] body{ background:transparent; }
+body{ padding:18px; }
+[data-embed="1"] body{ padding:10px 12px; }
+[data-compact="1"], [data-compact="1"] body{ height:100%; }
+[data-compact="1"] body{ overflow:hidden; padding:8px 10px 10px; }
+
+.si-wrap{ display:flex; gap:12px; height:100%; min-height:0; }
+.si-globe{ flex:0 0 auto; position:relative; display:flex; align-items:center; justify-content:center; }
+.si-globe svg{ display:block; cursor:grab; touch-action:none; }
+.si-globe svg:active{ cursor:grabbing; }
+.si-globe-note{ position:absolute; left:0; right:0; bottom:0; text-align:center; font-size:9.5px; color:var(--si-muted); pointer-events:none; }
+.si-tiles{ flex:1 1 auto; min-width:0; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; align-content:stretch; }
+
+.si-tile{ background:var(--si-tile); border:1px solid var(--si-border); border-radius:9px; padding:7px 11px 6px; display:flex; flex-direction:column; min-width:0; min-height:0; }
+.si-tile h2{ margin:0 0 3px; padding-bottom:4px; border-bottom:1px solid var(--si-rule); font-size:10.5px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--si-muted); text-align:center; }
+.si-rows{ display:flex; flex-direction:column; justify-content:space-around; flex:1 1 auto; min-height:0; }
+.si-row{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; padding:2px 0; min-width:0; }
+.si-row + .si-row{ border-top:1px dashed var(--si-border); }
+.si-k{ flex:0 0 auto; font-size:11px; color:var(--si-muted); white-space:nowrap; }
+.si-v{ flex:1 1 auto; min-width:0; text-align:right; font-size:12.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
+.si-v small{ font-weight:400; color:var(--si-muted); font-size:10.5px; }
+.si-v a{ color:var(--si-accent); text-decoration:none; }
+.si-v a:hover{ text-decoration:underline; }
+.si-place{ font-size:13px; font-weight:600; text-align:center; line-height:1.25; padding:2px 0 3px; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+.si-error{ color:var(--si-muted); font-size:13px; padding:20px; text-align:center; width:100%; }
+
+.si-marker-ring{ fill:none; stroke:var(--si-accent); stroke-width:1.5; animation:si-pulse 2.4s ease-out infinite; transform-box:fill-box; transform-origin:center; }
+@keyframes si-pulse{ from{ opacity:.9; transform:scale(.6); } to{ opacity:0; transform:scale(2.4); } }
+@media (prefers-reduced-motion: reduce){ .si-marker-ring{ animation:none; opacity:.6; } }
+
+/* narrow frames (phones, the stacked expanded card): globe on top, tiles below, scroll */
+@media (max-width: 760px){
+  [data-compact="1"] body{ overflow-y:auto; height:auto; }
+  .si-wrap{ flex-direction:column; height:auto; }
+  .si-tiles{ grid-template-columns:1fr; }
+  .si-rows{ justify-content:flex-start; }
+}
+@media (min-width: 761px) and (max-width: 1000px){
+  .si-tiles{ grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  [data-compact="1"] body{ overflow-y:auto; }
+  [data-compact="1"] .si-wrap{ height:auto; }
+}
+</style>
+</head>
+<body>
+<div class="si-wrap" id="siWrap">
+  <div class="si-globe" id="siGlobe"></div>
+  <div class="si-tiles" id="siTiles"></div>
+</div>
+<script>
+(function(){
+'use strict';
+const T = s => (window.DivumWXI18N ? DivumWXI18N.t(s) : s);
+const fill = (s, o) => s.replace(/\{(\w+)\}/g, (m, k) => (k in o ? o[k] : m));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+// Forecast models, short names (the full list is in meteogram.js)
+const MODEL_NAMES = {
+  '': 'Best match', ukmo_seamless: 'UK Met Office', ecmwf_ifs025: 'ECMWF IFS', icon_seamless: 'DWD ICON',
+  gfs_seamless: 'NOAA GFS', meteofrance_seamless: 'Météo-France', knmi_seamless: 'KNMI', dmi_seamless: 'DMI',
+  metno_seamless: 'MET Norway', meteoswiss_icon_seamless: 'MeteoSwiss ICON', gem_seamless: 'GEM (Canada)',
+  jma_seamless: 'JMA', kma_seamless: 'KMA', bom_access_global: 'BOM ACCESS-G', cma_grapes_global: 'CMA GRAPES'
+};
+
+let META = null, WORLD = null, uptimeBase = null;
+
+function getJSON(url){
+  return fetch(url + (url.indexOf('?') > -1 ? '&' : '?') + '_=' + Date.now(), { cache: 'no-store' })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+}
+
+// ---------- formatting ----------
+function dms(v, pos, neg){
+  const h = v >= 0 ? pos : neg, a = Math.abs(v);
+  let d = Math.floor(a), m = Math.floor((a - d) * 60), s = Math.round(((a - d) * 60 - m) * 60);
+  if (s === 60){ s = 0; m++; } if (m === 60){ m = 0; d++; }
+  return `${d}°${String(m).padStart(2,'0')}′${String(s).padStart(2,'0')}″ ${T(h)}`;
+}
+function maidenhead(lat, lon){
+  const L = lon + 180, A = lat + 90, up = 'ABCDEFGHIJKLMNOPQR', lo = 'abcdefghijklmnopqrstuvwx';
+  return up[Math.floor(L / 20)] + up[Math.floor(A / 10)] + Math.floor((L % 20) / 2) + Math.floor(A % 10)
+       + lo[Math.floor((L % 2) * 12)] + lo[Math.floor((A % 1) * 24)];
+}
+function tzParts(tz, date){
+  const p = {};
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(date).forEach(x => { p[x.type] = x.value; });
+  } catch (e) { return null; }
+  return p;
+}
+function utcOffset(tz){
+  const now = new Date(), p = tzParts(tz, now);
+  if (!p) return '';
+  const mins = Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - now.getTime()) / 60000);
+  const a = Math.abs(mins);
+  return 'UTC' + (mins >= 0 ? '+' : '−') + Math.floor(a / 60) + (a % 60 ? ':' + String(a % 60).padStart(2, '0') : '');
+}
+function fmtDate(ms, tz){
+  const p = tzParts(tz, new Date(ms)) || {};
+  return p.day ? `${+p.day} ${T(MONTHS[+p.month - 1])} ${p.year}` : '—';
+}
+function recordLength(ms){
+  const a = new Date(ms), b = new Date();
+  let months = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + (b.getUTCMonth() - a.getUTCMonth());
+  if (b.getUTCDate() < a.getUTCDate()) months--;
+  if (months < 1) return fill(T('{days} days'), { days: Math.max(0, Math.floor((b - a) / 86400000)) });
+  return fill(T('{years} yr {months} mo'), { years: Math.floor(months / 12), months: months % 12 });
+}
+function uptime(sec){
+  if (typeof sec !== 'number' || isNaN(sec)) return '—';
+  sec = Math.max(0, Math.floor(sec));
+  const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  const pad = n => String(n).padStart(2, '0');
+  return `${d}d ${pad(h)}h ${pad(m)}m ${pad(s)}s`;
+}
+function elevation(m){
+  if (typeof m !== 'number') return '—';
+  return `${Math.round(m).toLocaleString()} m <small>· ${Math.round(m * 3.28084).toLocaleString()} ft</small>`;
+}
+
+// ---------- tiles ----------
+function row(k, v, title){
+  if (v == null || v === '') return '';
+  return `<div class="si-row"><span class="si-k">${esc(T(k))}</span><span class="si-v"${title ? ` title="${esc(title)}"` : ''}>${v}</span></div>`;
+}
+function tile(h, inner){ return `<section class="si-tile"><h2>${esc(T(h))}</h2><div class="si-rows">${inner}</div></section>`; }
+
+function renderTiles(){
+  const m = META, box = document.getElementById('siTiles');
+  if (!m){ return; }
+  const tz = m.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const hasPos = typeof m.latitude === 'number' && typeof m.longitude === 'number';
+  const url = (m.station_url || '').trim();
+  const urlShown = url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  const lang = window.DivumWXI18N ? DivumWXI18N.getLanguage() : null;
+
+  const location = tile('Location',
+    (m.station_location ? `<div class="si-place" title="${esc(m.station_location)}">${esc(m.station_location)}</div>` : '') +
+    row('Latitude',  hasPos ? `${dms(m.latitude, 'N', 'S')} <small>${m.latitude.toFixed(4)}°</small>` : null) +
+    row('Longitude', hasPos ? `${dms(m.longitude, 'E', 'W')} <small>${m.longitude.toFixed(4)}°</small>` : null) +
+    row('Elevation', elevation(m.elevation_m)) +
+    row('Time zone', `${esc(tz)} <small>${utcOffset(tz)}</small>`, tz) +
+    row('Grid locator', hasPos ? maidenhead(m.latitude, m.longitude) : null));
+
+  const station = tile('Station',
+    row('Hardware', esc(m.station_hardware || '—'), m.station_hardware) +
+    row('Recording since', m.station_since ? fmtDate(m.station_since, tz) : null) +
+    row('Record length', m.station_since ? recordLength(m.station_since) : null) +
+    row('Live updates', m.loop_interval ? fill(T('every {n} s'), { n: m.loop_interval }) : null) +
+    row('Forecast model', esc(MODEL_NAMES[m.forecast_model || ''] || m.forecast_model), m.forecast_model) +
+    row('Station uptime', '<span data-up="station">—</span>') +
+    (url ? row('Website', `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(urlShown)}</a>`, url) : ''));
+
+  const software = tile('Software',
+    row('DivumWX', esc(m.divumwx_version || '—')) +
+    row('WeeWX', esc(m.software_version || '—')) +
+    row('Python', esc(m.python_version || '—')) +
+    row('Operating system', esc(m.os_version || '—'), m.os_version) +
+    row('Server uptime', '<span data-up="server">—</span>') +
+    row('Dashboard language', esc(lang && window.DivumWXI18N ? DivumWXI18N.getLanguageName(lang) : (m.lang || '—'))));
+
+  box.innerHTML = location + station + software;
+  tickUptime();
+}
+
+function tickUptime(){
+  if (!uptimeBase) return;
+  const el = (Date.now() - uptimeBase.at) / 1000;
+  document.querySelectorAll('[data-up]').forEach(s => {
+    const base = s.dataset.up === 'station' ? uptimeBase.station : uptimeBase.server;
+    s.textContent = typeof base === 'number' ? uptime(base + el) : '—';
+  });
+}
+
+// ---------- globe ----------
+// Sub-solar point (NOAA's low-precision formulas, good to a fraction of a degree)
+function subsolar(date){
+  const jd = date.getTime() / 86400000 + 2440587.5, n = jd - 2451545.0;
+  const L = (280.460 + 0.9856474 * n) % 360, g = ((357.528 + 0.9856003 * n) % 360) * Math.PI / 180;
+  const lam = (L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g)) * Math.PI / 180, eps = (23.439 - 0.0000004 * n) * Math.PI / 180;
+  const dec = Math.asin(Math.sin(eps) * Math.sin(lam)) * 180 / Math.PI;
+  const ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)) * 180 / Math.PI;
+  const gmst = (280.46061837 + 360.98564736629 * n) % 360;
+  let lon = ra - gmst; lon = ((lon + 540) % 360) - 180;
+  return [lon, dec];
+}
+
+let globe = null;
+function drawGlobe(){
+  const host = document.getElementById('siGlobe');
+  if (!META || typeof META.latitude !== 'number'){ host.style.display = 'none'; return; }
+  const narrow = window.innerWidth <= 760;
+  const size = Math.max(150, Math.min(narrow ? Math.min(window.innerWidth - 24, 200) : window.innerHeight - 20, 320));
+  host.innerHTML = '';
+  host.style.width = size + 'px'; host.style.height = size + 'px';
+  const r = size / 2 - 4;
+  const proj = d3.geoOrthographic().scale(r).translate([size / 2, size / 2]).clipAngle(90).precision(0.4)
+    .rotate(globe && globe.rot ? globe.rot : [-META.longitude, -Math.max(-60, Math.min(60, META.latitude)) * 0.85, 0]);
+  const path = d3.geoPath(proj);
+  const svg = d3.select(host).append('svg').attr('width', size).attr('height', size)
+    .attr('role', 'img').attr('aria-label', META.station_location || 'Station location');
+  const defs = svg.append('defs');
+  const gr = defs.append('radialGradient').attr('id', 'siShade').attr('cx', '38%').attr('cy', '32%').attr('r', '75%');
+  gr.append('stop').attr('offset', '0%').attr('stop-color', '#fff').attr('stop-opacity', 0.18);
+  gr.append('stop').attr('offset', '100%').attr('stop-color', '#000').attr('stop-opacity', 0.18);
+
+  const g = svg.append('g');
+  const sphere = g.append('path').datum({ type: 'Sphere' }).attr('fill', 'var(--si-ocean)');
+  const grat = g.append('path').datum(d3.geoGraticule10()).attr('fill', 'none').attr('stroke', 'var(--si-grat)').attr('stroke-width', 0.6);
+  const land = g.append('path').attr('fill', 'var(--si-land)').attr('stroke', 'var(--si-land-edge)').attr('stroke-width', 0.5);
+  const twi = g.append('path').attr('fill', 'var(--si-night)').attr('opacity', 0.45);
+  const night = g.append('path').attr('fill', 'var(--si-night)');
+  const shade = g.append('path').datum({ type: 'Sphere' }).attr('fill', 'url(#siShade)').attr('pointer-events', 'none');
+  const rim = g.append('path').datum({ type: 'Sphere' }).attr('fill', 'none').attr('stroke', 'var(--si-rim)').attr('stroke-width', 1);
+  const mk = g.append('g');
+  mk.append('circle').attr('class', 'si-marker-ring').attr('r', 6);
+  mk.append('circle').attr('r', 4).attr('fill', 'var(--si-accent)').attr('stroke', '#fff').attr('stroke-width', 1.4);
+
+  const feature = WORLD ? topojson.feature(WORLD, WORLD.objects.countries) : null;
+  function redraw(){
+    const ss = subsolar(new Date()), anti = [ss[0] + 180, -ss[1]];
+    sphere.attr('d', path); grat.attr('d', path); shade.attr('d', path); rim.attr('d', path);
+    if (feature) land.datum(feature).attr('d', path);
+    night.datum(d3.geoCircle().center(anti).radius(90)()).attr('d', path);
+    twi.datum(d3.geoCircle().center(anti).radius(96)()).attr('d', path);
+    const p = [META.longitude, META.latitude];
+    const visible = d3.geoDistance(p, [-proj.rotate()[0], -proj.rotate()[1]]) < Math.PI / 2;
+    const xy = proj(p);
+    mk.attr('display', visible ? null : 'none').attr('transform', `translate(${xy[0]},${xy[1]})`);
+  }
+  // drag to turn the globe; double-click puts the station back in front
+  svg.call(d3.drag().on('drag', ev => {
+    const rot = proj.rotate(), k = 75 / r;
+    proj.rotate([rot[0] + ev.dx * k, Math.max(-90, Math.min(90, rot[1] - ev.dy * k)), rot[2]]);
+    globe.rot = proj.rotate(); redraw();
+  }));
+  svg.on('dblclick', () => { globe.rot = null; drawGlobe(); });
+  globe = { redraw, rot: globe && globe.rot };
+  redraw();
+}
+
+// ---------- start ----------
+function start(){
+  Promise.all([
+    getJSON('./jsondata/archive.json'),
+    fetch('./jsondata/countries-110m.json').then(r => r.ok ? r.json() : null).catch(() => null)
+  ]).then(([arch, world]) => {
+    META = (arch && arch.meta) || arch || {};
+    WORLD = world;
+    uptimeBase = { station: META.uptime_seconds, server: META.os_uptime, at: Date.now() };
+    renderTiles(); drawGlobe();
+  }).catch(e => {
+    document.getElementById('siWrap').innerHTML = `<div class="si-error">${esc(T('Could not load the site information:'))} ${esc(e.message)}</div>`;
+  });
+}
+const ready = window.DivumWXI18N && DivumWXI18N.ready ? DivumWXI18N.ready : Promise.resolve();
+ready.then(start, start);
+window.addEventListener('i18nready', () => { if (META) renderTiles(); });
+setInterval(tickUptime, 1000);
+setInterval(() => { if (globe) globe.redraw(); }, 60 * 1000);
+// uptime and the rest refresh with the archive (every 5 minutes is plenty)
+setInterval(() => getJSON('./jsondata/archive.json').then(a => {
+  META = (a && a.meta) || a || META;
+  uptimeBase = { station: META.uptime_seconds, server: META.os_uptime, at: Date.now() };
+  renderTiles();
+}).catch(() => {}), 5 * 60 * 1000);
+let rt = null;
+window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(drawGlobe, 150); });
+function syncTheme(){ document.documentElement.setAttribute('data-bs-theme', window.siIsDark() ? 'dark' : 'light'); }
+window.addEventListener('storage', e => { if (e.key === 'dashboardThemeMode') syncTheme(); });
+try {
+  if (window.parent !== window && parent.document.body)
+    new MutationObserver(syncTheme).observe(parent.document.body, { attributes: true, attributeFilter: ['class'] });
+} catch (e) {}
+})();
+</script>
+</body>
+</html>
