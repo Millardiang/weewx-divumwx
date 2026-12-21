@@ -41,7 +41,7 @@ for name, code in zip(parts[1::2], parts[2::2]):
 # The drawn instruments are loaded, in order, wherever the cards are
 bundle = read('cardsBundleNew.js')
 kinds = set(re.findall(r'DivumWXBrass\.(\w+)\(', bundle))
-check(kinds == {'clock', 'thermometer', 'piezoRain', 'tippingRain', 'piezoWind', 'solarArch'}, 'the cards use every brass instrument')
+check(kinds == {'clock', 'thermometer', 'piezoRain', 'tippingRain', 'piezoWind', 'solarDial'}, 'the cards use every brass instrument')
 metar = read('modalMetar.html')
 check(set(re.findall(r'\bB\.(\w+)\(', metar)) == {'thermometer', 'dial', 'compass'}, 'the METAR pop-up is drawn in brass')
 check(0 < metar.find('aneroidDial.js') < metar.find("loadScript('brassInstruments.js"), 'modalMetar.html: aneroidDial, then brassInstruments')

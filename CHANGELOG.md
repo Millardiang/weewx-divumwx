@@ -42,12 +42,13 @@
   `cardTippingRain`.
 
 ### Sun & Moon (was Solar Dial), METAR pop-up and Live Gauges in brass (brassInstruments.js 1.1.0)
-- `cardSolarDial` 2.0.0: the card's title is now Sun & Moon, as it is no
-  longer a dial. The card's id is unchanged, so saved card lists still
-  work. It shows an arched scene, as on a longcase clock. The sun
-  crosses the sky from sunrise (left) to sunset (right) by day; by night
-  the moon does, in its phase, while it is up. The hours are round the
-  arch, with the countdown below. The readouts beside it are unchanged.
+- `cardSolarDial` 2.1.0: the card's title is now Sun & Moon, and its
+  dial is brass and enamel: 24 hours with noon at the top, the sky's day,
+  twilight and night round it, the sun and the moon each on a pointer to
+  the hour, and the time to sunset (or sunrise) at the centre. Both are
+  always to be seen, even when both are down. (An arched design, tried
+  first, showed nothing then.) The readouts beside it are unchanged. The
+  card's id is unchanged, so saved card lists still work.
   New phrases "Sunset in" and "Sunrise in"; languages without them yet
   keep "Sun Set" and "Sun Rise".
 - `modalMetar.html` 1.2.0: a brass thermometer, hygrometer, wind dial and
@@ -75,15 +76,40 @@
   `wh68` in `battery_sensors` or `battery_names` still works.
 
 ### The Analemma card (was Geocentric)
-- `cardGeocentric` 2.0.0: the sky-path chart is gone. The analemma fills
-  the left of the card as it stands in the station's sky: where the sun is
-  at 12:00 standard time each day, on one scale both ways, so it has its
-  true shape and tilt, with the horizon, the altitude, the first of each
-  month and today's sun. The right shows the sun's passage: solar noon,
+- `cardGeocentric` 2.0.0: the sky-path chart is gone. The left of the
+  card is the Skyfield page's analemma, drawn the same way from the same
+  data (`sky.json`): the sun's bearing and altitude at local standard noon,
+  week by week, with today's sun marked, on the theme's own colours. Until
+  `sky.json` is written the card works the points out itself. The right
+  shows the sun's passage: solar noon,
   noon altitude (and the year's range), declination and its trend, the
   equation of time, day length and its change since yesterday, solar
   longitude, and the next equinox or solstice. The card's id is unchanged,
   so saved card lists still work; it still opens the Live Meeus page.
+
+### Every language up to date
+- All 32 language files have every phrase: the Sun & Moon and Analemma
+  cards' new ones, "Rain today", "Rain per hour" and "found in the live
+  data" (missing from every language), and the Solar Energy Flow labels
+  (PV Solar, Essential, From Grid and the rest), which only Bulgarian had
+  translated. `tests/test_languages.py` checks that none is missing.
+
+### Sun & Moon: a countdown to the next event
+- The centre of the Sun & Moon dial counts down, second by second (h:mm:ss),
+  to whichever comes next of sunset, sunrise, moonset and moonrise, and
+  moves on to the following one as each passes (`cardSolarDial.js` 2.2.0).
+  New phrases "Moonset in" and "Moonrise in", in every language.
+
+### Round instruments all one size
+- The Wind, Barometer (aneroid), Pyranometer, UV Meter and Hygrometer dials
+  are 167px across, as the Sun & Moon dial (were 148px).
+
+### A sweep seconds hand on the clock
+- `brassInstruments.js` 1.2.0: the Station Time card's clock has a long red
+  sweep seconds hand on the main face, moving smoothly, in place of the
+  small seconds dial at six o'clock, which was hard to read; the 6 is back
+  on the face. Where the browser is asked for less motion it ticks once a
+  second instead.
 
 ### Tidied
 - The old copies of `index.html` and `divumwf.html` in the top folder are

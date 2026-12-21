@@ -1,6 +1,11 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 2.1.0
+# cardsBundleNew.js version 2.3.0
+#  2.3.0: cardSolarDial.js 2.2.0: the Sun & Moon card counts down to the next
+#         sunset, sunrise, moonset or moonrise, second by second.
+#  2.2.1: the wind, barometer, pyranometer, UV and hygrometer dials are the
+#         same size as the Sun & Moon dial.
+#  2.2.0: cardSolarDial.js 2.1.0: the Sun & Moon card is a 24-hour dial.
 #  2.1.0: cardGeocentric.js 2.0.0: the Geocentric card is now the Analemma card.
 #  2.0.3: cardEcowittBatteries.js 1.3.2: the WS68 is shown as the WS68.
 #  2.0.2: cardWebcam.js 1.3.0: a daylight webcam is live from first light to
@@ -3776,7 +3781,8 @@ try {
 try {
 /*
 ##############################################################################################
-# cardWindInstrument.js version 1.0.3
+# cardWindInstrument.js version 1.0.4
+#  1.0.4: the dial is the same size as the Sun & Moon card's (167px across).
 #  1.0.3: back to 1.0.1's cups: the rounded back leads, the straight lip trails.
 #  1.0.2: the cups' straight lip leads the turn (wrong way round).
 #  1.0.1: the cups drawn as seen from above, a half disc with a straight lip.
@@ -3879,10 +3885,10 @@ try {
   divider.style.cssText = 'position:absolute;left:60%;top:6px;bottom:6px;width:1px;background:var(--bs-border-color);pointer-events:none;';
   mount.appendChild(divider);
   var leftPane = document.createElement('div');
-  leftPane.style.cssText = 'flex:0 0 60%;width:60%;height:175px;box-sizing:border-box;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:4px;';
+  leftPane.style.cssText = 'flex:0 0 60%;width:60%;height:175px;box-sizing:border-box;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:0;';
   contentWrap.appendChild(leftPane);
   var svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svgEl.setAttribute('width', '148'); svgEl.setAttribute('height', '148');
+  svgEl.setAttribute('width', '169.3'); svgEl.setAttribute('height', '169.3');   // 167px across, as the Sun & Moon dial
   svgEl.setAttribute('viewBox', '0 0 600 600');
   svgEl.setAttribute('role', 'img');
   svgEl.style.display = 'block';
@@ -4524,7 +4530,8 @@ try {
 try {
 /*
 ##############################################################################################
-# cardAneroid.js version 1.0.1
+# cardAneroid.js version 1.0.2
+#  1.0.2: the dial is the same size as the Sun & Moon card's (167px across).
 #  1.0.1: the dial is smaller (148px across, was about 167px) and has no
 #         maker's name.
 #  Aneroid Barometer: an alternative to the Barometer card, with the aneroid
@@ -4643,10 +4650,10 @@ try {
   divider.style.cssText = 'position:absolute;left:60%;top:6px;bottom:6px;width:1px;background:var(--bs-border-color);pointer-events:none;';
   mount.appendChild(divider);
   var leftPane = document.createElement('div');
-  leftPane.style.cssText = 'flex:0 0 60%;width:60%;height:175px;box-sizing:border-box;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:4px;';
+  leftPane.style.cssText = 'flex:0 0 60%;width:60%;height:175px;box-sizing:border-box;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:0;';
   contentWrap.appendChild(leftPane);
   var svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svgEl.setAttribute('width', '148'); svgEl.setAttribute('height', '148');
+  svgEl.setAttribute('width', '169.3'); svgEl.setAttribute('height', '169.3');   // 167px across, as the Sun & Moon dial
   svgEl.setAttribute('role', 'img');
   svgEl.style.display = 'block';
   leftPane.appendChild(svgEl);
@@ -5595,7 +5602,8 @@ try {
 try {
 /*
 ##############################################################################################
-# cardSunDials.js version 1.0.0
+# cardSunDials.js version 1.0.1
+#  1.0.1: the dial is the same size as the Sun & Moon card's (167px across).
 #  Pyranometer (solar radiation) and UV Meter (UV index): the Solar Radiation
 #  and UV Index cards as instrument dials, in the style of the Aneroid
 #  Barometer and Hygrometer cards (brass bezel, enamel face, blued-steel
@@ -5729,10 +5737,10 @@ try {
     divider.style.cssText = 'position:absolute;left:60%;top:6px;bottom:6px;width:1px;background:var(--bs-border-color);pointer-events:none;';
     mount.appendChild(divider);
     var leftPane = document.createElement('div');
-    leftPane.style.cssText = 'flex:0 0 60%;width:60%;height:175px;box-sizing:border-box;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:4px;';
+    leftPane.style.cssText = 'flex:0 0 60%;width:60%;height:175px;box-sizing:border-box;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:0;';
     contentWrap.appendChild(leftPane);
     var svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svgEl.setAttribute('width', '148'); svgEl.setAttribute('height', '148');
+    svgEl.setAttribute('width', '169.3'); svgEl.setAttribute('height', '169.3');   // 167px across, as the Sun & Moon dial
     svgEl.setAttribute('viewBox', '0 0 600 600');
     svgEl.setAttribute('role', 'img');
     svgEl.style.display = 'block';
@@ -5924,7 +5932,8 @@ try {
 try {
 /*
 ##############################################################################################
-# cardHygrometer.js version 1.0.0
+# cardHygrometer.js version 1.0.1
+#  1.0.1: the dial is the same size as the Sun & Moon card's (167px across).
 #  Hygrometer: the humidity as a traditional dial hygrometer, in the style of
 #  the Aneroid Barometer card (brass bezel, enamel face, blued-steel needle),
 #  engraved in English like the barometer. 0 to 100 % relative humidity, the
@@ -6005,10 +6014,10 @@ try {
   divider.style.cssText = 'position:absolute;left:60%;top:6px;bottom:6px;width:1px;background:var(--bs-border-color);pointer-events:none;';
   mount.appendChild(divider);
   var leftPane = document.createElement('div');
-  leftPane.style.cssText = 'flex:0 0 60%;width:60%;height:175px;box-sizing:border-box;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:4px;';
+  leftPane.style.cssText = 'flex:0 0 60%;width:60%;height:175px;box-sizing:border-box;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:0;';
   contentWrap.appendChild(leftPane);
   var svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svgEl.setAttribute('width', '148'); svgEl.setAttribute('height', '148');
+  svgEl.setAttribute('width', '169.3'); svgEl.setAttribute('height', '169.3');   // 167px across, as the Sun & Moon dial
   svgEl.setAttribute('viewBox', '0 0 600 600');
   svgEl.setAttribute('role', 'img');
   svgEl.style.display = 'block';
@@ -6702,9 +6711,12 @@ try {
 try {
 /*
 ##############################################################################################
-# cardSolarDial.js version 2.0.0
-#  2.0.0: an arched scene in brass and enamel (brassInstruments.js): the sun's
-#         way across the sky by day, the moon's by night. The card's title is now Sun & Moon.
+# cardSolarDial.js version 2.2.0
+#  2.2.0: the centre counts down, second by second, to the next of sunset,
+#         sunrise, moonset and moonrise.
+#  2.1.0: a 24-hour dial in brass and enamel, in place of the arch, which
+#         showed nothing while the sun and moon were both down.
+#  2.0.0: an arched scene in brass and enamel; the card's title is now Sun & Moon.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -6958,7 +6970,7 @@ try {
   mount.appendChild(cardLink);
 
   // Hours since the station's last midnight, running on past 24 (or below 0)
-  // with the moment, for the scale round the arch.
+  // with the moment, for the hours round the dial.
   function localHours(ts, now){
     var t = epochParts(now);
     return (+t.hour) + (+t.minute) / 60 + (ts - now) / 3600;
@@ -6968,12 +6980,19 @@ try {
     var t = DivumWXI18N.t(key), o = DivumWXI18N.t(older);
     return t === key && o !== older ? o : t;
   }
-  // When the moon's present time above the horizon began and ends, or null
-  // when it is down or that isn't known.
-  function moonUp(v, now){
-    var line = moonLine(v, now);
-    if (line) return line.up ? { lo: line.lo, hi: line.hi } : null;
-    return null;
+
+  // The next of sunset, sunrise, moonset and moonrise after now: [phrase,
+  // older phrase, epoch seconds], or null when none is known.
+  function nextEvent(v, now){
+    return [['Sunset in', 'Sun Set', v.sunSetTs], ['Sunrise in', 'Sun Rise', v.sunRiseTs],
+            ['Moonset in', 'Moonset', v.moonSetTs], ['Moonrise in', 'Moonrise', v.moonRiseTs]]
+      .filter(function(e){ return typeof e[2] === 'number' && e[2] > now; })
+      .sort(function(a, b){ return a[2] - b[2]; })[0] || null;
+  }
+  // h:mm:ss to go
+  function clockCount(sec){
+    sec = Math.max(0, Math.floor(sec));
+    return Math.floor(sec / 3600) + ':' + pad2(Math.floor(sec / 60) % 60) + ':' + pad2(sec % 60);
   }
 
   function renderCard(v){
@@ -6995,27 +7014,25 @@ try {
       el.style.display = 'block';
       leftPane.appendChild(el);
     }
+    // the hour of the day (station time) of each of today's moments
+    function hod(ts){ return typeof ts === 'number' ? ((localHours(ts, now) % 24) + 24) % 24 : null; }
+    var nowH = localHours(now, now), counted = typeof (isDay ? v.sunSetTs : v.sunRiseTs) === 'number';
+    var next = nextEvent(v, now);
+    var label = next ? countLabel(next[0], next[1]) : '';
+    var count = next ? clockCount(next[2] - now) : '\u2014';
+    shown = next ? next[0] : null;
+    // the moon where it stands from the sun (hour angles, degrees west):
+    // at the top when it is due south, as the sun at noon
+    var moonAt = (nowH + (v.hourMoon - v.hourSun) / 15 + 48) % 24;
     // in the far north or south the sun may not rise or set for weeks
-    var counted = typeof (isDay ? v.sunSetTs : v.sunRiseTs) === 'number';
-    var way = null, scene = { day: isDay, low: v.sunAlt < 4 && v.sunAlt > -6, at: null, from: null, to: null,
+    var scene = { now: nowH, moonAt: moonAt, up: isDay && !counted,
+      rise: hod(v.sunRiseTs), set: hod(v.sunSetTs), dawn: hod(v.civilTwilightBeginTs), dusk: hod(v.civilTwilightEndTs), noon: hod(v.sunTransitTs),
       moon: { lit: v.luminancePct / 100, waxing: /wax|first/i.test(v.moonPhaseName), tilt: v.moonTilt },
-      middle: [countLabel(isDay ? 'Sunset in' : 'Sunrise in', isDay ? 'Sun Set' : 'Sun Rise'), counted ? (days * 24 + hrs) + 'h ' + pad2(mins) + 'm' : '\u2014'] };
-    if (isDay){
-      if (counted && v.daylightSeconds > 0) way = { lo: v.sunSetTs - v.daylightSeconds, hi: v.sunSetTs };
-      else scene.at = 0.5;
-      scene.left = [T('Sunrise'), way ? epochToHHMM(way.lo, false) : '\u2014'];
-      scene.right = [T('Sunset'), way ? epochToHHMM(way.hi, false) : '\u2014'];
-    } else {
-      way = moonUp(v, now);                       // nothing crosses the sky while the moon is down
-      scene.left = [T('Moonrise'), epochToHHMM(way ? way.lo : v.moonRiseTs, false)];
-      scene.right = [T('Moonset'), epochToHHMM(way ? way.hi : v.moonSetTs, false)];
-    }
-    if (way){
-      scene.at = (now - way.lo) / (way.hi - way.lo);
-      scene.from = localHours(way.lo, now); scene.to = localHours(way.hi, now);
-    }
-    DivumWXBrass.solarArch(el, scene);
-    el.setAttribute('aria-label', scene.middle.join(' ') + ', ' + scene.left.join(' ') + ', ' + scene.right.join(' '));
+      label: label, count: count };
+    if (scene.rise === null || scene.set === null) scene.rise = scene.set = null;
+    if (scene.dawn === null || scene.dusk === null) scene.dawn = scene.dusk = null;
+    DivumWXBrass.solarDial(el, scene);
+    el.setAttribute('aria-label', label + ' ' + count);
 
     // ---- Right pane: 8 readouts as label/value chip rows ----
     var daylightHHMM = secondsToHHMM(v.daylightSeconds);
@@ -7082,6 +7099,16 @@ try {
       setStatus(false);
     });
   }
+  // the countdown at the centre, each second; when one event passes the
+  // card is drawn again for the next
+  var shown = null;
+  setInterval(function(){
+    if (!lastData) return;
+    var now = Date.now() / 1000, next = nextEvent(lastData, now);
+    if ((next ? next[0] : null) !== shown){ renderCard(lastData); return; }
+    var c = leftPane.querySelector('.b-count');
+    if (c && next) c.textContent = clockCount(next[2] - now);
+  }, 1000);
   refresh();
   setInterval(refresh, POLL_MS);
 })();
