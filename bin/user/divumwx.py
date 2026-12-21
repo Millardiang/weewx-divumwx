@@ -4383,7 +4383,7 @@ class DivumwxExtrasService(StdService):
 #
 ##############################################################################
 
-SKYFIELDLOOPDATA_VERSION = '0.4.0'
+SKYFIELDLOOPDATA_VERSION = '0.4.1'   # 0.4.1: almanac.sun.risings and .settings, as the moon's
 
 # Skyfield's seasons()/moon_phases() event codes (see the Skyfield almanac
 # module docs, and confirmed against weewx-skyfield's own SEASON_EVENTS/
@@ -6085,16 +6085,22 @@ class SkyfieldLoopData(StdService):
         # can't say when the moon came up or goes down. A window this wide
         # stays good between slow refreshes.
         moon_risings, moon_settings = [], []
+        # The same for the sun, for the Sun & Moon card's countdown to the
+        # next event: the sun's next_rising and next_setting are today's.
+        sun_risings, sun_settings = [], []
         try:
             w0 = sky.ts.from_datetime(datetime.datetime.fromtimestamp(sod_ts - 86400, datetime.timezone.utc))
             w1 = sky.ts.from_datetime(datetime.datetime.fromtimestamp(sod_ts + 2 * 86400, datetime.timezone.utc))
-            for find, out in ((skyfield.almanac.find_risings, moon_risings),
-                              (skyfield.almanac.find_settings, moon_settings)):
-                times, ok = find(observer, sky.moon, w0, w1)
+            for body, find, out in ((sky.moon, skyfield.almanac.find_risings, moon_risings),
+                                    (sky.moon, skyfield.almanac.find_settings, moon_settings),
+                                    (sky.sun, skyfield.almanac.find_risings, sun_risings),
+                                    (sky.sun, skyfield.almanac.find_settings, sun_settings)):
+                times, ok = find(observer, body, w0, w1)
                 out.extend(int(round(tm.utc_datetime().timestamp())) for tm, k in zip(times, ok) if k)
         except Exception as e:
             log.error("SkyfieldLoopData: moon rise/set window failed: %s" % e)
             moon_risings, moon_settings = [], []
+            sun_risings, sun_settings = [], []
         civil_rise_ts, civil_set_ts = rise_set_ts(sky.sun, horizon_degrees=-6.0)
         nautical_rise_ts, nautical_set_ts = rise_set_ts(sky.sun, horizon_degrees=-12.0)
         astro_rise_ts, astro_set_ts = rise_set_ts(sky.sun, horizon_degrees=-18.0)
@@ -6220,6 +6226,8 @@ class SkyfieldLoopData(StdService):
             'almanac.moon.next_setting.unix_epoch.raw': moon_set_ts,
             'almanac.moon.risings': moon_risings,
             'almanac.moon.settings': moon_settings,
+            'almanac.sun.risings': sun_risings,
+            'almanac.sun.settings': sun_settings,
             'almanac.sun.next_transit.unix_epoch.raw': sun_transit_ts,
             'almanac.moon.next_transit.unix_epoch.raw': moon_transit_ts,
             'almanac(horizon=-6).sun.next_rising.unix_epoch.raw': civil_rise_ts,

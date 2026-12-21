@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 2.3.0
+# cardsBundleNew.js version 2.3.1
+#  2.3.1: the Sun & Moon countdown finds the next event in the evening too.
 #  2.3.0: cardSolarDial.js 2.2.0: the Sun & Moon card counts down to the next
 #         sunset, sunrise, moonset or moonrise, second by second.
 #  2.2.1: the wind, barometer, pyranometer, UV and hygrometer dials are the
@@ -6713,7 +6714,9 @@ try {
 ##############################################################################################
 # cardSolarDial.js version 2.2.0
 #  2.2.0: the centre counts down, second by second, to the next of sunset,
-#         sunrise, moonset and moonrise.
+#         sunrise, moonset and moonrise: from almanac.json's sun and moon
+#         risings and settings (yesterday to tomorrow), as next_rising and
+#         next_setting are today's and have passed by the evening.
 #  2.1.0: a 24-hour dial in brass and enamel, in place of the arch, which
 #         showed nothing while the sun and moon were both down.
 #  2.0.0: an arched scene in brass and enamel; the card's title is now Sun & Moon.
@@ -6984,9 +6987,16 @@ try {
   // The next of sunset, sunrise, moonset and moonrise after now: [phrase,
   // older phrase, epoch seconds], or null when none is known.
   function nextEvent(v, now){
-    return [['Sunset in', 'Sun Set', v.sunSetTs], ['Sunrise in', 'Sun Rise', v.sunRiseTs],
-            ['Moonset in', 'Moonset', v.moonSetTs], ['Moonrise in', 'Moonrise', v.moonRiseTs]]
-      .filter(function(e){ return typeof e[2] === 'number' && e[2] > now; })
+    // the first time after now in a list, else today's time a day on (near
+    // enough for the sun, until SkyfieldLoopData writes the lists)
+    function after(list, today){
+      var t = (Array.isArray(list) ? list : []).filter(function(x){ return typeof x === 'number' && x > now; })[0];
+      if (t === undefined && typeof today === 'number') for (t = today; t <= now; t += 86400);
+      return t;
+    }
+    return [['Sunset in', 'Sun Set', after(v.sunSettings, v.sunSetTs)], ['Sunrise in', 'Sun Rise', after(v.sunRisings, v.sunRiseTs)],
+            ['Moonset in', 'Moonset', after(v.moonSettings, v.moonSetTs)], ['Moonrise in', 'Moonrise', after(v.moonRisings, v.moonRiseTs)]]
+      .filter(function(e){ return typeof e[2] === 'number'; })
       .sort(function(a, b){ return a[2] - b[2]; })[0] || null;
   }
   // h:mm:ss to go
@@ -7085,6 +7095,8 @@ try {
           moonSetTs: alm['almanac.moon.next_setting.unix_epoch.raw'],
           moonRisings: alm['almanac.moon.risings'],
           moonSettings: alm['almanac.moon.settings'],
+          sunRisings: alm['almanac.sun.risings'],
+          sunSettings: alm['almanac.sun.settings'],
           moonPhaseName: alm['almanac.moon.phase_name'] || '\u2014',
           moonTilt: num(alm['almanac.moon.parallactic_angle'], 0),
           luminancePct: num(alm['almanac.moon.phase'], 0),

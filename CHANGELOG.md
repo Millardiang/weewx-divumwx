@@ -99,6 +99,11 @@
   to whichever comes next of sunset, sunrise, moonset and moonrise, and
   moves on to the following one as each passes (`cardSolarDial.js` 2.2.0).
   New phrases "Moonset in" and "Moonrise in", in every language.
+- SkyfieldLoopData 0.4.1 writes `almanac.sun.risings` and
+  `almanac.sun.settings` (yesterday to tomorrow), as it does for the moon:
+  `next_rising` and `next_setting` are today's, so by the evening they have
+  all passed. Until WeeWX is restarted with it, the card takes tomorrow's
+  sun times as today's a day on.
 
 ### Round instruments all one size
 - The Wind, Barometer (aneroid), Pyranometer, UV Meter and Hygrometer dials
