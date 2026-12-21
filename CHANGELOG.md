@@ -99,6 +99,9 @@
   to whichever comes next of sunset, sunrise, moonset and moonrise, and
   moves on to the following one as each passes (`cardSolarDial.js` 2.2.0).
   New phrases "Moonset in" and "Moonrise in", in every language.
+- A wider centre on the dial (`brassInstruments.js` 1.3.2), with the sun and
+  moon riding a little further out to clear it. The words are fitted to it
+  by their measured width; a long label goes onto two lines.
 - SkyfieldLoopData 0.4.1 writes `almanac.sun.risings` and
   `almanac.sun.settings` (yesterday to tomorrow), as it does for the moon:
   `next_rising` and `next_setting` are today's, so by the evening they have

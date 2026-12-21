@@ -1,6 +1,8 @@
 /*
 ##############################################################################################
-# brassInstruments.js version 1.3.1
+# brassInstruments.js version 1.3.2
+#  1.3.2: a wider centre on the Sun & Moon dial, so its words have room; the
+#         sun and moon ride a little further out to clear it.
 #  1.3.1: the Sun & Moon dial's countdown can be updated in place (.b-count).
 #  1.3.0: the Sun & Moon card is a 24-hour dial (solarDial), in place of the
 #         arched scene, which showed nothing when the sun and moon were
@@ -375,18 +377,51 @@ function solarDial(svg, o){
   // the sun and the moon ride round, each with a pointer to the hours
   var ptr = function(a, fill, w, y){ return '<path transform="rotate(' + f(a) + ' 300 300)" d="M' + (300 - w) + ' 150L300 ' + y + 'L' + (300 + w) + ' 150Z" fill="' + fill + '"/>'; };
   if (o.moonAt != null){
-    var m = A(o.moonAt), mp = pol(141, m, 300, 300);
+    var m = A(o.moonAt), mp = pol(150, m, 300, 300);
     s += '<g filter="' + k.url('sh') + '">' + ptr(m, p.brass1, 5, 108) + moonDisc(mp[0], mp[1], 24, o.moon).replace('stroke-width="1.600"', 'stroke-width="4"') + '</g>';
   }
-  var u = A(o.now), up = pol(141, u, 300, 300);
-  s += '<g filter="' + k.url('sh') + '">' + ptr(u, k.url('st'), 6, 52) + sunRose(up[0], up[1], 47, k) + '</g>';
+  var u = A(o.now), up = pol(148, u, 300, 300);
+  s += '<g filter="' + k.url('sh') + '">' + ptr(u, k.url('st'), 6, 52) + sunRose(up[0], up[1], 40, k) + '</g>';
   // the countdown, on a boss at the centre; long names shrink to fit
   var c = String(o.count);
-  s += '<circle cx="300" cy="300" r="93" fill="' + k.url('bz') + '"/><circle cx="300" cy="300" r="84" fill="' + p.face0 + '" stroke="' + p.brass2 + '" stroke-width="1.500"/>' +
-    serif(g + text(300, 272, f(29 * Math.min(1, 10 / Math.max(1, o.label.length))), o.label, p.inkSoft, 'font-weight="600" class="b-label"') + text(300, 313, c.length > 7 ? 32 : 38, c, p.ink, 'font-weight="700" class="b-count" font-variant-numeric="tabular-nums"')) +
+  s += '<circle cx="300" cy="300" r="106" fill="' + k.url('bz') + '"/><circle cx="300" cy="300" r="98" fill="' + p.face0 + '" stroke="' + p.brass2 + '" stroke-width="1.500"/>' +
+    serif(g + text(300, 278, 30, o.label, p.inkSoft, 'font-weight="600" class="b-label"') + text(300, 326, 42, c, p.ink, 'font-weight="700" class="b-count" font-variant-numeric="tabular-nums"')) +
     '<path pointer-events="none" fill="' + k.url('gl') + '" d="M50 300A250 250 0 0 1 460 108Q280 180 50 300Z"/>';
   svg.innerHTML = s;
+  fitCentre(svg, o.label);
+  // again once the page's lettering has loaded, as it measures differently
+  if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(function(){ fitCentre(svg, o.label); });
 }
+// The centre's words fitted to the circle, by their measured width: a long
+// label goes onto two lines before it is made smaller.
+function fitCentre(svg, label){
+  var lab = q(svg, '.b-label'), cnt = q(svg, '.b-count'), W = 172;
+  if (!lab || !lab.isConnected || !lab.getComputedTextLength) return;
+  lab.textContent = label; lab.setAttribute('font-size', '30'); cnt.setAttribute('y', '326'); cnt.setAttribute('font-size', '42');
+  var shrink = function(el, w, size){ var n = el.getComputedTextLength(); if (n > w) el.setAttribute('font-size', f(size * w / n)); };
+  var words = lab.textContent.split(' ');
+  if (lab.getComputedTextLength() > W * 1.25 && words.length > 1){   // a slight shrink reads better than a break
+    // the break that leaves the two lines nearest equal
+    var best = 1, diff = 1e9;
+    for (var b = 1; b < words.length; b++){
+      var d = Math.abs(words.slice(0, b).join(' ').length - words.slice(b).join(' ').length);
+      if (d < diff){ diff = d; best = b; }
+    }
+    var lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')];
+    lab.textContent = '';
+    lines.forEach(function(t, n){
+      var sp = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+      sp.setAttribute('x', '300'); sp.setAttribute('y', n ? '284' : '254'); sp.textContent = t;
+      lab.appendChild(sp);
+    });
+    lab.setAttribute('font-size', '27');
+    var widest = Math.max.apply(null, [].map.call(lab.childNodes, function(sp){ return sp.getComputedTextLength(); }));
+    if (widest > W) lab.setAttribute('font-size', f(27 * W / widest));
+    cnt.setAttribute('y', '332');
+  } else shrink(lab, W, 30);
+  shrink(cnt, 178, 42);
+}
+
 
 window.DivumWXBrass = { clock: clock, thermometer: thermometer, piezoRain: piezoRain, tippingRain: tippingRain, piezoWind: piezoWind, dial: dial, compass: compass, solarDial: solarDial };
 })();
