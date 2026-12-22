@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """
 build_update.py -- build a DivumWX update package.
 

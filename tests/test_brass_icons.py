@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """DivumWX Brass and Enamel icons, and the rule for them: animated icons only
 where the reading is live, still ones everywhere else.
 

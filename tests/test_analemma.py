@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """The Analemma card's sun: noon heights, east and west, and its readouts.
 Runs the card's own code in Node; skipped where Node isn't installed."""
 import json, os, re, shutil, subprocess, sys

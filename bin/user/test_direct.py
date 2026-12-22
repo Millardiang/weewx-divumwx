@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 import json, os, sys, tempfile, time, threading, http.server, socketserver, logging
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'stubs'))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'bin', 'user'))

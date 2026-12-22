@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """Soil card channels: the installer asks for them once (offering the channels
 in loop.json), and what it records gives archive.json one sensor per channel,
 so the card shows a number for each in its title bar.

@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """Cloud history: METAR visibility and cloud base saved with each archive record.
 
 Needs WeeWX (divumwx.py imports it):  python3 tests/test_cloud_history.py

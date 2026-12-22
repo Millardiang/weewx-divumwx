@@ -1,3 +1,7 @@
+/*
+#  Copyright (C) 2026 Ian Millard
+#  GPLv3: see the LICENSE file
+*/
 /* astro-nav.js -- shared by every page in the astronomy section that
    lives one directory below the main DivumWX site root (currently
    Skyfield and Celestial). Copied once by each skin's own

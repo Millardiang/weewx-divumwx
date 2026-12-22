@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """Festival greetings: [DivumWXCards] festivals switches the alert bar's
 greetings on, off, or to a list (divumwx_cards.py, published as archive.json
 meta.festivals), and the installer writes festivals = on, with its comment,

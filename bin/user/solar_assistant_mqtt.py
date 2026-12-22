@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """
 Solar Assistant MQTT Service - v4.5
 Uses ACTUAL topic names from your Solar Assistant installation

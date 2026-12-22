@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """
 divumwx_onthisday.py -- the figures behind DivumWX-3's On This Day page.
 

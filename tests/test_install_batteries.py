@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """The installer finds Ecowitt sensor batteries for the Sensor Batteries card,
 including WH51s sent as soilMoistBatt<n>s / soilMoistBatt<n>.
 

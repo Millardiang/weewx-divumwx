@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """wind_scatter_json(): charts.json "windDirScatter" / "windSpeedScatter".
 Run: python3 tests/test_wind_scatter.py"""
 import json, os, sys

@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """Weather fact cards (cardFacts.js): fourteen cards in index.html, each with
 its Brass and Enamel icon, every fact and label in every language file, and the
 dashboard's fillLastRow showing them to fill the last row.

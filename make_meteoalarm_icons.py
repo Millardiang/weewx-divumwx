@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """Build divumwx/img/meteoalarm/meteoalarm_<symbol>_<level>.svg: a black symbol in a
 triangle filled with the warning level's colour, with a black border.
 meteoalarm_<symbol>.svg (no level) is written as the yellow version.

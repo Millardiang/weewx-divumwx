@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """Ecowitt WittCam HP10: the installer question and the service that fetches
 the camera's picture (http://<ip>/capture) into the web folder for the
 webcam card. A fake HP10 runs on localhost over real HTTP.

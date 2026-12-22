@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """divumwx_visitors.py against a fake Cloudflare API.  python3 tests/test_visitors.py"""
 import json, os, re, sys, tempfile, threading, time, http.server, socketserver, logging
 from datetime import date, timedelta

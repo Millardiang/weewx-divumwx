@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """The Sun & Moon card counts down to the next sunset, sunrise, moonset or
 moonrise, also in the evening when almanac.json's next_rising and
 next_setting (today's) have all passed. Runs the card's own code in Node;

@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """The LibreWXR radar is removed: an upgrade from an install that had it
 loses the service registration, [DivumWXRadar], its bin/user files and the
 JSON files it wrote, and nothing else. The radar card is Windy only.

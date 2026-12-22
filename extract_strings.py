@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """
 Scans a JS card file for candidate user-facing strings to translate.
 

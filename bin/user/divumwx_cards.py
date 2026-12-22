@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """Search list extension exposing [DivumWXCards] to Cheetah templates.
 
 Kept as its own small module rather than added to the large divumwx.py,

@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """The installer sets up Boltek lightning only on a station with a Boltek.
 
 Needs WeeWX (install.py imports weecfg):  python3 tests/test_install_boltek.py

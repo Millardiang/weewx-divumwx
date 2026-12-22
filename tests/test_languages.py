@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """Every language file has every phrase the English one has."""
 import glob, os, sys
 import configobj

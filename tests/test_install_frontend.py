@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """The installer's dashboard copy keeps going past a file or folder it
 can't write, and lists what failed.
 

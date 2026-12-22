@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """A daylight webcam is live, and the timelapse records, from first light to
 last light: the sun less than 6 degrees below the horizon."""
 import ast, json, os, re, sys, tempfile, time

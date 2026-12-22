@@ -94,6 +94,16 @@
   (PV Solar, Essential, From Grid and the rest), which only Bulgarian had
   translated. `tests/test_languages.py` checks that none is missing.
 
+### Copyright and licence notices
+- Every DivumWX code file now says "Copyright (C) 2026 Ian Millard" and
+  "GPLv3: see the LICENSE file": 51 that had no notice (the installer, the
+  bin/user modules without one, the tests and their stubs, the tools, the
+  JSON templates, astro-nav.js and the "nothing to see here" pages).
+  Left without one: other people's libraries (js/d3.v3.min.js,
+  js/iopctrl.js, no longer used), the MeteoAlarm .geojson area files
+  (data, which can't hold a comment) and the empty index.html files that
+  stop folder listings.
+
 ### The weather icons page
 - `brassIcons.html` 1.0.0: every Brass and Enamel icon (108), animated, in
   ten groups (sky, rain, snow, thunder, fog, severe weather, moon phases,

@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """Wind sensors: the installer asks mechanical / piezo / both (on a first
 install with the rain question, once on an upgrade), and the answer decides
 the wind cards: Wind Instrument, Piezo Wind or both. Also the 4.0.0 swap of

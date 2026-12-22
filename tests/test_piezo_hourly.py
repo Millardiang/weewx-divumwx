@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """piezo_rain_hourly_json(): charts.json "piezoHourly" from the extras database.
 Run: python3 tests/test_piezo_hourly.py"""
 import json, os, sys

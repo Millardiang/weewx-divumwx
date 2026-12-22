@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """Sunshine duration: the sun's position and the sunshine threshold.
 
 Needs WeeWX (divumwx.py imports it):  python3 tests/test_sunshine.py

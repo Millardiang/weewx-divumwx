@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """weewx-DivumWX extension installer.
 
 Structured as a real WeeWX ExtensionInstaller (weecfg.extension).

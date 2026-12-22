@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """Tests for divumwx_boltek.py with NSD Bridge's NSDRealtime.json."""
 import json, os, sqlite3, sys, tempfile, threading, time, http.server, socketserver
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'stubs'))

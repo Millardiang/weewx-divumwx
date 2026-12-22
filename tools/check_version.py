@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Ian Millard
+# GPLv3: see the LICENSE file
+
 """
 Release check: every version label in the repo must agree with
 bin/user/divumwx_version.py (the single authoritative DivumWX version).
