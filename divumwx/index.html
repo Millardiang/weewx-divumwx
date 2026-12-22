@@ -2,6 +2,9 @@
 <!--
 ##############################################################################################
 # index.html version 4.0.0-alpha
+#  4.0.0: a click on a card opens its modal again: the cards that expanded
+#         across the grid (DivumWX-3) are gone, with Collapse all; the list
+#         of expanded cards kept in the browser is cleared.
 #  4.0.0: DivumWX Brass and Enamel: the arc gauge cards removed for the brass
 #         instruments; weather icons from brass/ (live/ animated, still/ not).
 #  3.2.0: dragged card order kept in the browser (Reset card order in the
@@ -20,7 +23,7 @@
 <script src="sharedData.js?v=1.1.0"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DivumWX Brass and Enamel</title>
-<link rel="stylesheet" href="header.css?v=1.2.0">
+<link rel="stylesheet" href="header.css?v=1.3.0">
 <script src="seasonalBackground.js?v=1.0.3"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -405,149 +408,6 @@ body.dark .chart-modal-iframe {
   .chart-modal-box { max-width: none; max-height: none; border-radius: 0; }
 }
 
-/* ---- Expanding cards (experiment: the Temperature card) ----
-   A card whose link has data-open="expand" doesn't open the modal: it is
-   moved into a full-width row of the grid and shown at --card-expand-scale
-   times its size (scaled as a whole, so it keeps its proportions), with
-   its chart (the link's data-expand-url: the charts page in compact mode)
-   beside it. Card and chart share one title bar and one background, so
-   they read as a single card. Cards after it fill the gap it leaves in its
-   row (grid-auto-flow: dense). */
-:root {
-  --card-expand-scale: 1.5;
-  --card-expand-bar: calc(20px * var(--card-expand-scale));
-  --card-expand-height: calc(var(--card-height) * var(--card-expand-scale));
-}
-.wrapper.has-expanded { grid-auto-flow: row dense; }
-/* keeps an open card's place among the closed cards */
-.card-expand-slot { display: none !important; }
-.card-expand-row {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: flex-start;
-  position: relative;
-  box-sizing: border-box;
-  height: var(--card-expand-height);
-  border-radius: 5px;
-  background: var(--light-card);
-  border-top: var(--card-expand-bar) solid var(--dark-bg);
-  animation: cardExpandIn .25s ease-out;
-  scroll-margin-top: 12px;
-}
-body.dark .card-expand-row { background: var(--card-bg); }
-/* the line under the title bar, right across, as on a card */
-.card-expand-row::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 0; right: 0;
-  height: 1px;
-  background: var(--bs-border-color);
-  pointer-events: none;
-  z-index: 1;
-}
-/* one outline round card and chart together, as a card's own */
-.card-expand-row::after {
-  content: '';
-  position: absolute;
-  top: calc(-1 * var(--card-expand-bar));
-  left: 0; right: 0; bottom: 0;
-  border: 1px solid var(--card-outline-color);
-  border-radius: 5px;
-  pointer-events: none;
-}
-@keyframes cardExpandIn { from { opacity: .4; transform: scaleY(.97); } to { opacity: 1; transform: none; } }
-.card-expand-left {
-  flex: 0 0 calc(var(--card-width) * var(--card-expand-scale));
-  height: var(--card-expand-height);
-  margin-top: calc(-1 * var(--card-expand-bar));
-}
-.card-expand-left .card {
-  cursor: zoom-out;
-  transform: scale(var(--card-expand-scale));
-  transform-origin: top left;
-  border-radius: 0;
-  box-shadow: none;
-}
-/* no line where the card ends and the chart begins */
-.card-expand-left .card::before,
-.card-expand-left .card::after { display: none; }
-.card-expand-panel {
-  flex: 1 1 auto;
-  min-width: 0;
-  align-self: stretch;
-  margin-top: calc(-1 * var(--card-expand-bar));
-  display: flex;
-  flex-direction: column;
-}
-.card-expand-head {
-  height: var(--card-expand-bar);
-  flex: 0 0 var(--card-expand-bar);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 0 calc(4px * var(--card-expand-scale)) 0 calc(14px * var(--card-expand-scale));
-  font-size: calc(9px * var(--card-expand-scale));
-  font-weight: 600;
-  color: var(--bs-body-color);
-  white-space: nowrap;
-}
-.card-expand-close {
-  border: 0;
-  background: transparent;
-  color: var(--bs-body-color);
-  font-size: calc(15px * var(--card-expand-scale));
-  line-height: 1;
-  width: calc(22px * var(--card-expand-scale));
-  height: calc(18px * var(--card-expand-scale));
-  padding: 0;
-  cursor: pointer;
-  border-radius: 4px;
-}
-.card-expand-close:hover, .card-expand-close:focus-visible { background: rgba(127,127,127,.25); outline: none; }
-.card-expand-iframe {
-  display: block;
-  /* match the charts page's colour scheme, or the browser paints an opaque
-     backdrop behind the (see-through) page */
-  color-scheme: light;
-  width: 100%;
-  flex: 1 1 auto;
-  height: calc(var(--card-expand-height) - var(--card-expand-bar));
-  border: 0;
-  background: transparent;
-}
-body.dark .card-expand-iframe { color-scheme: dark; }
-/* Strip (data-expand-mode="strip", the Windy card): the card itself is
-   stretched right across the grid, at the expanded rows' height, under the
-   same title bar; the card is told (a divumwx:cardexpand event) so it can
-   lay itself out for it. */
-.card-strip-row { flex-direction: column; align-items: stretch; }
-.card-strip-row .card-expand-head { margin-top: calc(-1 * var(--card-expand-bar)); }
-.card-strip-row > .card {
-  width: 100%;
-  max-width: none;
-  height: calc(var(--card-expand-height) - var(--card-expand-bar));
-  flex: 1 1 auto;
-  margin: 0;
-  border-radius: 0 0 5px 5px;
-  border-top: 0;          /* the row's title bar stands in for the card's */
-  border-bottom: 0;
-  box-shadow: none;
-  cursor: auto;
-  overflow: hidden;
-}
-.card-strip-row > .card::before,
-.card-strip-row > .card::after { display: none; }
-@media (max-width: 660px) {
-  :root { --card-expand-scale: 1; }
-  .card-strip-row > .card { height: 300px; flex: none; }
-  .card-expand-row { flex-direction: column; height: auto; overflow: visible; }
-  .card-expand-left { flex: none; width: 100%; height: auto; }
-  .card-expand-left .card { transform: none; }
-  .card-expand-panel { width: 100%; margin-top: 0; }
-  .card-expand-head { background: var(--dark-bg); }
-  .card-expand-iframe { flex: none; height: 300px; }
-}
 .card-not-enabled {
   display: none !important;
 }
@@ -562,8 +422,7 @@ body.dark .card-expand-iframe { color-scheme: dark; }
 }
 /* Minimal mode (the navbar's "Minimal" switch): the cards whose picture is
    their content (forecast, sky, maps, webcams, the power flow, batteries)
-   and the Moon phase (the Solar Dial gives the Sun and Moon) are hidden, open
-   (expanded) or not; the rest show their main value large
+   and the Moon phase (the Solar Dial gives the Sun and Moon) are hidden; the rest show their main value large
    in place of their graphic (minimalHero.js in cardsBundleNew.js). */
 body.minimal-mode .wrapper > [data-card-id="cardForecast"],
 body.minimal-mode .wrapper > [data-card-id="cardEarthDaylight"],
@@ -915,7 +774,7 @@ function chartModalClose_() {
 window.addEventListener('message', (e) => {
   if (!e.data || e.data.type !== 'chartModalContentHeight') return;
   if (!chartModalOverlay.classList.contains('open')) return;
-  // only the modal's own page sizes the modal (not an expanded card's)
+  // only the modal's own page sizes the modal
   if (e.source !== chartModalIframe.contentWindow) return;
   const headerEl = chartModalBox.querySelector('.chart-modal-header');
   const headerH = headerEl ? headerEl.offsetHeight : 0;
@@ -941,150 +800,8 @@ window.addEventListener('message', (e) => {
   }
 });
 
-// ==== EXPANDING CARDS (experiment: the Temperature card) ====
-// A card link with data-open="expand" expands its card across the grid,
-// with its chart beside it (data-expand-url; the modal's page otherwise).
-// Any number can be open. They stay open -- across page reloads too, kept
-// in this browser -- until closed: by clicking the card again, its x, or
-// Escape (the most recently opened one). Open rows always come first in the
-// grid, together, in the order they were opened, with the closed cards after
-// them; a hidden slot keeps each card's place among the closed cards, and it
-// goes back there when closed.
-const CARD_EXPAND_KEY = 'divumwxExpandedCards';
-const cardsExpanded = new Map();   // card id -> { card, row, slot, iframe, link, draggable }
-
-function cardExpandSave() {
-  try { localStorage.setItem(CARD_EXPAND_KEY, JSON.stringify([...cardsExpanded.keys()])); } catch (err) {}
-  cardExpandSyncMenu();
-}
-// The navbar's "Collapse all" shows while any card is expanded.
-function cardExpandSyncMenu() {
-  const b = document.getElementById('collapseCardsBtn');
-  if (b) b.hidden = !cardsExpanded.size;
-}
-function cardExpandCloseAll() {
-  [...cardsExpanded.keys()].forEach(id => cardExpandClose(id));
-}
-document.addEventListener('click', (e) => {
-  if (!e.target.closest('#collapseCardsBtn')) return;
-  e.preventDefault();
-  cardExpandCloseAll();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-});
-// the navbar is loaded after this script: sync it once it is in place
-(function () {
-  if (document.getElementById('collapseCardsBtn')) return cardExpandSyncMenu();
-  const mo = new MutationObserver(() => {
-    if (document.getElementById('collapseCardsBtn')) { mo.disconnect(); cardExpandSyncMenu(); }
-  });
-  mo.observe(document.documentElement, { childList: true, subtree: true });
-})();
-function cardExpandSaved() {
-  try { const v = JSON.parse(localStorage.getItem(CARD_EXPAND_KEY) || '[]'); return Array.isArray(v) ? v : []; }
-  catch (err) { return []; }
-}
-
-function cardExpandOpen(link, opts) {
-  opts = opts || {};
-  const card = link.closest('.card');
-  const wrap = card && card.parentNode;
-  if (!card || !wrap || !wrap.classList.contains('wrapper')) return false;
-  const id = card.dataset.cardId || card.id;
-  if (cardsExpanded.has(id)) {
-    // a strip (the Windy map) opens its modal on a further click; its row's
-    // x, Escape or "Collapse all" put it back
-    if (cardsExpanded.get(id).strip) return false;
-    cardExpandClose(id); return true;
-  }
-
-  const rawUrl = link.getAttribute('data-expand-url') || link.getAttribute('href');
-  // data-expand-title-key: the row shows something other than the modal
-  // (the Direction card's wind rose), so it gets its own title
-  const tKey = link.getAttribute('data-expand-title-key');
-  const title = (tKey ? (window.DivumWXI18N ? DivumWXI18N.t(tKey) : tKey) : '') || link.getAttribute('data-title') || link.getAttribute('data-modal') || '';
-  const strip = link.getAttribute('data-expand-mode') === 'strip';
-  const row = document.createElement('section');
-  row.className = 'card-expand-row' + (strip ? ' card-strip-row' : '');
-  row.dataset.cardId = id;
-  row.setAttribute('aria-label', title);
-  if (opts.restore) row.style.animation = 'none';
-  const left = document.createElement('div');
-  left.className = 'card-expand-left';
-  const panel = document.createElement('div');
-  panel.className = 'card-expand-panel';
-  const head = document.createElement('div');
-  head.className = 'card-expand-head';
-  const headTitle = document.createElement('span');
-  headTitle.textContent = title;
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'card-expand-close';
-  closeBtn.innerHTML = '&times;';
-  closeBtn.setAttribute('aria-label', (window.DivumWXI18N ? DivumWXI18N.t('Close') : 'Close'));
-  closeBtn.addEventListener('click', () => cardExpandClose(id));
-  head.append(headTitle, closeBtn);
-  let iframe = null;
-  if (!strip) {
-    iframe = document.createElement('iframe');
-    iframe.className = 'card-expand-iframe';
-    iframe.setAttribute('allowtransparency', 'true');
-    iframe.title = title;
-    iframe.src = rawUrl + (rawUrl.indexOf('?') > -1 ? '&' : '?') + '_=' + Date.now();
-    panel.append(head, iframe);
-  }
-
-  // the card's place is kept by a slot; the row goes after the other open
-  // rows, at the top of the grid; the card moves into it
-  const slot = document.createElement('span');
-  slot.className = 'card-expand-slot';
-  slot.dataset.cardId = id;
-  slot.hidden = true;
-  card.replaceWith(slot);
-  const openRows = wrap.querySelectorAll(':scope > .card-expand-row');
-  const lastRow = openRows.length ? openRows[openRows.length - 1] : null;
-  if (lastRow) lastRow.after(row);
-  else wrap.insertBefore(row, wrap.querySelector(':scope > .card, :scope > .card-expand-slot'));
-  if (strip) row.append(head, card);
-  else { left.appendChild(card); row.append(left, panel); }
-  wrap.classList.add('has-expanded');
-  const draggable = card.getAttribute('draggable');
-  card.setAttribute('draggable', 'false');
-  link.setAttribute('aria-expanded', 'true');
-  cardHoverTip.classList.remove('visible');
-  cardsExpanded.delete(id);
-  cardsExpanded.set(id, { card, row, slot, iframe, link, draggable, strip });
-  cardExpandSave();
-  if (strip) card.dispatchEvent(new CustomEvent('divumwx:cardexpand', { detail: { open: true, mode: 'strip' } }));
-  if (!opts.restore) requestAnimationFrame(() => row.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
-  return true;
-}
-
-function cardExpandClose(id) {
-  const x = cardsExpanded.get(id);
-  if (!x) return;
-  // the card goes back to its place among the closed cards
-  if (x.slot && x.slot.parentNode) { x.slot.replaceWith(x.card); x.row.remove(); }
-  else x.row.replaceWith(x.card);
-  // fixed cards (the clock) stay undraggable
-  if (x.draggable == null) x.card.removeAttribute('draggable'); else x.card.setAttribute('draggable', x.draggable);
-  x.link.setAttribute('aria-expanded', 'false');
-  if (x.strip) x.card.dispatchEvent(new CustomEvent('divumwx:cardexpand', { detail: { open: false, mode: 'strip' } }));
-  cardsExpanded.delete(id);
-  cardExpandSave();
-  if (!cardsExpanded.size) document.querySelector('.wrapper').classList.remove('has-expanded');
-  if (typeof x.link.focus === 'function') x.link.focus({ preventScroll: true });
-}
-
-// Reopen the cards that were expanded when the page was last open, once
-// the cards have drawn themselves (cardsBundleNew.js).
-window.addEventListener('load', () => {
-  cardExpandSaved().forEach(id => {
-    const card = document.querySelector(`.wrapper > .card[data-card-id="${id}"]`);
-    if (!card || card.classList.contains('card-not-enabled') || card.classList.contains('card-public-hidden')) return;
-    const link = card.querySelector('a[data-open="expand"]');
-    if (link) cardExpandOpen(link, { restore: true });
-  });
-});
+// the cards once expanded across the grid were kept in the browser
+try { localStorage.removeItem('divumwxExpandedCards'); } catch (err) {}
 
 document.addEventListener('click', (e) => {
   const link = e.target.closest('a[data-type="iframe"]');
@@ -1092,7 +809,6 @@ document.addEventListener('click', (e) => {
   const url = link.getAttribute('href');
   if (!url || url === '#') return;
   e.preventDefault();
-  if (link.getAttribute('data-open') === 'expand' && cardExpandOpen(link)) return;
   chartModalOpen(link);
 });
 chartModalClose.addEventListener('click', chartModalClose_);
@@ -1102,7 +818,6 @@ chartModalOverlay.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (chartModalOverlay.classList.contains('open')) chartModalClose_();
-  else if (cardsExpanded.size) cardExpandClose([...cardsExpanded.keys()].pop());
 });
 
 // ==== DRAG & DROP CARDS ====
@@ -1188,8 +903,7 @@ function getDragAfterElement(container, x, y) {
 var CARD_ORDER_KEY = 'divumwxCardOrder';
 function cardOrderEntries() {
   return [...wrapper.children].filter(el => el.dataset.cardId && (
-    (el.classList.contains('card') && !el.classList.contains('fixed')) ||
-    el.classList.contains('card-expand-slot')));
+    el.classList.contains('card') && !el.classList.contains('fixed')));
 }
 const CARD_ORDER_DEFAULT = cardOrderEntries().map(el => el.dataset.cardId);
 function cardOrderSaved() {
@@ -1260,11 +974,7 @@ document.querySelectorAll('.card').forEach(card => {
     const lines = [];
     if (link) {
       const chartType = link.getAttribute('data-modal') || 'chart';
-      if (link.getAttribute('data-open') === 'expand') {
-        const tKey = link.getAttribute('data-expand-title-key');
-        const what = (tKey && window.DivumWXI18N ? DivumWXI18N.t(tKey) : tKey) || link.getAttribute('data-title') || chartType;
-        lines.push((link.getAttribute('aria-expanded') === 'true' ? 'Click to close ' : 'Click to expand ') + what);
-      } else lines.push(chartType === 'Timelapse'
+      lines.push(chartType === 'Timelapse'
         ? 'Click to view timelapse'
         : 'Click and release to open ' + chartType + ' charts');
     }
@@ -1346,7 +1056,7 @@ setInterval(fillLastRow, FACT_REDRAW_MS);
 // ==== CENTRE INCOMPLETE ROWS ====
 // A row with fewer cards than the grid has columns (usually the last one)
 // is centred as a group. The cards keep their grid places and are only
-// moved across with the CSS translate property, so dragging, expanding
+// moved across with the CSS translate property, so dragging
 // and the card order are unchanged (transform stays free for .dragging).
 function centreIncompleteRows() {
   fillLastRow();

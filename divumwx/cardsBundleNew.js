@@ -1,6 +1,8 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 2.3.1
+# cardsBundleNew.js version 2.4.0
+#  2.4.0: no card expands across the dashboard any more: a click opens the
+#         modal, as before DivumWX-3.
 #  2.3.1: the Sun & Moon countdown finds the next event in the evening too.
 #  2.3.0: cardSolarDial.js 2.2.0: the Sun & Moon card counts down to the next
 #         sunset, sunrise, moonset or moonrise, second by second.
@@ -1126,8 +1128,6 @@ try {
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1200px');
   cardLink.setAttribute('data-url', 'stationinfo.html?embed=1');
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'stationinfo.html?embed=1&compact=1');
   cardLink.style.position = 'absolute';
   cardLink.style.top = '-20px';
   cardLink.style.left = '0';
@@ -2475,10 +2475,6 @@ try {
   // scroll. A fixed height also capped it at that height.
   cardLink.setAttribute('data-modal-width', '1400px');
   cardLink.setAttribute('data-url', 'modalMetar.html');
-  // Expands on the dashboard into a row with the nearby METAR beside the
-  // station's own readings; other pages open modalMetar.html in the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'nearbymetar.html?embed=1&compact=1');
   cardLink.style.position = 'absolute';
   cardLink.style.top = '-20px';
   cardLink.style.left = '0';
@@ -2793,12 +2789,6 @@ try {
   cardLink.className = 'card-whole-link';
   cardLink.href = 'charts-d3.html?type=temperature&embed=1';
   cardLink.setAttribute('data-modal', 'Temperature');
-  // Experiment (DivumWX-3): on index.html the card expands across the grid
-  // with its chart beside it instead of opening the modal. Pages that
-  // don't handle data-open="expand" still open the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  // what the expanded card shows: the chart alone, without Records
-  cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=temperature&embed=1&compact=1');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Temperature Chart & Records');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1400px');
@@ -3237,15 +3227,12 @@ try {
     });
   }
 
-  // The whole card opens its charts: on the dashboard it expands into a row
-  // with the indoor temperature and humidity chart and Records; on other
-  // pages the same chart page opens in the modal.
+  // The whole card opens its charts (indoor temperature and humidity, and
+  // Records) in the modal.
   var cardLink = document.createElement('a');
   cardLink.className = 'card-whole-link';
   cardLink.href = 'charts-d3.html?type=indoor&embed=1';
   cardLink.setAttribute('data-modal', 'Indoor Temperature');
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=indoor&embed=1&compact=1');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Indoor Temperature Chart & Records');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1400px');
@@ -3489,10 +3476,6 @@ try {
   cardLink.setAttribute('data-modal-width', '1400px');
   cardLink.setAttribute('data-modal-height', '800px');
   cardLink.setAttribute('data-url', 'stationforecast.html');
-  // Expands on the dashboard into a row with Daily / Hourly / Meteogram
-  // buttons; other pages open the full forecast page in the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'stationforecast.html?embed=1&compact=1');
   cardLink.style.cssText = 'position:absolute;top:-20px;left:0;right:0;bottom:0;display:block;';
   mount.appendChild(cardLink);
 
@@ -3937,7 +3920,6 @@ try {
   var cardLink = document.createElement('a');
   cardLink.className = 'card-whole-link';
   cardLink.setAttribute('data-modal', 'Wind');
-  cardLink.setAttribute('data-open', 'expand');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1400px');
   cardLink.setAttribute('data-modal-height', '700px');
@@ -3949,13 +3931,6 @@ try {
     cardLink.href = 'charts-d3.html?type=' + chart + '&embed=1';
     cardLink.setAttribute('data-url', 'charts-d3.html?type=' + chart + '&embed=1');
     DivumWXI18N.applyAttr(cardLink, 'data-title', setN === 2 ? 'Mechanical Wind & Gust' : 'Wind & Gust Chart & Records');
-    if (setN === 1){
-      cardLink.setAttribute('data-expand-title-key', 'Wind Rose');
-      cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=windrose&embed=1&compact=1');
-    } else {
-      cardLink.removeAttribute('data-expand-title-key');
-      cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=wind2&embed=1&compact=1');
-    }
   }
 
   // ---- the dial ----
@@ -4341,7 +4316,6 @@ try {
   var cardLink = document.createElement('a');
   cardLink.className = 'card-whole-link';
   cardLink.setAttribute('data-modal', 'Wind');
-  cardLink.setAttribute('data-open', 'expand');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1400px');
   cardLink.setAttribute('data-modal-height', '700px');
@@ -4353,13 +4327,6 @@ try {
     cardLink.href = 'charts-d3.html?type=' + chart + '&embed=1';
     cardLink.setAttribute('data-url', 'charts-d3.html?type=' + chart + '&embed=1');
     DivumWXI18N.applyAttr(cardLink, 'data-title', setN === 2 ? 'Mechanical Wind & Gust' : 'Wind & Gust Chart & Records');
-    if (setN === 1){
-      cardLink.setAttribute('data-expand-title-key', 'Wind Rose');
-      cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=windrose&embed=1&compact=1');
-    } else {
-      cardLink.removeAttribute('data-expand-title-key');
-      cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=wind2&embed=1&compact=1');
-    }
   }
 
   // ---- the sensor ----
@@ -4704,8 +4671,6 @@ try {
   cardLink.href = 'charts-d3.html?type=barometer&embed=1';
   cardLink.setAttribute('data-modal', 'Barometer');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Barometer Chart & Records');
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=barometer&embed=1&compact=1');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1400px');
   cardLink.setAttribute('data-modal-height', '700px');
@@ -5053,10 +5018,6 @@ try {
   cardLink.href = 'charts-d3.html?type=piezo&embed=1';
   cardLink.setAttribute('data-modal', 'Precipitation');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Rain & Rain Rate Chart & Records');
-  // Expands on the dashboard into a row with its chart (DivumWX-3); other
-  // pages open the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=piezo&embed=1&compact=1');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1400px');
   cardLink.setAttribute('data-modal-height', '700px');
@@ -5422,10 +5383,6 @@ try {
   cardLink.href = 'charts-d3.html?type=rain&embed=1';
   cardLink.setAttribute('data-modal', 'Tipping Rain');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Rain & Rain Rate Chart & Records');
-  // Expands on the dashboard into a row with its chart (DivumWX-3); other
-  // pages open the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=rain&embed=1&compact=1');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1400px');
   cardLink.setAttribute('data-modal-height', '700px');
@@ -5774,8 +5731,6 @@ try {
     cardLink.href = 'charts-d3.html?type=solaruv&embed=1';
     cardLink.setAttribute('data-modal', 'Solar');
     DivumWXI18N.applyAttr(cardLink, 'data-title', 'Solar & UV Chart & Records');
-    cardLink.setAttribute('data-open', 'expand');
-    cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=solaruv&embed=1&compact=1');
     cardLink.setAttribute('data-type', 'iframe');
     cardLink.setAttribute('data-modal-width', '1400px');
     cardLink.setAttribute('data-modal-height', '700px');
@@ -6063,9 +6018,6 @@ try {
   cardLink.href = 'charts-d3.html?type=temperature&embed=1';
   cardLink.setAttribute('data-modal', 'Humidity');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Humidity & Temperature Chart & Records');
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=humidity&embed=1&compact=1');
-  cardLink.setAttribute('data-expand-title-key', 'Humidity');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1400px');
   cardLink.setAttribute('data-modal-height', '700px');
@@ -6478,9 +6430,6 @@ try {
   cardLink.href = 'modalDaylightMap.html';
   cardLink.setAttribute('data-modal', 'World Daylight Map');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'World Daylight Map');
-  // Expands on the dashboard into a row (DivumWX-3); other pages open the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'modalDaylightMap.html?compact=1');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1300px');
   cardLink.setAttribute('data-modal-height', '780px');
@@ -6957,9 +6906,6 @@ try {
   cardLink.href = 'modalCelestial.html';
   cardLink.setAttribute('data-modal', 'Celestial');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Celestial Data \u2013 Radio Aurora | Northern Lights - Meteor Showers - Moon Data');
-  // Expands on the dashboard into a row (DivumWX-3); other pages open the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'modalCelestial.html?compact=1&section=aurora');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1400px');
   cardLink.setAttribute('data-modal-height', '720px');
@@ -7260,9 +7206,6 @@ try {
   cardLink.href = 'modalMeeusLive.html';
   cardLink.setAttribute('data-modal', 'Geocentric Live Meeus Calculation');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Live Meeus Calculation');
-  // Expands on the dashboard into a row (DivumWX-3); other pages open the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'modalMeeusLive.html?compact=1');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1600px');
   cardLink.setAttribute('data-modal-height', '1400px');
@@ -7839,9 +7782,6 @@ try {
   cardLink.href = 'modalCelestial.html';
   cardLink.setAttribute('data-modal', 'Celestial');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Celestial Data \u2013 Radio Aurora | Northern Lights - Meteor Showers - Moon Data');
-  // Expands on the dashboard into a row (DivumWX-3); other pages open the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'modalCelestial.html?compact=1&section=moon');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1400px');
   cardLink.setAttribute('data-modal-height', '720px');
@@ -8137,9 +8077,6 @@ try {
   cardLink.href = 'charts-d3.html?type=lightning&embed=1';
   cardLink.setAttribute('data-modal', 'Lightning');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Lightning Chart & Records');
-  // Expands on the dashboard into a row (DivumWX-3); other pages open the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=lightning&embed=1&compact=1');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1400px');
   cardLink.setAttribute('data-modal-height', '700px');
@@ -8516,9 +8453,6 @@ try {
   cardLink.href = 'modalBoltekLightning.html';
   cardLink.setAttribute('data-modal', 'Boltek Lightning');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Boltek Lightning Chart & Records');
-  // Expands on the dashboard into a row (DivumWX-3); other pages open the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'modalBoltekLightning.html?compact=1');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1400px');
   cardLink.setAttribute('data-modal-height', '820px');
@@ -8945,9 +8879,6 @@ try {
   cardLink.href = 'charts-d3.html?type=pollen&embed=1';
   cardLink.setAttribute('data-modal', 'Pollen');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Pollen Chart & Records');
-  // Expands on the dashboard into a row (DivumWX-3); other pages open the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=pollen&embed=1&compact=1');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1400px');
   cardLink.setAttribute('data-modal-height', '700px');
@@ -9203,9 +9134,6 @@ try {
   cardLink.href = 'charts-d3.html?type=gases&embed=1';
   cardLink.setAttribute('data-modal', 'Greenhouse Gases');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Greenhouse Gases Chart & Records');
-  // Expands on the dashboard into a row (DivumWX-3); other pages open the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=gases&embed=1&compact=1');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1400px');
   cardLink.setAttribute('data-modal-height', '700px');
@@ -9744,9 +9672,6 @@ try {
   cardLink.href = 'charts-d3.html?type=airquality&embed=1';
   cardLink.setAttribute('data-modal', 'Air Quality');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Air Quality Chart & Records');
-  // Expands on the dashboard into a row (DivumWX-3); other pages open the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=airquality&embed=1&compact=1');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1400px');
   cardLink.setAttribute('data-modal-height', '700px');
@@ -10299,11 +10224,6 @@ try {
   cardLink.href = 'records.html';
   cardLink.setAttribute('data-modal', 'Vapour Pressure Deficit');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Records');
-  // Expands on the dashboard into a row (DivumWX-3); other pages open the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=vpd&embed=1&compact=1');
-  // the row shows its own chart, so it is titled for it
-  cardLink.setAttribute('data-expand-title-key', 'Vapour Pressure Deficit');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1400px');
   cardLink.setAttribute('data-modal-height', '700px');
@@ -10569,11 +10489,6 @@ try {
   cardLink.href = 'records.html';
   cardLink.setAttribute('data-modal', 'Evapotranspiration');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Records');
-  // Expands on the dashboard into a row (DivumWX-3); other pages open the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=et&embed=1&compact=1');
-  // the row shows its own chart, so it is titled for it
-  cardLink.setAttribute('data-expand-title-key', 'Evapotranspiration');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1400px');
   cardLink.setAttribute('data-modal-height', '700px');
@@ -10960,9 +10875,6 @@ try {
   cardLink.href = 'modalEarthquakeMap.html';
   cardLink.setAttribute('data-modal', 'Earthquakes');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Earthquake Map');
-  // Expands on the dashboard into a row (DivumWX-3); other pages open the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'modalEarthquakeMap.html?compact=1');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '900px');
   cardLink.setAttribute('data-modal-height', '620px');
@@ -11472,7 +11384,8 @@ try {
 try {
 /*
 ##############################################################################################
-# cardWindyRadar.js version 3.0.0
+# cardWindyRadar.js version 3.1.0
+#  3.1.0: no strip across the dashboard: a click opens the modal.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -11488,11 +11401,6 @@ try {
 // be read as the page loads (busy server, file being rewritten), the card
 // keeps trying until it can, and meanwhile uses the position it last read
 // in this browser.
-// On the dashboard (DivumWX-3) a click doesn't open the modal: the card
-// itself stretches into a strip right across the grid (index.html's
-// data-expand-mode="strip"), where the map is live -- it can be dragged,
-// zoomed and played again -- until the strip is closed (its x, Escape or
-// Collapse all). Other pages still open the modal.
 // 3.0.0: Windy only; the LibreWXR radar source (2.0.0-2.8.0) is removed.
 (function(){
   var ARCHIVE_JSON_URL = './jsondata/archive.json';
@@ -11627,7 +11535,6 @@ try {
   // it); the larger map is the interactive one. Frames are created per
   // load (see loadNow), so this starts empty.
   var frame = null;
-  var inStrip = false;
   function newFrame(){
     var f = document.createElement('iframe');
     f.title = 'Windy weather radar';
@@ -11691,8 +11598,6 @@ try {
   cardLink.setAttribute('data-modal-width', '1350px');
   cardLink.setAttribute('data-modal-height', '900px');
   cardLink.setAttribute('data-url', MODAL_URL);
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-mode', 'strip');
   cardLink.setAttribute('aria-label', 'Open the larger Windy map');
   cardLink.style.position = 'absolute';
   cardLink.style.top = '-20px';
@@ -11709,8 +11614,7 @@ try {
   // keeping the dashboard's drag hint. Falls back to the browser's own
   // tooltip on pages without #cardHoverTip.
   function cardTip(){
-    if (inStrip) return 'Click to open the larger Windy map.<br>The amber pin marks the weather station.';
-    return (document.querySelector('.wrapper') ? 'Click to stretch the Windy map across the dashboard.<br>' : 'Click to open the larger Windy map.<br>') +
+    return 'Click to open the larger Windy map.<br>' +
       'The amber pin marks the weather station.<br>' +
       'Click and hold to drag and drop cards into preferred position';
   }
@@ -11886,35 +11790,6 @@ try {
     });
   }
   attempt();
-
-  // ---- The strip (dashboard) ----
-  // index.html moves the card into a full-width row and tells it so; the
-  // card fills it (its own title bar gives way to the row's) and is
-  // reloaded at its new size (Windy centres on the station only for the
-  // size it loads at -- so also when the strip is resized). A click on the
-  // strip opens the larger, live map in the modal; the row's x, Escape or
-  // "Collapse all" put the card back.
-  var stripWidth = 0, resizeTimer = null;
-  mount.addEventListener('divumwx:cardexpand', function(e){
-    inStrip = !!(e.detail && e.detail.open);
-    titleBar.style.display = inStrip ? 'none' : 'flex';   // 'flex': '' would drop its row layout
-    cardLink.style.top = inStrip ? '0' : '-20px';
-    cardLink.title = hoverTip() ? '' : cardTip().replace(/<br>/g, '\n');
-    mount.style.height = inStrip ? '100%' : '';
-    body.style.height = inStrip ? '100%' : '175px';
-    body.style.flex = inStrip ? '1 1 auto' : '';
-    body.style.borderRadius = inStrip ? '0 0 5px 5px' : '5px';
-    hideTip();
-    stripWidth = body.clientWidth;
-    load();
-  });
-  if ('ResizeObserver' in window) {
-    new ResizeObserver(function(){
-      if (!inStrip || Math.abs(body.clientWidth - stripWidth) < 60) return;
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(function(){ stripWidth = body.clientWidth; load(); }, 500);
-    }).observe(body);
-  }
 
   window.addEventListener('i18nready', function(){
     titleLabel.textContent = DivumWXI18N.t('Windy Radar');
@@ -12239,10 +12114,6 @@ try {
   cardLink.href = 'charts-d3.html?type=solar&embed=1';
   cardLink.setAttribute('data-modal', 'Solar Energy');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Solar Energy Chart & Records');
-  // Expands on the dashboard into a row with its chart (DivumWX-3); other
-  // pages open the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=solar&embed=1&compact=1');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-url', 'charts-d3.html?type=solar&embed=1');
   cardLink.style.position = 'absolute';
@@ -12685,11 +12556,6 @@ try {
   cardLink.href = 'charts-d3.html?type=solar&embed=1';
   DivumWXI18N.applyAttr(cardLink, 'data-modal', 'Solar Power Flow');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Solar Power Flow Chart & Records');
-  // Expands on the dashboard into a row with its chart (DivumWX-3) -- the
-  // chart and Records only, as the card itself is the flow diagram; other
-  // pages open the modal.
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'charts-d3.html?type=solar&embed=1&compact=1&flow=0');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-url', 'charts-d3.html?type=solar&embed=1');
   cardLink.style.position = 'absolute';
@@ -13235,10 +13101,8 @@ try {
   function setLinks(){
     cardLink.href = chartUrl(false);
     cardLink.setAttribute('data-url', chartUrl(false));
-    cardLink.setAttribute('data-expand-url', chartUrl(true));
   }
   cardLink.setAttribute('data-modal', 'Soil');
-  cardLink.setAttribute('data-open', 'expand');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Soil Chart & Records');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1400px');
@@ -13641,8 +13505,6 @@ try {
   cardLink.href = 'batteries.html?embed=1';
   cardLink.setAttribute('data-modal', 'Sensor Batteries');
   DivumWXI18N.applyAttr(cardLink, 'data-title', 'Sensor Batteries');
-  cardLink.setAttribute('data-open', 'expand');
-  cardLink.setAttribute('data-expand-url', 'batteries.html?embed=1&compact=1');
   cardLink.setAttribute('data-type', 'iframe');
   cardLink.setAttribute('data-modal-width', '1100px');
   cardLink.setAttribute('data-modal-height', '600px');

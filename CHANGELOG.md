@@ -94,6 +94,16 @@
   (PV Solar, Essential, From Grid and the rest), which only Bulgarian had
   translated. `tests/test_languages.py` checks that none is missing.
 
+### A click opens the modal again
+- The cards no longer expand into a full-width row of the dashboard
+  (DivumWX-3): a click on any card opens its modal, as before. The Windy
+  card no longer stretches into a strip, and the menu's "Collapse all" is
+  gone. The list of expanded cards kept in the browser is cleared.
+  `index.html`, `navbar.html` 1.7.0, `header.css` 1.3.0, `cardsBundleNew.js`
+  2.4.0 (every card's `data-open="expand"` and `data-expand-*` removed;
+  `cardWindyRadar.js` 3.1.0), `debug.html` 1.0.3. The charts pages'
+  `compact=1` mode, made for the expanded rows, is left in place.
+
 ### Sun & Moon: a countdown to the next event
 - The centre of the Sun & Moon dial counts down, second by second (h:mm:ss),
   to whichever comes next of sunset, sunrise, moonset and moonrise, and

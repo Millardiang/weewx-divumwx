@@ -1,6 +1,8 @@
 /*
 ##############################################################################################
-# header.css version 1.2.0
+# header.css version 1.3.0
+#  1.3.0: no Collapse all button; its look, a button that reads as a nav
+#         link, kept for Reset card order (.site-nav-button).
 #  Shared header/nav styling for every page.
 #  Copyright © 2026 Ian Millard, Sean Balfour
 #  GPLv3
@@ -194,9 +196,8 @@ html[data-bs-theme="dark"] body.season-summer header, html[data-bs-theme="dark"]
   text-decoration: underline;
 }
 
-/* "Collapse all" (dashboard, while cards are expanded): a button that
-   reads as a nav link */
-.site-nav-collapse {
+/* Reset card order (dashboard only): a button that reads as a nav link */
+.site-nav-button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -205,9 +206,9 @@ html[data-bs-theme="dark"] body.season-summer header, html[data-bs-theme="dark"]
   padding: 0;
   cursor: pointer;
 }
-.site-nav-collapse[hidden] { display: none; }
-.site-nav-collapse svg { flex-shrink: 0; }
-.site-nav.site-nav--menu .site-nav-collapse { justify-content: center; }
+.site-nav-button[hidden] { display: none; }
+.site-nav-button svg { flex-shrink: 0; }
+.site-nav.site-nav--menu .site-nav-button { justify-content: center; }
 
 /* "Minimal" switch (dashboard only): values in place of the card graphics */
 .site-nav-minimal {

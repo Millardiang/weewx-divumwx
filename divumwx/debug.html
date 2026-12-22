@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# debug.html version 1.0.2
+# debug.html version 1.0.3
+#  1.0.3: no divumwxExpandedCards in the browser's storage list.
 #  1.0.2: wmo_icon_map.json renamed.
 #  Administrator's variable inspector: every value DivumWX reads, from every
 #  data file in jsondata/, plus the browser-side settings it keeps.
@@ -463,7 +464,7 @@
     });
     var known = ['dashboardUnitSystem', 'dashboardThemeMode', 'dashboardLanguage', 'theme', 'cardOrder',
       'boltekModalView', 'lightningModalView', 'solarModalView', 'divumwxMeeusView', 'divumwxDebug',
-      'divumwxExpandedCards', 'divumwxSoilChannel', 'divumwxForecastView', 'divumwxCelestialSection.*'];
+      'divumwxSoilChannel', 'divumwxForecastView', 'divumwxCelestialSection.*'];
     known.forEach(function (k) {
       // a name ending in .* stands for a family of keys (one per card)
       var set = /\.\*$/.test(k) ? keys.some(function (x) { return x.indexOf(k.slice(0, -1)) === 0; }) : keys.indexOf(k) >= 0;
