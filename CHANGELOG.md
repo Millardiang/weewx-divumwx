@@ -94,6 +94,18 @@
   (PV Solar, Essential, From Grid and the rest), which only Bulgarian had
   translated. `tests/test_languages.py` checks that none is missing.
 
+### The weather icons page
+- `brassIcons.html` 1.0.0: every Brass and Enamel icon (108), animated, in
+  ten groups (sky, rain, snow, thunder, fog, severe weather, moon phases,
+  wind, UV, instruments), each with its name, what it shows and, for the
+  weather icons, the forecast conditions it stands for (from
+  `wmo_icon_map.json`); icons that are the same drawing under more than
+  one name say so. A switch shows the still versions. The dashboard
+  footer's "Brass and Enamel Weather Icons" links to it, and so does
+  Icons in the menu (`navbar.html` 1.8.0, after Astronomy). The menu item
+  and the page title are in every language; the descriptions are in
+  English.
+
 ### A click opens the modal again
 - The cards no longer expand into a full-width row of the dashboard
   (DivumWX-3): a click on any card opens its modal, as before. The Windy

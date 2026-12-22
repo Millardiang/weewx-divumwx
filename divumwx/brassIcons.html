@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<!--
+##############################################################################################
+# brassIcons.html version 1.0.0
+#  Copyright (C) 2026 Ian Millard, Sean Balfour
+#  GPLv3
+#
+#  The Brass and Enamel weather icons: every icon in brass/live/ (animated,
+#  as the live cards show them), in groups, each with its name, what it
+#  shows and, for the weather icons, the forecast conditions it stands for
+#  (from jsondata/wmo_icon_map.json, as the forecasts use it). A switch
+#  shows the still versions (brass/still/), as forecasts and other non-live
+#  places use them. Linked from the dashboard footer's icon credit.
+##############################################################################################
+-->
+<html lang="en" data-bs-theme="light">
+<head>
+<meta charset="UTF-8">
+<script src="sharedData.js?v=1.1.0"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>DivumWX Weather Icons</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.8/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="header.css?v=1.3.0">
+<script src="seasonalBackground.js?v=1.0.3"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root,
+[data-bs-theme="light"]{
+  --bw-accent:#B45309;
+  --bw-radius-sm:10px;
+  --bw-shadow:0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -8px rgba(0,0,0,0.5);
+  --bs-body-bg:#EFECE2;
+  --bs-body-color:#1D2C4E;
+  --bs-secondary-color:#5C6672;
+  --bs-border-color:#C9CFD8;
+  --bs-card-bg:#FFFFFF;
+  --bs-font-sans-serif:'Lexend', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+[data-bs-theme="dark"]{
+  --bw-accent:#D3A94C;
+  --bs-body-bg:#0A0F22;
+  --bs-body-color:#E9E4D4;
+  --bs-secondary-color:#8B93B8;
+  --bs-border-color:#2A3358;
+  --bs-card-bg:#111834;
+}
+body.season-winter { --bs-card-bg:#e9f2ec; }
+[data-bs-theme="dark"] body.season-winter { --bs-card-bg:#24312a; }
+body.season-spring { --bs-card-bg:#eef7e3; }
+[data-bs-theme="dark"] body.season-spring { --bs-card-bg:#26301f; }
+body.season-summer { --bs-card-bg:#fff6d9; }
+[data-bs-theme="dark"] body.season-summer { --bs-card-bg:#332c16; }
+body.season-autumn { --bs-card-bg:#fbeee0; }
+[data-bs-theme="dark"] body.season-autumn { --bs-card-bg:#2c2118; }
+
+body{ font-family:var(--bs-font-sans-serif); padding-bottom:48px; transition:background-color .25s ease, color .25s ease; }
+.page-title{ font-size:32px; font-weight:700; margin:0 0 4px; }
+.page-intro{ color:var(--bs-secondary-color); font-size:14px; max-width:880px; margin:0 0 14px; line-height:1.5; }
+.ic-controls{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 18px; font-size:13px; }
+.ic-switch{ display:inline-flex; border:1px solid var(--bs-border-color); border-radius:8px; overflow:hidden; }
+.ic-switch button{ background:none; border:0; padding:6px 14px; color:var(--bs-body-color); font:inherit; cursor:pointer; }
+.ic-switch button[aria-pressed="true"]{ background:var(--bw-accent); color:#fff; }
+.ic-count{ color:var(--bs-secondary-color); }
+.ic-group{ background:var(--bs-card-bg); border-radius:var(--bw-radius-sm); box-shadow:var(--bw-shadow); padding:14px 16px 16px; margin:0 0 16px; }
+.ic-group h2{ font-size:18px; font-weight:700; margin:0 0 2px; }
+.ic-group .ic-note{ color:var(--bs-secondary-color); font-size:12.5px; margin:0 0 12px; }
+.ic-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:10px; }
+.ic-item{ display:grid; grid-template-columns:72px 1fr; gap:10px; align-items:start; padding:8px; border:1px solid var(--bs-border-color); border-radius:9px; min-width:0; }
+.ic-item img{ width:72px; height:72px; display:block; }
+.ic-name{ font-size:13.5px; font-weight:600; line-height:1.25; }
+.ic-file{ font-size:11px; color:var(--bs-secondary-color); font-family:ui-monospace, 'IBM Plex Mono', monospace; word-break:break-all; }
+.ic-desc{ font-size:12.5px; line-height:1.4; margin-top:3px; }
+.ic-used{ font-size:11.5px; color:var(--bw-accent); margin-top:4px; line-height:1.35; }
+footer{ font-size:12px; color:var(--bs-secondary-color); }
+</style>
+</head>
+<body>
+
+<div class="container-xl">
+  <div class="site-navbar-include" w3-include-html="navbar.html"></div>
+
+  <h1 class="page-title" id="icTitle">Weather Icons</h1>
+  <p class="page-intro" id="icIntro">The Brass and Enamel icons DivumWX uses. The animated versions appear only where the reading is live, such as Current Conditions; forecasts and other pages use the still versions. Weather icons show the conditions they stand for in the forecasts.</p>
+
+  <div class="ic-controls">
+    <div class="ic-switch" role="group" aria-label="Icon version">
+      <button type="button" id="icLive" aria-pressed="true">Animated</button>
+      <button type="button" id="icStill" aria-pressed="false">Still</button>
+    </div>
+    <span class="ic-count" id="icCount"></span>
+  </div>
+
+  <div id="icGroups"></div>
+
+  <footer class="text-center py-3">DivumWX — Brass and Enamel Weather Icons</footer>
+</div>
+
+<script src="units.js?v=1.0.2"></script>
+<script src="cardI18n.js?v=1.1.0"></script>
+<script src="siteHeader.js?v=1.2.1"></script>
+<script src="stationTime.js"></script>
+<script>
+// ---- the shared header and the theme, as on the other pages ----
+(function(){
+  var root = document.documentElement;
+  var ORDER = ['dark', 'light', 'auto'], ICONS = { auto: '\u{1F313}', light: '\u2600\uFE0F', dark: '\u{1F319}' };
+  var mode = 'dark', isDay = null;
+  try { mode = localStorage.getItem('dashboardThemeMode') || 'dark'; } catch (e) {}
+  if (ORDER.indexOf(mode) < 0) mode = 'dark';
+  function resolved(){
+    if (mode !== 'auto') return mode;
+    return (isDay != null ? !!isDay : !window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'light' : 'dark';
+  }
+  function sync(){
+    var b = document.getElementById('themeToggle');
+    if (!b) return;
+    b.textContent = ICONS[mode];
+    b.title = mode === 'auto' ? 'Auto (currently ' + resolved() + ')' : mode.charAt(0).toUpperCase() + mode.slice(1);
+  }
+  function apply(){ root.setAttribute('data-bs-theme', resolved()); sync(); }
+  function pollIsDay(){
+    fetch('./jsondata/loop.json?_=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); })
+      .then(function(j){ var o = (j && j.observations) || {}; if (o.isDay != null){ isDay = o.isDay; if (mode === 'auto') apply(); } })
+      .catch(function(){});
+  }
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(){ if (mode === 'auto') apply(); });
+  window.addEventListener('storage', function(e){ if (e.key === 'dashboardThemeMode'){ mode = e.newValue || 'dark'; apply(); } });
+  apply(); pollIsDay(); setInterval(pollIsDay, 60000);
+  includeHTML(function(){
+    initSharedHeader();
+    fetch('./jsondata/archive.json?_=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); })
+      .then(function(d){ var loc = d && d.meta && d.meta.station_location, el = document.querySelector('.brand-text'); if (loc && el) el.textContent = loc; })
+      .catch(function(){});
+    var b = document.getElementById('themeToggle');
+    if (b) b.addEventListener('click', function(){
+      mode = ORDER[(ORDER.indexOf(mode) + 1) % ORDER.length];
+      try { localStorage.setItem('dashboardThemeMode', mode); } catch (e) {}
+      apply();
+    });
+    sync();
+  });
+})();
+
+(function(){
+  // the page's title, in the visitor's language
+  var title = document.getElementById('icTitle');
+  if (window.DivumWXI18N) DivumWXI18N.applyLabel(title, 'Weather Icons');
+
+  // ---- what each icon shows ----
+  var CLOUD = {
+    'partly-cloudy': ['Partly cloudy', 'a few clouds across the'],
+    'overcast': ['Overcast', 'thick grey cloud'],
+    'extreme': ['Heavy', 'dark, heavy cloud']
+  };
+  var FALL = {
+    drizzle: ['drizzle', 'fine drizzle falling'],
+    rain: ['rain', 'rain falling'],
+    sleet: ['sleet', 'rain and snow falling together'],
+    snow: ['snow', 'snow falling'],
+    hail: ['hail', 'hailstones falling']
+  };
+  var BEAUFORT = ['Calm', 'Light air', 'Light breeze', 'Gentle breeze', 'Moderate breeze', 'Fresh breeze', 'Strong breeze',
+                  'Near gale', 'Gale', 'Strong gale', 'Storm', 'Violent storm', 'Hurricane force'];
+  var BEAUFORT_KT = ['under 1', '1–3', '4–6', '7–10', '11–16', '17–21', '22–27', '28–33', '34–40', '41–47', '48–55', '56–63', '64 or more'];
+  function uvRisk(n){ return n <= 2 ? 'low' : n <= 5 ? 'moderate' : n <= 7 ? 'high' : n <= 10 ? 'very high' : 'extreme'; }
+  var FIXED = {
+    'clear-day': ['Clear sky (day)', 'The brass sun, its rays turning slowly.'],
+    'clear-night': ['Clear sky (night)', 'The crescent moon among twinkling stars.'],
+    'mostly-clear-day': ['Mostly clear (day)', 'The sun with a small cloud drifting by.'],
+    'mostly-clear-night': ['Mostly clear (night)', 'The moon and stars with a small cloud drifting by.'],
+    'partly-cloudy-day': ['Partly cloudy (day)', 'The sun half behind a drifting cloud.'],
+    'partly-cloudy-night': ['Partly cloudy (night)', 'The moon half behind a drifting cloud.'],
+    'cloudy': ['Cloudy', 'Enamel clouds drifting, with no sun or moon.'],
+    'overcast': ['Overcast', 'Layers of thick, grey cloud.'],
+    'overcast-day': ['Overcast (day)', 'Layers of thick, grey cloud.'],
+    'overcast-night': ['Overcast (night)', 'Layers of thick, grey cloud.'],
+    'overcast-rain': ['Overcast with rain', 'Thick grey cloud with rain falling.'],
+    'drizzle': ['Drizzle', 'A cloud with fine drizzle falling.'],
+    'rain': ['Rain', 'A cloud with rain falling.'],
+    'extreme-rain': ['Heavy rain', 'A dark cloud with heavy rain falling.'],
+    'raindrop': ['Raindrop', 'A single enamel raindrop: rainfall readings.'],
+    'raindrops': ['Raindrops', 'Several raindrops: rain rate and totals.'],
+    'sleet': ['Sleet', 'A cloud with rain and snow falling together.'],
+    'hail': ['Hail', 'A dark, heavy cloud with hailstones falling.'],
+    'snow': ['Snow', 'A cloud with snowflakes falling.'],
+    'snowflake': ['Snowflake', 'A single six-pointed snowflake, turning slowly.'],
+    'thunderstorms': ['Thunderstorm', 'A dark cloud with a flash of lightning.'],
+    'thunderstorms-day': ['Thunderstorm (day)', 'Storm cloud and lightning, with the sun behind.'],
+    'thunderstorms-night': ['Thunderstorm (night)', 'Storm cloud and lightning, with the moon behind.'],
+    'thunderstorms-day-rain': ['Thunderstorm with rain (day)', 'Lightning and rain, with the sun behind the cloud.'],
+    'thunderstorms-night-rain': ['Thunderstorm with rain (night)', 'Lightning and rain, with the moon behind the cloud.'],
+    'thunderstorms-day-snow': ['Thunderstorm with hail or snow (day)', 'Lightning with snow or hail, the sun behind the cloud.'],
+    'thunderstorms-night-snow': ['Thunderstorm with hail or snow (night)', 'Lightning with snow or hail, the moon behind the cloud.'],
+    'thunderstorms-extreme': ['Severe thunderstorm', 'A heavy storm cloud with lightning and rain.'],
+    'thunderstorms-day-extreme': ['Severe thunderstorm (day)', 'A heavy storm cloud with lightning and rain.'],
+    'thunderstorms-night-extreme': ['Severe thunderstorm (night)', 'A heavy storm cloud with lightning and rain.'],
+    'lightning-bolt': ['Lightning', 'A single lightning bolt: strikes and distance.'],
+    'fog': ['Fog', 'A cloud above bands of drifting fog.'],
+    'fog-day': ['Fog (day)', 'The sun and a cloud above bands of drifting fog.'],
+    'fog-night': ['Fog (night)', 'The moon and a cloud above bands of drifting fog.'],
+    'mist': ['Mist', 'Thin bands of mist drifting across.'],
+    'haze-day': ['Haze (day)', 'The sun above bands of haze.'],
+    'haze-night': ['Haze (night)', 'The moon above bands of haze.'],
+    'dust-day': ['Dust (day)', 'The sun above blowing dust.'],
+    'dust-night': ['Dust (night)', 'The moon above blowing dust.'],
+    'smoke': ['Smoke', 'A dark cloud with smoke drifting below.'],
+    'tornado': ['Tornado', 'A turning funnel of cloud.'],
+    'hurricane': ['Hurricane', 'The spiral of a tropical cyclone, turning.'],
+    'moon-new': ['New moon', 'The moon unlit: none of its face is seen.'],
+    'moon-waxing-crescent': ['Waxing crescent', 'A thin crescent, growing night by night.'],
+    'moon-first-quarter': ['First quarter', 'Half the moon lit, growing towards full.'],
+    'moon-waxing-gibbous': ['Waxing gibbous', 'More than half lit, nearly full.'],
+    'moon-full': ['Full moon', 'The whole face lit.'],
+    'moon-waning-gibbous': ['Waning gibbous', 'More than half lit, shrinking after full.'],
+    'moon-last-quarter': ['Last quarter', 'Half lit, shrinking towards new.'],
+    'moon-waning-crescent': ['Waning crescent', 'A thin crescent, shrinking towards new.'],
+    'wind': ['Wind', 'Gusts streaming past: wind speed and direction.'],
+    'uv-index': ['UV index', 'The sun with its UV reading: the UV index in general.'],
+    'barometer': ['Barometer', 'An aneroid dial: air pressure.'],
+    'humidity': ['Humidity', 'A drop with its percentage: relative humidity.'],
+    'thermometer-mercury-cold': ['Cold', 'A thermometer reading low: cold weather.'],
+    'thermometer-snow': ['Frost and snow', 'A thermometer with a snowflake: frost or snow likely.'],
+    'rainbow': ['Rainbow', 'A rainbow arc: sun and showers together.'],
+    'not-available': ['Not available', 'Shown when there is no reading or no matching icon.']
+  };
+  // icons that are the same drawing under more than one name
+  var SAME = [['overcast', 'overcast-day', 'overcast-night'], ['overcast-rain', 'overcast-day-rain', 'overcast-night-rain'],
+    ['overcast-day-drizzle', 'overcast-night-drizzle'], ['overcast-day-sleet', 'overcast-night-sleet'], ['overcast-day-snow', 'overcast-night-snow'],
+    ['extreme-rain', 'extreme-day-rain', 'extreme-night-rain'], ['extreme-day-drizzle', 'extreme-night-drizzle'],
+    ['extreme-day-sleet', 'extreme-night-sleet'], ['extreme-day-snow', 'extreme-night-snow'], ['hail', 'extreme-day-hail', 'extreme-night-hail'],
+    ['thunderstorms-extreme', 'thunderstorms-day-extreme', 'thunderstorms-night-extreme']];
+  function sameAs(n){
+    var g = SAME.filter(function(x){ return x.indexOf(n) > -1; })[0];
+    return g ? g.filter(function(x){ return x !== n; }) : [];
+  }
+  function describe(n){
+    if (FIXED[n]) return FIXED[n];
+    var m = n.match(/^(partly-cloudy|overcast|extreme)-(day|night)-(drizzle|rain|sleet|snow|hail)$/);
+    if (m){
+      var c = CLOUD[m[1]], f = FALL[m[3]], body = m[2] === 'day' ? ' sun' : ' moon';
+      // only the partly cloudy ones show the sun or the moon
+      var sky = m[1] === 'partly-cloudy' ? c[1] + body : c[1];
+      return [(m[1] === 'extreme' ? 'Heavy ' + f[0] : c[0] + ' with ' + f[0]) + ' (' + m[2] + ')', (sky + ', with ' + f[1] + '.').replace(/^./, function(x){ return x.toUpperCase(); })];
+    }
+    m = n.match(/^wind-beaufort-(\d+)$/);
+    if (m) return ['Force ' + m[1] + ': ' + BEAUFORT[+m[1]], 'Beaufort force ' + m[1] + ', ' + BEAUFORT_KT[+m[1]] + ' knots.'];
+    m = n.match(/^uv-index-(\d+)$/);
+    if (m) return ['UV index ' + m[1], 'UV index ' + m[1] + (+m[1] === 11 ? ' or more' : '') + ': ' + uvRisk(+m[1]) + ' risk.'];
+    return [n.replace(/-/g, ' '), ''];
+  }
+
+  // ---- the groups, in order ----
+  var GROUPS = [
+    ['Sky', 'Clear to overcast, by day and by night.', /^(clear|mostly-clear|partly-cloudy|overcast)-(day|night)$|^(cloudy|overcast)$/],
+    ['Drizzle and rain', 'From a few spots to a downpour.', /^(?!thunder).*(drizzle|rain(?!bow))/],
+    ['Sleet, snow and hail', 'Wintry falls.', /^(?!thunder|thermometer).*(sleet|snow|hail)/],
+    ['Thunder and lightning', 'Storms, by day and by night.', /thunder|lightning/],
+    ['Fog, mist, haze and smoke', 'Things that dim the sky.', /fog|mist|haze|dust|smoke/],
+    ['Severe weather', '', /tornado|hurricane/],
+    ['Moon phases', 'Each of the moon\u2019s eight phases.', /^moon-/],
+    ['Wind', 'The wind, and each Beaufort force.', /^wind/],
+    ['UV index', 'The strength of the sun\u2019s ultraviolet light.', /^uv-index/],
+    ['Instruments and other icons', '', /./]
+  ];
+  var ORDER = ['new', 'waxing-crescent', 'first-quarter', 'waxing-gibbous', 'full', 'waning-gibbous', 'last-quarter', 'waning-crescent'];
+  function sortKey(n){
+    var m = n.match(/-(\d+)$/); if (m) return n.replace(/\d+$/, '') + String(+m[1] + 100);
+    m = n.match(/^moon-(.*)$/); if (m) return 'moon-' + (ORDER.indexOf(m[1]) + 10);
+    return n.replace(/-day/, '-a').replace(/-night/, '-b');
+  }
+
+  var ICONS = ['barometer', 'clear-day', 'clear-night', 'cloudy', 'drizzle', 'dust-day', 'dust-night',
+    'extreme-day-drizzle', 'extreme-day-hail', 'extreme-day-rain', 'extreme-day-sleet', 'extreme-day-snow',
+    'extreme-night-drizzle', 'extreme-night-hail', 'extreme-night-rain', 'extreme-night-sleet', 'extreme-night-snow',
+    'extreme-rain', 'fog-day', 'fog-night', 'fog', 'hail', 'haze-day', 'haze-night', 'humidity', 'hurricane',
+    'lightning-bolt', 'mist', 'moon-first-quarter', 'moon-full', 'moon-last-quarter', 'moon-new', 'moon-waning-crescent',
+    'moon-waning-gibbous', 'moon-waxing-crescent', 'moon-waxing-gibbous', 'mostly-clear-day', 'mostly-clear-night',
+    'not-available', 'overcast-day-drizzle', 'overcast-day-rain', 'overcast-day-sleet', 'overcast-day-snow', 'overcast-day',
+    'overcast-night-drizzle', 'overcast-night-rain', 'overcast-night-sleet', 'overcast-night-snow', 'overcast-night',
+    'overcast-rain', 'overcast', 'partly-cloudy-day-drizzle', 'partly-cloudy-day-rain', 'partly-cloudy-day-sleet',
+    'partly-cloudy-day-snow', 'partly-cloudy-day', 'partly-cloudy-night-drizzle', 'partly-cloudy-night-rain',
+    'partly-cloudy-night-sleet', 'partly-cloudy-night-snow', 'partly-cloudy-night', 'rain', 'rainbow', 'raindrop',
+    'raindrops', 'sleet', 'smoke', 'snow', 'snowflake', 'thermometer-mercury-cold', 'thermometer-snow',
+    'thunderstorms-day-extreme', 'thunderstorms-day-rain', 'thunderstorms-day-snow', 'thunderstorms-day',
+    'thunderstorms-extreme', 'thunderstorms-night-extreme', 'thunderstorms-night-rain', 'thunderstorms-night-snow',
+    'thunderstorms-night', 'thunderstorms', 'tornado', 'uv-index-1', 'uv-index-10', 'uv-index-11', 'uv-index-2',
+    'uv-index-3', 'uv-index-4', 'uv-index-5', 'uv-index-6', 'uv-index-7', 'uv-index-8', 'uv-index-9', 'uv-index',
+    'wind-beaufort-0', 'wind-beaufort-1', 'wind-beaufort-10', 'wind-beaufort-11', 'wind-beaufort-12', 'wind-beaufort-2',
+    'wind-beaufort-3', 'wind-beaufort-4', 'wind-beaufort-5', 'wind-beaufort-6', 'wind-beaufort-7', 'wind-beaufort-8',
+    'wind-beaufort-9', 'wind'];
+
+  var used = {};          // icon -> forecast conditions it stands for
+  var folder = 'live';
+
+  function draw(){
+    var left = ICONS.slice(), out = '';
+    GROUPS.forEach(function(g){
+      var mine = left.filter(function(n){ return g[2].test(n); });
+      left = left.filter(function(n){ return mine.indexOf(n) < 0; });
+      if (!mine.length) return;
+      mine.sort(function(a, b){ var x = sortKey(a), y = sortKey(b); return x < y ? -1 : x > y ? 1 : 0; });
+      out += '<section class="ic-group"><h2>' + g[0] + ' <span class="ic-count">(' + mine.length + ')</span></h2>' +
+        (g[1] ? '<p class="ic-note">' + g[1] + '</p>' : '') + '<div class="ic-grid">' +
+        mine.map(function(n){
+          var d = describe(n), u = used[n];
+          return '<div class="ic-item"><img src="brass/' + folder + '/' + n + '.svg" alt="" width="72" height="72">' +
+            '<div><div class="ic-name">' + d[0] + '</div><div class="ic-file">' + n + '.svg</div>' +
+            (d[1] ? '<div class="ic-desc">' + d[1] + '</div>' : '') +
+            (sameAs(n).length ? '<div class="ic-file">The same drawing as ' + sameAs(n).join(', ') + '</div>' : '') +
+            (u ? '<div class="ic-used">Forecasts: ' + u.join(', ') + '</div>' : '') + '</div></div>';
+        }).join('') + '</div></section>';
+    });
+    document.getElementById('icGroups').innerHTML = out;
+    document.getElementById('icCount').textContent = ICONS.length + ' icons, ' + (folder === 'live' ? 'animated' : 'still');
+  }
+
+  function choose(f){
+    folder = f;
+    document.getElementById('icLive').setAttribute('aria-pressed', f === 'live');
+    document.getElementById('icStill').setAttribute('aria-pressed', f === 'still');
+    draw();
+  }
+  document.getElementById('icLive').addEventListener('click', function(){ choose('live'); });
+  document.getElementById('icStill').addEventListener('click', function(){ choose('still'); });
+
+  draw();
+  // the forecasts' own table: which conditions each icon stands for
+  fetch('jsondata/wmo_icon_map.json', { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
+    Object.keys(j.mapping || {}).sort(function(a, b){ return a - b; }).forEach(function(code){
+      var m = j.mapping[code];
+      [m.day, m.night].forEach(function(n){
+        if (!n) return;
+        var list = used[n] = used[n] || [];
+        if (list.indexOf(m.label) < 0) list.push(m.label);
+      });
+    });
+    draw();
+  }).catch(function(){ /* without it the descriptions still stand */ });
+})();
+</script>
+</body>
+</html>

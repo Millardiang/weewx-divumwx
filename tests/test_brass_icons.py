@@ -30,7 +30,8 @@ for f in os.listdir(WEB):
     if not f.endswith(('.html', '.js')): continue
     s = read(f)
     check(not re.search('meteocon', s, re.I), f + ': no Meteocons')
-    if f == 'cardsBundleNew.js': continue
+    # the icons page shows every icon, animated and still: the rule is for where readings are shown
+    if f in ('cardsBundleNew.js', 'brassIcons.html'): continue
     if 'brass/live/' in s: check(f in LIVE_ONLY, f + ' uses animated icons: live readings only')
     if 'brass/still/' in s: check(f in STILL_ONLY, f + ' uses still icons')
 parts = re.split(r'/\* ===== (\S+) ===== \*/', read('cardsBundleNew.js'))
@@ -42,6 +43,11 @@ for name, code in zip(parts[1::2], parts[2::2]):
 bundle = read('cardsBundleNew.js')
 kinds = set(re.findall(r'DivumWXBrass\.(\w+)\(', bundle))
 check(kinds == {'clock', 'thermometer', 'piezoRain', 'tippingRain', 'piezoWind', 'solarDial'}, 'the cards use every brass instrument')
+page = read('brassIcons.html')
+listed = set(re.findall(r"'([a-z0-9-]+)'", page[page.index('var ICONS = ['):page.index('];', page.index('var ICONS = ['))]))
+on_disk = {f[:-4] for f in os.listdir(os.path.join(ROOT, 'divumwx', 'brass', 'live')) if f.endswith('.svg')}
+check(listed == on_disk, 'brassIcons.html lists every live icon (missing %s, extra %s)' % (sorted(on_disk - listed), sorted(listed - on_disk)))
+check('href="brassIcons.html"' in read('index.html'), "the dashboard footer links to the icons page")
 metar = read('modalMetar.html')
 check(set(re.findall(r'\bB\.(\w+)\(', metar)) == {'thermometer', 'dial', 'compass'}, 'the METAR pop-up is drawn in brass')
 check(0 < metar.find('aneroidDial.js') < metar.find("loadScript('brassInstruments.js"), 'modalMetar.html: aneroidDial, then brassInstruments')
