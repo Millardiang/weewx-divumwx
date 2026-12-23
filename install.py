@@ -3589,6 +3589,102 @@ def create_timelapse_output_dir(divumwx_root, output_dir, printer):
 
 DIVUMWX_ROOT_SUBDIR = 'divumwx'
 
+# 4.0.0: two dashboards from one release. [DivumWXCards] style says which
+# one a station has: 'brass' (DivumWX Brass and Enamel, the default) or
+# 'classic' (the 3.2.0 dashboard, from the release's divumwx-classic/
+# folder, without the barometer page or the Aneroid Barometer card). Both
+# install to the same web root; the frontend manifest makes a switch remove
+# the other style's files. The card list in weewx.conf keeps the brass
+# names either way: bin/user/divumwx_cards.py publishes the Classic names
+# (classic_card_list) when style = classic.
+DIVUMWX_CLASSIC_SUBDIR = 'divumwx-classic'
+DIVUMWX_STYLES = ('brass', 'classic')
+DIVUMWX_STYLE_DEFAULT = 'brass'
+DIVUMWX_STYLE_QUESTION = ("Dashboard style: brass (DivumWX Brass and Enamel: brass instruments and "
+                          "enamel icons) or classic (the DivumWX 3.2.0 look: arc gauges and "
+                          "Meteocons icons)?")
+
+
+def dashboard_style(cfg):
+    """The station's dashboard style from [DivumWXCards] style; the default
+    when it isn't set or isn't one of DIVUMWX_STYLES."""
+    v = str(cfg.get('DivumWXCards', {}).get('style', '') or '').strip().lower()
+    return v if v in DIVUMWX_STYLES else DIVUMWX_STYLE_DEFAULT
+
+
+def ask_dashboard_style(cfg, prompt, tries=3):
+    """Asks which dashboard to install and records it in [DivumWXCards]
+    style. The default is the station's current style (Enter keeps it), or
+    brass on a first install. `prompt(question, default, options)` returns
+    the answer. Returns the style chosen."""
+    current = dashboard_style(cfg)
+    choice = None
+    for _ in range(tries):
+        answer = str(prompt(DIVUMWX_STYLE_QUESTION, current, list(DIVUMWX_STYLES)) or '').strip().lower()
+        if answer in DIVUMWX_STYLES:
+            choice = answer
+            break
+    cfg.setdefault('DivumWXCards', {})['style'] = choice or current
+    return choice or current
+
+
+# divumwx-classic/ holds only Classic's own files; classic.json lists them
+# ('classic') and the files Classic takes from divumwx/ ('shared', each the
+# same as in 3.2.0). Nothing else in divumwx/ is part of Classic.
+DIVUMWX_CLASSIC_MANIFEST = 'classic.json'
+
+
+def load_classic_manifest(extension_dir):
+    """divumwx-classic/classic.json as {'classic': set, 'shared': set}, or
+    None if the release (or update package) doesn't have it."""
+    import json
+    path = os.path.join(extension_dir, DIVUMWX_CLASSIC_SUBDIR, DIVUMWX_CLASSIC_MANIFEST)
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding='utf-8') as f:
+        m = json.load(f)
+    return {'classic': set(m.get('classic', [])), 'shared': set(m.get('shared', {}))}
+
+
+def copy_dashboard(extension_dir, style, dest_dir, printer):
+    """Copies the dashboard for `style` to dest_dir: all of divumwx/ for
+    brass; for classic, the shared files from divumwx/ and Classic's own
+    from divumwx-classic/. Returns the copied paths (relative to dest_dir),
+    None if anything failed, or False if the files aren't there."""
+    brass = os.path.join(extension_dir, DIVUMWX_ROOT_SUBDIR)
+    if style != 'classic':
+        return copy_divumwx_frontend(brass, dest_dir, printer) if os.path.isdir(brass) else False
+    manifest = load_classic_manifest(extension_dir)
+    if manifest is None or not os.path.isdir(brass):
+        return False
+    shared = copy_divumwx_frontend(brass, dest_dir, printer, only=manifest['shared'] - manifest['classic'],
+                                   report=False)
+    own = copy_divumwx_frontend(os.path.join(extension_dir, DIVUMWX_CLASSIC_SUBDIR), dest_dir, printer,
+                                only=manifest['classic'], report=False)
+    if shared is None or own is None:
+        return None
+    copied = sorted(set(shared) | set(own))
+    printer.out(f"Copied {len(copied)} dashboard files to {dest_dir} (DivumWX Classic)", level=1)
+    return copied
+
+
+def update_frontend_paths(paths, style, manifest=None):
+    """{repo path: path in the web root} for an update package's files (or
+    removed files) that belong to the station's dashboard style. Brass: the
+    divumwx/ files. Classic: the divumwx-classic/ files in classic.json's
+    'classic' list, and the divumwx/ files in its 'shared' list."""
+    out = {}
+    for p in paths:
+        if p.startswith(DIVUMWX_ROOT_SUBDIR + '/'):
+            rel = p[len(DIVUMWX_ROOT_SUBDIR) + 1:]
+            if style != 'classic' or (manifest and rel in manifest['shared'] and rel not in manifest['classic']):
+                out[p] = rel
+        elif p.startswith(DIVUMWX_CLASSIC_SUBDIR + '/') and style == 'classic':
+            rel = p[len(DIVUMWX_CLASSIC_SUBDIR) + 1:]
+            if rel != DIVUMWX_CLASSIC_MANIFEST:
+                out[p] = rel
+    return out
+
 DIVUMWX_FRONTEND_EXCLUDED_FILES = {'bootstrap.min.js'}
 
 # Files sitting directly in the extension's repo root (README.md, license.txt,
@@ -3645,7 +3741,7 @@ def remove_retired_root_files(dest_dir, printer):
     return removed
 
 
-def copy_divumwx_frontend(source_dir, dest_dir, printer):
+def copy_divumwx_frontend(source_dir, dest_dir, printer, only=None, report=True):
     """
     Recursively copies source_dir (the extension's bundled divumwx/
     static frontend) to dest_dir (the resolved HTML_ROOT + 'divumwx').
@@ -3658,15 +3754,30 @@ def copy_divumwx_frontend(source_dir, dest_dir, printer):
     stopped part-way used to leave new folders missing
     while the pages that need them were already updated.
 
+    only: a set of paths relative to source_dir ('/'-separated) to copy,
+    and nothing else -- no folder is made that none of them needs (the
+    Classic dashboard takes only its shared files from divumwx/). None
+    copies everything. report=False leaves the "Copied" line to the caller.
+
     Returns the list of copied paths relative to dest_dir ('/'-separated),
     or None if anything failed -- in which case no obsolete-file pruning
     should be attempted.
     """
     copied, failed = [], []
     skipped_symlinks = 0
+    wanted_dirs = None
+    if only is not None:
+        wanted_dirs = {'.'}
+        for rel in only:
+            parts = rel.split('/')[:-1]
+            for n in range(1, len(parts) + 1):
+                wanted_dirs.add(os.path.join(*parts[:n]))
     for root, dirs, files in os.walk(source_dir):
         dirs.sort()
         rel_root = os.path.relpath(root, source_dir)
+        if wanted_dirs is not None and rel_root not in wanted_dirs:
+            dirs[:] = []
+            continue
         dest_root = os.path.join(dest_dir, rel_root) if rel_root != '.' else dest_dir
         try:
             os.makedirs(dest_root, exist_ok=True)
@@ -3682,6 +3793,8 @@ def copy_divumwx_frontend(source_dir, dest_dir, printer):
                 skipped_symlinks += 1
                 continue
             rel = (filename if rel_root == '.' else os.path.join(rel_root, filename)).replace(os.sep, '/')
+            if only is not None and rel not in only:
+                continue
             try:
                 # copy, not copy2: the files get the install time, so an FTP
                 # upload to a separate web host (WeeWX's [[FTP]], which sends
@@ -3693,9 +3806,10 @@ def copy_divumwx_frontend(source_dir, dest_dir, printer):
                 continue
             copied.append(rel)
 
-    printer.out(f"Copied {len(copied)} dashboard files to {dest_dir}"
-                + (f" ({skipped_symlinks} symlinks skipped)" if skipped_symlinks else ""),
-                level=1)
+    if report:
+        printer.out(f"Copied {len(copied)} dashboard files to {dest_dir}"
+                    + (f" ({skipped_symlinks} symlinks skipped)" if skipped_symlinks else ""),
+                    level=1)
     if not failed:
         return copied
 
@@ -4569,12 +4683,13 @@ def apply_update_package(manifest, extension_dir, update_files, engine):
         _atomic_copy(os.path.join(extension_dir, source), os.path.join(weewx_root, dest_rel))
         summary['copied'].append(dest_rel)
 
-    # The divumwx/ frontend.
-    frontend = [p for p in manifest['files'] if p.startswith(DIVUMWX_ROOT_SUBDIR + '/')]
+    # The frontend: divumwx/ or, on a Classic station, divumwx-classic/.
+    style = dashboard_style(cfg)
+    classic = load_classic_manifest(extension_dir) if style == 'classic' else None
+    frontend = update_frontend_paths(manifest['files'], style, classic)
     frontend_rel = []
     owner = resolve_service_owner(cfg, weewx_root, engine.config_path)
-    for repo_path in frontend:
-        rel = repo_path[len(DIVUMWX_ROOT_SUBDIR) + 1:]
+    for repo_path, rel in sorted(frontend.items()):
         src = os.path.join(extension_dir, repo_path)
         if os.path.basename(rel) in DIVUMWX_FRONTEND_EXCLUDED_FILES or not os.path.isfile(src) \
                 or os.path.islink(src):
@@ -4597,9 +4712,14 @@ def apply_update_package(manifest, extension_dir, update_files, engine):
     # Files the new release deleted. Only paths DivumWX itself installs:
     # bin/user, skins/ and the frontend.
     removed_frontend = []
+    removed_mine = update_frontend_paths(manifest['removed'], style, classic)
+    if classic is not None:
+        # a Classic file that moved between the two folders stays on the site
+        removed_mine = {p: rel for p, rel in removed_mine.items()
+                        if rel not in classic['classic'] and rel not in classic['shared']}
     for repo_path in manifest['removed']:
-        if repo_path.startswith(DIVUMWX_ROOT_SUBDIR + '/'):
-            rel = repo_path[len(DIVUMWX_ROOT_SUBDIR) + 1:]
+        if repo_path in removed_mine:
+            rel = removed_mine[repo_path]
             path, stop = os.path.join(html_root, rel), html_root
             removed_frontend.append(rel)
         elif repo_path.startswith(('bin/user/', 'skins/')):
@@ -4905,11 +5025,24 @@ class DivumwxInstaller(ExtensionInstaller):
         html_root = resolve_divumwx_html_root(cfg, engine.root_dict['WEEWX_ROOT'])
         printer.out(f"DivumWX install root: {html_root}", level=2)
 
-        # Copy the static frontend (divumwx/).
+        # Which dashboard: Brass and Enamel (divumwx/) or Classic
+        # (divumwx-classic/). Asked every run; Enter keeps the current one.
+        style_before = dashboard_style(cfg) if 'style' in cfg.get('DivumWXCards', {}) else None
+        style = ask_dashboard_style(
+            cfg, lambda q, d, o: weecfg.prompt_with_options(q, default=d, options=o))
+        printer.out("Dashboard style: %s ([DivumWXCards] style)." % (
+            'DivumWX Brass and Enamel' if style == 'brass' else 'DivumWX Classic'), level=1)
+        if style_before is not None and style != style_before:
+            printer.out("The dashboard changes style: the old style's files are removed. "
+                        "Reload the dashboard in your browser (Ctrl+F5, or Cmd+Shift+R on a Mac) "
+                        "so it doesn't keep showing cached files.", level=1)
+
+        # Copy the static frontend (divumwx/, or for Classic its shared
+        # files and divumwx-classic/).
         extension_dir = os.path.dirname(os.path.abspath(__file__))
-        divumwx_source = os.path.join(extension_dir, 'divumwx')
-        if os.path.isdir(divumwx_source):
-            installed_frontend = copy_divumwx_frontend(divumwx_source, html_root, printer)
+        divumwx_source = os.path.join(extension_dir, DIVUMWX_ROOT_SUBDIR)
+        installed_frontend = copy_dashboard(extension_dir, style, html_root, printer)
+        if installed_frontend is not False:
             if installed_frontend is not None:
                 prune_obsolete_frontend(html_root, installed_frontend, printer, DIVUMWX_VERSION)
             set_divumwx_permissions(html_root, printer)
@@ -5296,7 +5429,7 @@ class DivumwxInstaller(ExtensionInstaller):
         # automatic card added since this install's card list was written
         # (once only; see DIVUMWX_NEW_DEFAULT_CARDS). On a fresh install it
         # only records that the new cards were already included.
-        if apply_brass_cards(cfg):
+        if apply_brass_cards(cfg) and dashboard_style(cfg) == 'brass':
             printer.out("DivumWX Brass and Enamel: the arc gauge cards in [DivumWXCards] enabled_cards are "
                         "now the brass instruments (Wind Instrument or Piezo Wind, Aneroid Barometer, "
                         "Hygrometer, Pyranometer, UV Meter).", level=1)

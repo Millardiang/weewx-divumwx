@@ -20,7 +20,21 @@ It is not a nice-to-have; it is a necessity whenever you change your WeeWX insta
 
 ## Before you start
 
-The installer asks several questions. Have these ready:
+The installer asks several questions. The first is which dashboard you want:
+
+* **brass**: DivumWX Brass and Enamel, the 4.0 look, with brass instruments
+  and enamel weather icons. This is the default.
+* **classic**: the DivumWX 3.2.0 dashboard, with its arc gauges and Meteocons
+  icons, for those who prefer it. It has no Barometer page and no Aneroid
+  Barometer card, which belong to the Brass and Enamel look. Classic stays as
+  3.2.0 was: new dashboard features come to Brass and Enamel only.
+
+Your answer is kept in `weewx.conf` (`[DivumWXCards] style`). To change
+style later, run the installer again and give the other answer: the old
+style's files are removed. Then reload the dashboard in your browser
+(Ctrl+F5, or Cmd+Shift+R on a Mac) so it doesn't show cached files.
+
+Have these ready for the other questions:
 
 * An [OpenWeather API key](https://home.openweathermap.org/api_keys) for global
   weather warnings and alerts (optional; leave blank to configure later).
@@ -148,6 +162,8 @@ and it installs with the same `weectl` command as a full release.
 What an update package does:
 
 - it asks no questions and leaves your `weewx.conf` exactly as it is;
+- it updates the dashboard style you have, Brass and Enamel or Classic
+  (`[DivumWXCards] style`); to change style, do a full install;
 - it replaces only the changed files, and removes any the new release
   deleted;
 - it first checks that you're on the release it was built from. If you

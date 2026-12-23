@@ -54,16 +54,17 @@ FORMAT = 1
 # in the repo (tests/, tools/, CI, icon sources) isn't. Repo-root files
 # are copied next to weewx.conf except these -- keep in step with
 # install.py's DIVUMWX_ROOT_DOCS_EXCLUDED_FILES.
-SHIPPED_DIRS = ('bin/', 'skins/', 'divumwx/')
+SHIPPED_DIRS = ('bin/', 'skins/', 'divumwx/', 'divumwx-classic/')
 ROOT_EXCLUDED = {
     '.gitignore',
     'build_card_bundle.py',
     'extract_strings.py',
     'make_meteoalarm_icons.py',
 }
-# Always in the package: install.py does the updating, and the version
-# file is what the next update checks against.
-ALWAYS = ('install.py', VERSION_FILE)
+# Always in the package: install.py does the updating, the version
+# file is what the next update checks against, and classic.json says
+# which files a Classic station takes.
+ALWAYS = ('install.py', VERSION_FILE, 'divumwx-classic/classic.json')
 
 # install.py lines that change routinely without changing what the
 # installer does to weewx.conf: comments, the files list's paths and the
@@ -71,7 +72,7 @@ ALWAYS = ('install.py', VERSION_FILE)
 _INSTALLER_NOISE = (
     re.compile(r"^\s*#"),
     re.compile(r"^\s*$"),
-    re.compile(r"^\s*'(?:bin|skins|divumwx)/[^']*',\s*$"),
+    re.compile(r"^\s*'(?:bin|skins|divumwx|divumwx-classic)/[^']*',\s*$"),
     re.compile(r"^\s*'[A-Za-z_]+':\s+'[^']*\([^)]*\)',\s*$"),
 )
 

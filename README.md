@@ -8,6 +8,7 @@ DivumWX Brass and Enamel is the brand name for the 4.x releases; the repository,
 * **Brass and Enamel weather icons** - DivumWX's own icon set, drawn to match the instruments, in place of Meteocons. One file works on the light and dark themes.
 * **Movement means live** - icons are animated only where the reading is live (Current Conditions, Evapotranspiration, Solar Energy, Nearby METAR). Forecasts, the meteogram and the fact cards use still ones.
 * **Forecast icons from your own site** - the forecast pages no longer fetch icons from an outside server.
+* **Classic, if you prefer it** - the installer asks which dashboard you want: Brass and Enamel (the default) or Classic, the DivumWX 3.2.0 look with arc gauges and Meteocons icons. Classic has no Barometer page or Aneroid Barometer card. Run the installer again to switch.
 
 # What's new in DivumWX-3 (3.0.0)
 DivumWX-3 is the brand name for the 3.x releases; the repository, extension and file names stay the same.

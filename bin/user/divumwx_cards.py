@@ -387,6 +387,47 @@ def brass_card_list(cards, wind_sensor=None):
     return new
 
 
+# DivumWX Classic ([DivumWXCards] style = classic): the 3.2.0 dashboard,
+# with its arc gauge cards. The card list in weewx.conf keeps the brass
+# names; it is published with each brass instrument replaced, in its place,
+# by the Classic card(s) showing the same readings. Classic has no Aneroid
+# Barometer card: its place goes to the Barometer card. install.py asks
+# for the style and installs the matching dashboard.
+CLASSIC_CARDS = {v: k for k, v in BRASS_CARDS.items()}
+DIVUMWX_STYLES = ('brass', 'classic')
+DIVUMWX_STYLE_DEFAULT = 'brass'
+
+
+def dashboard_style(cards_section):
+    """[DivumWXCards] style: 'brass' (the default) or 'classic'."""
+    v = str(cards_section.get('style', '') or '').strip().lower()
+    return v if v in DIVUMWX_STYLES else DIVUMWX_STYLE_DEFAULT
+
+
+def classic_card_list(cards, wind_sensor=None):
+    """The card list for the Classic dashboard. With wind_sensor = both the
+    Piezo Wind card becomes the first wind pair and the Wind Instrument card
+    the second (cardAnemometer2, cardWindCompass2), as in 3.2.0."""
+    new = []
+    for c in brass_card_list(cards, wind_sensor):
+        if c == 'cardWindPiezo' or (c == 'cardWindInstrument' and wind_sensor != 'both'):
+            out = ['cardAnemometer', 'cardWindCompass']
+        elif c == 'cardWindInstrument':
+            out = ['cardAnemometer2', 'cardWindCompass2']
+        else:
+            out = [CLASSIC_CARDS.get(c, c)]
+        for o in out:
+            if o not in new:
+                new.append(o)
+    # the second wind pair straight after the first, as 3.2.0 placed it
+    pair2 = [c for c in ('cardAnemometer2', 'cardWindCompass2') if c in new]
+    if pair2 and 'cardWindCompass' in new:
+        new = [c for c in new if c not in pair2]
+        at = new.index('cardWindCompass') + 1
+        new[at:at] = pair2
+    return new
+
+
 class DivumwxCards(SearchList):
 
     def __init__(self, generator):
@@ -507,7 +548,10 @@ class DivumwxCards(SearchList):
         # doesn't break the JSON output.
         if isinstance(enabled_cards, str):
             enabled_cards = [enabled_cards] if enabled_cards else []
-        enabled_cards = brass_card_list(enabled_cards, self._wind_sensor(cards_section))
+        if dashboard_style(cards_section) == 'classic':
+            enabled_cards = classic_card_list(enabled_cards, self._wind_sensor(cards_section))
+        else:
+            enabled_cards = brass_card_list(enabled_cards, self._wind_sensor(cards_section))
 
         # json.dumps handles quoting/escaping properly (control characters,
         # unicode, embedded quotes) -- safer than the hand-rolled
@@ -679,7 +723,9 @@ class DivumwxCards(SearchList):
             # Cards hidden from visitors on a public address (index.html
             # shows them on the station's own network): [DivumWXCards]
             # public_hidden_cards, a list of card names, or none.
-            'divumwx_public_hidden_cards': json.dumps(self._public_hidden_cards(cards_section)),
+            'divumwx_public_hidden_cards': json.dumps(
+                classic_card_list(self._public_hidden_cards(cards_section), self._wind_sensor(cards_section))
+                if dashboard_style(cards_section) == 'classic' else self._public_hidden_cards(cards_section)),
             'divumwx_country_code': json.dumps(country_code),
             'divumwx_loop_interval': loop_interval,
             'divumwx_battery_sensors': json.dumps(battery_sensors),

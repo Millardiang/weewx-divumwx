@@ -1,5 +1,30 @@
 ## Unreleased — for 4.0.0
 
+### DivumWX Classic: a choice of dashboard at install
+- The installer's first question is the dashboard style: brass (DivumWX
+  Brass and Enamel, the default) or classic (the 3.2.0 dashboard). The
+  answer is kept in [DivumWXCards] style, and Enter keeps it on the next
+  install. Switching removes the other style's files.
+- The Classic dashboard is 3.2.0's divumwx/ as released, without the
+  barometer page (barometer.html), the aneroid dial (aneroidDial.js), the
+  Aneroid Barometer card or the Barometer menu link (index.html 3.2.1,
+  navbar.html 1.6.1, cardsBundleNew.js 1.35.2). kiosk.html's bundle tag is
+  brought up to date.
+- No file is kept twice. The new divumwx-classic/ folder holds only
+  Classic's own 267 files (the 25 that differ from Brass, and the Meteocons
+  icons); divumwx-classic/classic.json lists them and the 429 files Classic
+  takes from divumwx/, each with the SHA-256 it had in 3.2.0. Classic takes
+  nothing else from divumwx/, so files added to Brass never reach it, and
+  tests/test_classic_style.py fails if a Brass change alters a shared file.
+- The rest of the release is shared. weewx.conf's card list keeps the
+  brass names; with style = classic, divumwx_cards.py publishes the Classic
+  ones (classic_card_list): Barometer, Humidity, Solar Radiation, UV Index
+  and the anemometer and wind compass pairs, in the brass cards' places.
+  The Aneroid Barometer card's place goes to the Barometer card.
+- Update packages carry divumwx-classic/ too (tools/build_update.py), and
+  apply only the files for the station's own style.
+- New test: tests/test_classic_style.py.
+
 ### DivumWX Brass and Enamel
 - The 4.x releases are branded DivumWX Brass and Enamel (page title and
   footer). The repository, the extension and the file names stay the same.
@@ -94,13 +119,20 @@
   (PV Solar, Essential, From Grid and the rest), which only Bulgarian had
   translated. `tests/test_languages.py` checks that none is missing.
 
+### The weather icons page shows names only
+- brassIcons.html 1.1.0: each icon now shows just its name and file name.
+  The descriptions of each drawing, the "same drawing as" notes, the
+  forecast conditions and the group notes are gone, so the page no longer
+  reads jsondata/wmo_icon_map.json.
+
 ### Copyright and licence notices
 - Every DivumWX code file now says "Copyright (C) 2026 Ian Millard" and
   "GPLv3: see the LICENSE file": 51 that had no notice (the installer, the
-  bin/user modules without one, the tests and their stubs, the tools, the
+  bin/user modules without one, the tests, the tools, the
   JSON templates, astro-nav.js and the "nothing to see here" pages).
   Left without one: other people's libraries (js/d3.v3.min.js,
-  js/iopctrl.js, no longer used), the MeteoAlarm .geojson area files
+  js/iopctrl.js, no longer used, and the
+  WeeWX stand-ins in tests/stubs), the MeteoAlarm .geojson area files
   (data, which can't hold a comment) and the empty index.html files that
   stop folder listings.
 
