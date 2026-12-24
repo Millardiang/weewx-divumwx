@@ -193,7 +193,7 @@ DivumWX-3 is the brand name for the 3.x releases; the repository, extension and 
 
 # Credits
 * Tom Keffer, Matthew Wall and colleagues for their unstinting development, support and maintenance of WeeWX.
-* Sean Balfour, a long time collaborator who created by far the greater majority of the images/visualisations used in the cards and modals rendered using D3.
+* Sean Balfour, a long time collaborator who created by far the greater majority of the images/visualisations and those cards and modals used in the Classic option of the skin all rendered using D3.
 * The late David Marshall, my very first collaborator, for his ingenious method of estimating cloud cover by counting pixels on radar images.
 * Mike Isaac for providing test server resources and being brave enough to test early developments.
 * John A Kline for his superb weewx-celestial and weewx-skyfield extensions on which the Celestial and Skyfield page designs are based.
@@ -213,4 +213,5 @@ DivumWX-3 is the brand name for the 3.x releases; the repository, extension and 
 * UK Health Security Agency for heat and cold weather alerts.
 * UK Environmental Agency for flood alerts and warnings.
 * D3.js for data visualisations.
+* Meteocons for the weather icons used on the Classic version of this skin.
 * Brian Underdown for the original design concept of Weather34 from which weewx-Weather34 and weewx-DivumWX have evolved. None of the original Weather34 code remains however.
