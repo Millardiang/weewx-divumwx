@@ -57,9 +57,7 @@ FORMAT = 1
 SHIPPED_DIRS = ('bin/', 'skins/', 'divumwx/', 'divumwx-classic/')
 ROOT_EXCLUDED = {
     '.gitignore',
-    'build_card_bundle.py',
     'extract_strings.py',
-    'make_meteoalarm_icons.py',
 }
 # Always in the package: install.py does the updating, the version
 # file is what the next update checks against, and classic.json says

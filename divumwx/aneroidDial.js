@@ -1,6 +1,13 @@
 /*
 ##############################################################################################
-# aneroidDial.js version 1.0.3
+# aneroidDial.js version 1.1.0
+#  1.1.0: works: true (barometer.html) opens a window in the centre of the
+#         face onto the movement: the vacuum capsule, its spring, the lever,
+#         the sector arm, the chain and the hairspring, all moving with the
+#         needle. The maker's name moves onto the movement's plate, and the
+#         dial shows no digital reading (the page shows it beside the dial).
+#         With Reduce Motion on, the needle and the works go straight to
+#         each new reading.
 #  1.0.3: the compact dial (card) shows the reading in a window below the centre.
 #  1.0.2: palette() is shared, for the Wind Instrument card's dial.
 #  1.0.1: the compact dial (card) has no maker's name.
@@ -17,6 +24,7 @@
 #  var dial = DivumWXAneroid.create(svgElement, {
 #      compact: false,          // the card's version
 #      interactive: false,      // knob and set-hand dragging (barometer.html)
+#      works: false,            // the window onto the movement (full size only)
 #      onKnob: function(){},    // the centre knob was tapped
 #      onTurn: function(hpa){}  // the set hand was dragged to hpa (mode's own value)
 #  });
@@ -108,6 +116,8 @@ function create(svgNode, opts){
   var state = { unit:'hpa', mode:'barometer', shift:0 };
   var last = {};
   var url = function(name){ return 'url(#' + id + name + ')'; };
+  var works = !!opts.works && !compact, W = null;    // W: the movement's moving parts
+  function reduced(){ return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
 
   function defs(p){
     var d = svg.append('defs');
@@ -233,6 +243,10 @@ function create(svgNode, opts){
         .attr('fill', p.face1).attr('stroke', p.brass1).attr('stroke-width', 4);
       plate.append('text').attr('class', 'dial-reading').attr('x', C).attr('y', C + 91).attr('text-anchor', 'middle').attr('dominant-baseline', 'central')
         .attr('font-size', 38).attr('font-weight', 700).attr('fill', p.ink).style('font-variant-numeric', 'tabular-nums');
+    } else if (works){
+      // the maker's name is on the movement's plate; the reading is beside the dial
+      plate.append('text').attr('class', 'dial-mode').attr('x', C).attr('y', C + 124).attr('text-anchor', 'middle').attr('font-size', 12).attr('letter-spacing', 1.4).attr('font-weight', 700).attr('fill', p.red)
+        .text(MODES[state.mode].dial);
     } else {
       plate.append('text').attr('x', C).attr('y', C + 96).attr('text-anchor', 'middle')
         .attr('font-size', 26).attr('font-style', 'italic').attr('font-weight', 600).attr('fill', p.ink).text('DivumWX');
@@ -246,6 +260,8 @@ function create(svgNode, opts){
     var mk = compact ? 'M0,-263 L-10,-247 L10,-247 Z' : 'M0,-262 L-6,-252 L6,-252 Z';
     svg.append('path').attr('class', 'mark-high').attr('d', mk).attr('fill', p.red).attr('transform', 'translate(' + C + ',' + C + ')').style('display', 'none');
     svg.append('path').attr('class', 'mark-low').attr('d', mk).attr('fill', p.blue).attr('transform', 'translate(' + C + ',' + C + ')').style('display', 'none');
+
+    if (works) drawWorks(p);
 
     // brass set hand, then the blued-steel needle, then the centre boss
     var hands = svg.append('g').attr('filter', url('handShadow'));
@@ -299,6 +315,99 @@ function create(svgNode, opts){
     update({ value:last.value, set:last.set, high:last.high, low:last.low, animate:false });
   }
 
+  // ---- the window onto the movement (works: true) ----
+  // Drawn at radius 100 and scaled to the window (84: the weather words start
+  // just outside it). Pressure falling: the capsule swells, its stud lifts the
+  // lever, the sector arm swings down and the chain lets the hairspring unwind.
+  var WR = 84;
+  function drawWorks(p){
+    var d = svg.select('defs');
+    function grad(kind, name, stops, a){
+      var g = d.append(kind).attr('id', id + name);
+      Object.keys(a || {}).forEach(function(k){ g.attr(k, a[k]); });
+      stops.forEach(function(s){ g.append('stop').attr('offset', s[0]).attr('stop-color', s[1]).attr('stop-opacity', s[2] == null ? 1 : s[2]); });
+    }
+    grad('radialGradient', 'wkWell', [['0%', '#4a3a1c'], ['70%', '#2c210f'], ['100%', '#120c04']]);
+    grad('radialGradient', 'wkPlate', [['0%', '#c9a55a'], ['100%', '#7d5f26']], { cx:'40%', cy:'35%', r:'75%' });
+    grad('radialGradient', 'wkSilver', [['0%', '#fbfbf7'], ['55%', '#cfd2d4'], ['100%', '#8d9296']], { cx:'38%', cy:'32%', r:'75%' });
+    grad('linearGradient', 'wkRing', [['0%', p.brass0], ['50%', p.brass1], ['100%', p.brass2]], { x1:'0%', y1:'0%', x2:'100%', y2:'100%' });
+    grad('linearGradient', 'wkGlass', [['0%', '#fff', .55], ['40%', '#fff', .08], ['60%', '#fff', 0], ['100%', '#fff', .12]], { x1:'10%', y1:'0%', x2:'80%', y2:'100%' });
+    grad('linearGradient', 'wkBlued', [['0%', '#3b5f9e'], ['100%', '#132449']], { x1:'0%', y1:'0%', x2:'100%', y2:'100%' });
+    d.append('clipPath').attr('id', id + 'wkClip').append('circle').attr('cx', C).attr('cy', C).attr('r', WR);
+    d.append('filter').attr('id', id + 'wkShadow').attr('x', '-20%').attr('y', '-20%').attr('width', '140%').attr('height', '140%')
+      .append('feDropShadow').attr('dx', 1.5).attr('dy', 2.5).attr('stdDeviation', 1.6).attr('flood-color', '#000').attr('flood-opacity', .55);
+    var sh = url('wkShadow');
+
+    var g = svg.append('g').attr('class', 'works').attr('pointer-events', 'none');
+    var w = g.append('g').attr('clip-path', url('wkClip'));
+    w.append('circle').attr('cx', C).attr('cy', C).attr('r', WR).attr('fill', url('wkWell'));
+    w.append('circle').attr('cx', C).attr('cy', C).attr('r', WR - 3).attr('fill', url('wkPlate'));
+    for (var k = 6, n = 0; k < WR; k += 2.2, n++) w.append('circle').attr('cx', C).attr('cy', C).attr('r', k).attr('fill', 'none')
+      .attr('stroke', n % 2 ? '#000' : '#fff').attr('stroke-opacity', .07);
+    var m = w.append('g').attr('transform', 'translate(' + C + ',' + C + ') scale(' + (WR / 100) + ')');
+
+    W = {};
+    // the vacuum capsule, corrugated silver, face on
+    W.cap = m.append('g').attr('filter', sh);
+    W.cap.append('circle').attr('r', 46).attr('fill', url('wkSilver')).attr('stroke', '#50555a').attr('stroke-width', 1.4);
+    for (var q = 40; q > 10; q -= 7){
+      W.cap.append('circle').attr('r', q).attr('fill', 'none').attr('stroke', '#fff').attr('stroke-opacity', .9).attr('stroke-width', 1.6).attr('transform', 'translate(-1,-1)');
+      W.cap.append('circle').attr('r', q).attr('fill', 'none').attr('stroke', '#454a50').attr('stroke-opacity', .6).attr('stroke-width', 1.1);
+    }
+    W.cap.append('circle').attr('r', 6).attr('fill', url('wkRing')).attr('stroke', '#3a2a0e').attr('stroke-width', .8);
+    // its spring, on two pillars
+    W.spring = m.append('path').attr('stroke', url('wkBlued')).attr('stroke-width', 6).attr('fill', 'none').attr('stroke-linecap', 'round').attr('filter', sh);
+    [-60, 60].forEach(function(x){
+      m.append('circle').attr('cx', x).attr('cy', 34).attr('r', 8).attr('fill', url('wkRing')).attr('stroke', '#3a2a0e').attr('stroke-width', .9).attr('filter', sh);
+      screw(m, x, 34, 4.4);
+    });
+    // the lever up to the rocking arbor, under its bridge and jewel
+    W.lever = m.append('path').attr('stroke', '#f3ecd8').attr('stroke-width', 2.6).attr('stroke-linecap', 'round').attr('fill', 'none').attr('filter', sh);
+    m.append('path').attr('d', 'M-60,-58 L-24,-58 Q-14,-58 -16,-46 L-26,-32 L-60,-32 Z')
+      .attr('fill', url('wkPlate')).attr('stroke', '#3e2d0c').attr('stroke-width', 1).attr('filter', sh);
+    W.arm = m.append('line').attr('x1', -30).attr('y1', -38).attr('stroke', '#f6f0de').attr('stroke-width', 2.4).attr('stroke-linecap', 'round');
+    m.append('circle').attr('cx', -30).attr('cy', -38).attr('r', 4.2).attr('fill', '#c4123a').attr('stroke', '#5c0a17').attr('stroke-width', .8);
+    m.append('circle').attr('cx', -30.9).attr('cy', -39.1).attr('r', 1.2).attr('fill', '#ffd0da');
+    screw(m, -52, -45, 4);
+    // the chain from the arm round the needle's arbor, and the hairspring
+    W.chain = m.append('path').attr('stroke', '#fff1bf').attr('stroke-width', 2.2).attr('fill', 'none').attr('stroke-dasharray', '1.8 1.2');
+    var sp = [];
+    for (var a = 0; a <= 3.5 * Math.PI * 2; a += 0.1){ var rr = 15 + a / (Math.PI * 2) * 4.6; sp.push([rr * Math.cos(a), rr * Math.sin(a)]); }
+    W.coil = m.append('path').attr('d', d3.line()(sp)).attr('stroke', '#2d4f8f').attr('stroke-width', 1.9).attr('fill', 'none');
+    m.append('circle').attr('r', 9).attr('fill', url('wkRing')).attr('stroke', '#3a2a0e').attr('stroke-width', .9);
+    [[62, -46], [40, -78], [-74, 2]].forEach(function(pt){ screw(m, pt[0], pt[1], 5); });
+    // the maker's name, engraved on the plate
+    m.append('text').attr('x', 46).attr('y', -18).attr('text-anchor', 'middle').attr('font-size', 11).attr('font-style', 'italic').attr('font-weight', 700)
+      .attr('fill', '#3d2c0c').attr('fill-opacity', .75).text('DivumWX');
+    m.append('text').attr('x', 46).attr('y', -6).attr('text-anchor', 'middle').attr('font-size', 6).attr('letter-spacing', 1.6).attr('font-weight', 700)
+      .attr('fill', '#3d2c0c').attr('fill-opacity', .7).text('ANEROID');
+    // the glass and its ring
+    w.append('circle').attr('cx', C).attr('cy', C).attr('r', WR).attr('fill', 'none').attr('stroke', '#000').attr('stroke-opacity', .55).attr('stroke-width', 8).attr('filter', sh);
+    g.append('circle').attr('cx', C).attr('cy', C).attr('r', WR).attr('fill', url('wkGlass'));
+    g.append('circle').attr('cx', C).attr('cy', C).attr('r', WR + 2.5).attr('fill', 'none').attr('stroke', url('wkRing')).attr('stroke-width', 5);
+    g.append('circle').attr('cx', C).attr('cy', C).attr('r', WR + 5).attr('fill', 'none').attr('stroke', p.brass2).attr('stroke-width', .8).attr('opacity', .7);
+    g.append('circle').attr('cx', C).attr('cy', C).attr('r', WR).attr('fill', 'none').attr('stroke', p.brass2).attr('stroke-width', .8);
+
+    function screw(sel, x, y, r){
+      var sg = sel.append('g').attr('transform', 'translate(' + x + ',' + y + ') rotate(' + ((x * 7 + y * 3) % 180) + ')');
+      sg.append('circle').attr('r', r).attr('fill', url('wkSilver')).attr('stroke', '#3c3f42').attr('stroke-width', .7);
+      sg.append('line').attr('x1', -r * .75).attr('x2', r * .75).attr('stroke', '#3c3f42').attr('stroke-width', Math.max(.8, r * .28));
+    }
+  }
+  // Moves the works to the needle's angle (degrees from the top).
+  function setWorks(deg){
+    if (!W) return;
+    var t = Math.max(0, Math.min(1, (deg + SWEEP) / (2 * SWEEP))), lo = 1 - t;
+    W.cap.attr('transform', 'translate(0,36) scale(' + (1 + lo * 0.07) + ')');
+    var stud = 32 - lo * 5;
+    W.spring.attr('d', 'M-60,34 C-36,' + (22 - lo * 4) + ' 36,' + (22 - lo * 4) + ' 60,34');
+    W.lever.attr('d', 'M0,' + stud + ' L-28,-28');
+    var ang = -0.6 + t * 1.2, tip = [-30 + 32 * Math.cos(ang), -38 + 32 * Math.sin(ang)];
+    W.arm.attr('x2', tip[0]).attr('y2', tip[1]);
+    W.chain.attr('d', 'M' + tip[0] + ',' + tip[1] + ' L-3,-11 A11,11 0 1 1 -11,3');
+    W.coil.attr('transform', 'rotate(' + (t * 170) + ')');
+  }
+
   function rotTween(from, to){
     return function(){ var i = d3.interpolateNumber(from, to); return function(t){ return 'translate(' + C + ',' + C + ') rotate(' + i(t) + ')'; }; };
   }
@@ -310,10 +419,18 @@ function create(svgNode, opts){
       var to = angle(v), from = needleDeg == null ? -SWEEP : needleDeg;
       needleDeg = to;
       var n = svg.select('.needle');
-      if (u.animate && Math.abs(to - from) > 0.01) n.transition().duration(1400).ease(d3.easeCubicInOut).attrTween('transform', rotTween(from, to));
-      else n.interrupt().attr('transform', 'translate(' + C + ',' + C + ') rotate(' + to + ')');
+      if (u.animate && !reduced() && Math.abs(to - from) > 0.01){
+        n.transition().duration(1400).ease(d3.easeCubicInOut).attrTween('transform', rotTween(from, to))
+          .tween('works', function(){ var i = d3.interpolateNumber(from, to); return function(t){ setWorks(i(t)); }; });
+      } else {
+        n.interrupt().attr('transform', 'translate(' + C + ',' + C + ') rotate(' + to + ')');
+        setWorks(to);
+      }
       svg.select('.dial-reading').text((v * HPA_TO[state.unit]).toFixed(UNIT[state.unit].dp));
-    } else svg.select('.dial-reading').text('');
+    } else {
+      svg.select('.dial-reading').text('');
+      setWorks(needleDeg == null ? -SWEEP : needleDeg);
+    }
 
     var has = u.set != null && isFinite(u.set);
     svg.select('.set-hand').style('display', has ? null : 'none')

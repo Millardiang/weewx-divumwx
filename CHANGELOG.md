@@ -1,5 +1,55 @@
 ## Unreleased — for 4.0.0
 
+### The barometer shows its works
+- barometer.html 1.3.0, aneroidDial.js 1.1.0: a round window in the centre
+  of the face shows the movement (the vacuum capsule, its spring, the lever
+  to the jewelled arbor, the sector arm, the chain and the hairspring), and
+  it moves with the needle: as pressure falls the capsule swells, the arm
+  swings down and the hairspring unwinds. DivumWX and ANEROID are engraved
+  on the movement's plate. The dial no longer shows the reading in figures:
+  the panel beside it does. With Reduce Motion on, the needle and the works
+  go straight to each new reading. The Aneroid Barometer card is unchanged.
+  index.html, kiosk.html and modalMetar.html load aneroidDial.js as ?v=1.1.0.
+
+### Redundant files removed
+- Gone: README.txt (notes for a 3.x update), license.txt (an older copy of
+  LICENSE, which stays; README.md now links LICENSE), build_card_bundle.py
+  (it joined the separate card files cardsBundleNew.js replaced), the
+  copies of three tests in bin/user/ (the ones in tests/ stay; bin/user's
+  were never installed or run), and Brass's nearbymetar.html (only the
+  expanded Current Conditions card opened it; Classic keeps its own).
+  A station's old copies of README.txt and license.txt next to weewx.conf
+  are removed on install (DIVUMWX_RETIRED_ROOT_FILES).
+- The level-less MeteoAlarm icons, copies of the yellow ones, are gone: a
+  warning with no level now shows meteoalarm_<symbol>_2.svg
+  (cardsBundleNew.js 2.5.1, and 1.35.3 for Classic). The icon tool no
+  longer writes them, or the unused info icons.
+- js/d3.v3.min.js and js/iopctrl.js, which only Classic's METAR modal uses,
+  are in divumwx-classic/ now, so Brass stations don't get them.
+- make_meteoalarm_icons.py and its meteoalarm_icon_sources/ are in tools/:
+  as a repo-root file it was copied next to weewx.conf on every install,
+  and that copy is removed.
+
+### Unused images removed from divumwx/img
+- Neither dashboard uses them, and nothing else refers to them: flood.svg
+  (the flood warnings use flood1 to flood4), manifest.json (no page links
+  it), purpleair.svg, the empty tipper/ folder, and the five
+  meteoalarm_info icons (the MeteoAlarm warnings use a symbol and a level).
+  An install removes them from the site.
+
+### DivumWX Classic: fact cards, and only the icons it uses
+- Weather fact cards on Classic: as on Brass and Enamel they fill the last
+  row of cards, chosen at random and chosen again every 30 minutes, with
+  Meteocons icons (index.html 3.2.2). The fact cards are now their own
+  file, cardFacts.js 1.3.0, shared by both dashboards: Classic names its
+  icon folder in the script tag's data-icons. cardsBundleNew.js 2.5.0
+  (Brass) no longer holds them; index.html and kiosk.html load it as
+  ?v=2.5.0.
+- Classic keeps only the Meteocons icons it uses: 98 of the 238 (the
+  current conditions, forecast, METAR, meteogram, UV, moon and fact card
+  icons). tests/test_classic_style.py checks every icon Classic names is
+  there.
+
 ### DivumWX Classic: a choice of dashboard at install
 - The installer's first question is the dashboard style: brass (DivumWX
   Brass and Enamel, the default) or classic (the 3.2.0 dashboard). The

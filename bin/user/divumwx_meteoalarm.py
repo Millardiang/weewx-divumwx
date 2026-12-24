@@ -105,7 +105,7 @@ LEVEL_ADVICE = {
        "Follow orders and advice from your authorities under all circumstances.",
 }
 COLOR_WORDS = ("Green", "Yellow", "Orange", "Red", "Amber", "Moderate", "Severe", "Extreme")
-ICONS = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13}   # icons/meteoalarm_N.svg that exist
+ICONS = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13}   # symbols with icons (meteoalarm_N_<level>.svg)
 
 LANG_NAMES = {
     "bg": "Български", "ca": "Català", "cs": "Čeština", "cy": "Cymraeg", "da": "Dansk",

@@ -1,6 +1,8 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.35.2
+# cardsBundleNew.js version 1.35.3
+#  1.35.3: a MeteoAlarm warning with no level shows the yellow icon
+#         (meteoalarm_<symbol>_2.svg; the level-less copies are gone).
 #  1.35.2: DivumWX Classic: the Aneroid Barometer card removed (it belongs
 #          to the Brass and Enamel style).
 #  1.35.1: Aneroid Barometer card: smaller dial, no maker's name.
@@ -1727,7 +1729,8 @@ try {
   // Black symbol in a triangle of the warning's colour: meteoalarm_<symbol>_<level>.svg
   function maIcon(a){
     var name = String(a.icon || 'meteoalarm_000.svg');
-    if (a.level >= 1 && a.level <= 4) name = name.replace(/\.svg$/, '_' + a.level + '.svg');
+    // a warning with no level shows the yellow (level 2) icon
+    name = name.replace(/\.svg$/, '_' + ((a.level >= 1 && a.level <= 4) ? a.level : 2) + '.svg');
     return './img/meteoalarm/' + name;
   }
   function meteoalarmSections(doc, inUk){

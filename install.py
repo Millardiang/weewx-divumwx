@@ -3687,7 +3687,7 @@ def update_frontend_paths(paths, style, manifest=None):
 
 DIVUMWX_FRONTEND_EXCLUDED_FILES = {'bootstrap.min.js'}
 
-# Files sitting directly in the extension's repo root (README.md, license.txt,
+# Files sitting directly in the extension's repo root (README.md, LICENSE,
 # install.py itself, etc.) that get mirrored alongside weewx.conf -- see
 # copy_divumwx_root_files() below. This is an exclusion list, not an
 # inclusion list: every *file* directly in the repo root is copied except
@@ -3701,10 +3701,8 @@ DIVUMWX_ROOT_DOCS_EXCLUDED_FILES = {
     # Only present in an update package (see "Update packages" below);
     # describes the package, isn't a document for the station owner.
     'divumwx_update.json',
-    # Dev-only tooling for maintainers (building the bundled cardsBundle,
-    # finding strings to translate) -- not something an installed site
-    # needs a copy of.
-    'build_card_bundle.py',
+    # Dev-only tooling for maintainers (finding strings to translate) --
+    # not something an installed site needs a copy of.
     'extract_strings.py',
 }
 
@@ -3714,6 +3712,12 @@ DIVUMWX_ROOT_DOCS_EXCLUDED_FILES = {
 DIVUMWX_RETIRED_ROOT_FILES = {
     'merge_helpers.py': '_apply_owned_subsection',
     'extract_strings.py': 'Scans a JS card file for candidate user-facing strings',
+    # 4.0.0: gone from the release (README.txt held 3.x update notes;
+    # license.txt was a copy of LICENSE, which stays) or moved to tools/
+    'README.txt': 'DivumWX 3 - minimal mode update',
+    # (DivumWX's copy has always begun with a stray 'l')
+    'license.txt': 'l                    GNU GENERAL PUBLIC LICENSE',
+    'make_meteoalarm_icons.py': 'meteoalarm_icon_sources',
 }
 
 
@@ -3969,7 +3973,7 @@ def set_divumwx_permissions(dest_dir, printer, mode=DIVUMWX_FRONTEND_MODE):
 
 def copy_divumwx_root_files(extension_dir, dest_dir, printer):
     """
-    Copies the extension's own repo-root files (README.md, license.txt,
+    Copies the extension's own repo-root files (README.md, LICENSE,
     install.py, etc. -- anything directly in extension_dir that isn't a
     subdirectory and isn't in DIVUMWX_ROOT_DOCS_EXCLUDED_FILES) to
     dest_dir. dest_dir is the directory weewx.conf itself lives in --
@@ -5059,7 +5063,7 @@ class DivumwxInstaller(ExtensionInstaller):
         # report that would regenerate over them.
         disable_reports_overwriting_astro_pages(cfg, engine.root_dict['WEEWX_ROOT'], html_root, printer)
 
-        # Copy the extension's own repo-root files (README.md, license.txt,
+        # Copy the extension's own repo-root files (README.md, LICENSE,
         # install.py, etc.) alongside weewx.conf itself -- not WEEWX_ROOT,
         # which can differ from weewx.conf's own directory, and not the
         # invoking user's home folder, which may not be who WeeWX actually

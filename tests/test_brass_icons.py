@@ -27,7 +27,7 @@ for n in sorted(still):
 # The rule, page by page. A new page or card using the icons must be added here.
 STILL_ONLY = ['stationforecast.html', 'locationforecast.html', 'divumwf.js', 'divumwf.html', 'meteogram.js', 'charts-d3.html',
               'cardFacts.js']
-LIVE_ONLY = ['nearbymetar.html', 'modalMetar.html']
+LIVE_ONLY = ['modalMetar.html']
 CARDS_STILL = {'cardForecast.js'}
 CARDS_LIVE = {'cardCurrent.js', 'cardEvapoTranspiration.js', 'cardSolarEnergy.js', 'cardSolarEnergyFlow.js'}
 for f in os.listdir(WEB):
@@ -69,8 +69,6 @@ asked |= set(re.findall(r"'([a-z-]+)', *'[a-z-]+', *'[^']+'\]", read('meteogram.
 asked |= set(re.findall(r"\['([a-z-]+)',", read('meteogram.js').split('const WMO')[1].split('};')[0]))
 for f in ('stationforecast.html', 'locationforecast.html', 'divumwf.js'):
     asked |= set(re.findall(r":'([a-z-]+)'", read(f).split('const ICON_MAP')[1].split('};')[0]))
-wx = read('nearbymetar.html').split('const WX')[1].split('const OKTAS')[0]
-asked |= {i for m in re.findall(r"'([a-z-]+)', '([a-z-]+)', '[A-Z]", wx) for i in m}
 asked |= {i for m in re.findall(r"\['([a-z-]+)\.svg', *'([a-z-]+)\.svg'", read('modalMetar.html')) for i in m}
 asked |= {i for code in parts[2::2] for i in re.findall(r"'(?:brass/live/)?([a-z][a-z-]+)\.svg'", code)}
 asked |= set(re.findall(r"miniIcon\('([a-z-]+)'\)", read('cardsBundleNew.js')))

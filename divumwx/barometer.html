@@ -1,7 +1,10 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# barometer.html version 1.2.0
+# barometer.html version 1.3.0
+#  1.3.0: a window in the centre of the face onto the movement, which moves
+#         with the needle (aneroidDial.js 1.1.0, works: true); the dial no
+#         longer shows the reading in figures (the panel beside it does).
 #  1.2.0: the dial is drawn by aneroidDial.js, shared with the Aneroid
 #         Barometer card.
 #  1.1.0: one set hand for all three modes (it was kept per mode, so it
@@ -191,7 +194,7 @@ footer{ font-size:12px; color:var(--bs-secondary-color); }
 <script src="siteHeader.js?v=1.2.1"></script>
 <script src="stationTime.js"></script>
 <script src="js/d3.7.9.0.min.js"></script>
-<script src="aneroidDial.js?v=1.0.3"></script>
+<script src="aneroidDial.js?v=1.1.0"></script>
 <script src="units.js?v=1.0.2"></script>
 <script>
 (function(){
@@ -260,6 +263,7 @@ function dialShift(){ return A.shiftFor(offsetHpa()); }
 // ===================== Dial =====================
 var dial = A.create($('baroDial'), {
   interactive: true,
+  works: true,
   onKnob: function(){ setHand(); },
   onTurn: function(hpa){ saveSet({ sl:hpa - offsetHpa(), at:Date.now(), dragged:true }); render(false); }
 });
