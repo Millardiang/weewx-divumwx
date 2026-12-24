@@ -1,5 +1,21 @@
 ## Unreleased — for 4.0.0
 
+### Heatmaps: a Year list
+- heatmaps.js 1.2.0 (heatmaps.html 1.0.3), and Classic's heatmaps.js 1.0.1
+  (its heatmaps.html 1.0.3): beside Prev and Next, a list of the years the
+  station has data for, newest first. Picking one shows the same month that
+  year, or the nearest month with data (never one still to come); the list
+  follows Prev and Next across the turn of a year.
+
+### The version names the edition
+- The footer reads "DivumWX Brass and Enamel ver 4.0.0α" (index.html), or
+  "DivumWX Classic ver 4.0.0α" on Classic (Classic's index.html 3.2.3). So
+  do the debug pages' headings (debug.html 1.0.4, Classic's 1.0.2) and the
+  station information page (stationinfo.html 1.0.2), which both dashboards
+  share: archive.json gives it the edition in meta.divumwx_style. Classic's
+  DivumWF badge gives 4.0.0α (it still said 3.2.0; divumwf.html 1.0.15),
+  and tools/check_version.py checks Classic's labels too.
+
 ### The barometer shows its works
 - barometer.html 1.3.0, aneroidDial.js 1.1.0: a round window in the centre
   of the face shows the movement (the vacuum capsule, its spring, the lever

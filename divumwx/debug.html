@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# debug.html version 1.0.3
+# debug.html version 1.0.4
+#  1.0.4: the heading names the edition: DivumWX Brass and Enamel ver 4.x.x.
 #  1.0.3: no divumwxExpandedCards in the browser's storage list.
 #  1.0.2: wmo_icon_map.json renamed.
 #  Administrator's variable inspector: every value DivumWX reads, from every
@@ -497,7 +498,7 @@
       vars += countVars(s); miss += missingCount(s);
     });
     var meta = state['archive.json'] && state['archive.json'].json && state['archive.json'].json.meta || {};
-    $('station').textContent = [meta.station_location, meta.divumwx_version && 'DivumWX ' + meta.divumwx_version, meta.software_version && 'WeeWX ' + meta.software_version].filter(Boolean).join(' · ');
+    $('station').textContent = [meta.station_location, meta.divumwx_version && 'DivumWX Brass and Enamel ver ' + meta.divumwx_version, meta.software_version && 'WeeWX ' + meta.software_version].filter(Boolean).join(' · ');
     $('summary').innerHTML = '<b>' + vars + '</b> variables in <b>' + ok + '</b> files · ' + (miss ? '<span class="s-bad"><b>' + miss + '</b> missing values</span> · ' : '') +
       absent + ' files absent · ' + (bad ? '<span class="s-bad"><b>' + bad + '</b> with errors</span> · ' : '') + 'read ' + new Date().toLocaleTimeString();
   }

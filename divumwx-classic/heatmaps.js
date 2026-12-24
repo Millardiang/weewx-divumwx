@@ -1,6 +1,8 @@
 /*
 ##############################################################################################
-# heatmaps.js version 1.0.0
+# heatmaps.js version 1.0.1
+#  1.0.1: DivumWX Classic: a Year list beside Prev and Next, of the years
+#         the station has data for, as on Brass and Enamel.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -523,6 +525,7 @@
     }
     .hm-btn:hover { filter: brightness(1.08); }
     .hm-current-month { font-size:17px; font-weight:700; padding:0 6px; cursor:pointer; }
+    .hm-year { padding:6px 10px; font-weight:600; }
     .hm-data-info { font-size:12px; padding:4px 10px; background: var(--bs-card-bg); border-radius:20px; color: var(--bs-secondary-color); border:1px solid var(--bs-border-color); }
 
     .hm-metric-selector { display:flex; gap:10px; align-items:center; background: var(--bs-card-bg); border:1px solid var(--bs-border-color); border-radius:20px; padding:4px 12px; }
@@ -574,6 +577,7 @@
         <button class="hm-btn" id="hmPrev">\u25C0 <span id="hmPrevLabel">Prev</span></button>
         <span class="hm-current-month" id="hmCurrentMonth" title="Double-click to jump to the current month"></span>
         <button class="hm-btn" id="hmNext"><span id="hmNextLabel">Next</span> \u25B6</button>
+        <select class="hm-btn hm-year" id="hmYear" aria-label="Year"></select>
       </div>
       <div class="hm-metric-selector" id="hmMetricSelector" style="display:none;"></div>
       <span class="hm-data-info" id="hmDataInfo">\u2013</span>
@@ -600,6 +604,7 @@
     liveLabel: document.getElementById('hmLiveLabel'),
     prev: document.getElementById('hmPrev'),
     next: document.getElementById('hmNext'),
+    year: document.getElementById('hmYear'),
     currentMonth: document.getElementById('hmCurrentMonth'),
     dataInfo: document.getElementById('hmDataInfo'),
     metricSelector: document.getElementById('hmMetricSelector'),
@@ -950,7 +955,23 @@
     positionHmTooltip(event);
   }
 
+  // The Year list: every year with data, newest first, and the year shown.
+  function dataYears(){
+    const ys = new Set(Object.keys(monthDataByMonth).map(k => +k.split('-')[0]));
+    ys.add(currentYear);
+    return [...ys].sort((a, b) => b - a);
+  }
+  function syncYearSelect(){
+    const ys = dataYears();
+    const have = [...els.year.options].map(o => +o.value);
+    if (have.join() !== ys.join()) els.year.innerHTML = ys.map(y => '<option value="' + y + '">' + y + '</option>').join('');
+    els.year.value = String(currentYear);
+    els.year.setAttribute('aria-label', DivumWXI18N.t('Year'));
+    els.year.title = DivumWXI18N.t('Year');
+  }
+
   function buildHeatmap(){
+    syncYearSelect();
     if (!dataAvailable) {
       els.emptyState.style.display = '';
       els.chart.style.display = 'none';
@@ -1061,6 +1082,20 @@
   els.next.addEventListener('click', () => {
     currentMonth++;
     if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+    buildHeatmap();
+  });
+  // a year from the list: the same month that year if it has data, else the
+  // nearest month that does (never a month still to come)
+  els.year.addEventListener('change', () => {
+    const y = +els.year.value;
+    if (!y) return;
+    const now = stationNow(), lastMonth = y === now.getUTCFullYear() ? now.getUTCMonth() : 11;
+    const months = [];
+    for (let m = 0; m <= lastMonth; m++) if (monthDataByMonth[y + '-' + m]) months.push(m);
+    let m = Math.min(currentMonth, lastMonth);
+    if (months.length && months.indexOf(m) < 0)
+      m = months.reduce((best, x) => Math.abs(x - currentMonth) < Math.abs(best - currentMonth) ? x : best, months[0]);
+    currentYear = y; currentMonth = m;
     buildHeatmap();
   });
   els.currentMonth.addEventListener('dblclick', () => {

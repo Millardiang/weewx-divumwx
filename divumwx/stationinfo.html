@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# stationinfo.html version 1.0.1
+# stationinfo.html version 1.0.2
+#  1.0.2: DivumWX names the edition: Brass and Enamel ver 4.x.x, or Classic
+#         ver 4.x.x (archive.json meta.divumwx_style).
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 #
@@ -213,7 +215,7 @@ function renderTiles(){
     (url ? row('Website', `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(urlShown)}</a>`, url) : ''));
 
   const software = tile('Software',
-    row('DivumWX', esc(m.divumwx_version || '—')) +
+    row('DivumWX', m.divumwx_version ? esc((m.divumwx_style === 'classic' ? 'Classic' : 'Brass and Enamel') + ' ver ' + m.divumwx_version) : '—') +
     row('WeeWX', esc(m.software_version || '—')) +
     row('Python', esc(m.python_version || '—')) +
     row('Operating system', esc(m.os_version || '—'), m.os_version) +

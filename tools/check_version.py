@@ -59,6 +59,8 @@ CHECKS = [
     ('divumwx/index.html', r'# index\.html version (\S+)', 'collection version banner', False, False),
     ('divumwx/index.html', r'id="footerDivumwxVer">([^<]+)<', 'footer fallback label', False, True),
     ('divumwx/divumwf.html', r'id="wfBrandVersion">v([^<]+)<', 'brand badge', False, True),
+    ('divumwx-classic/index.html', r'DivumWX Classic ver <span id="footerDivumwxVer">([^<]+)<', 'Classic footer fallback label', False, True),
+    ('divumwx-classic/divumwf.html', r'id="wfBrandVersion">v([^<]+)<', 'Classic brand badge', False, True),
     ('INSTALLATION_GUIDE.md', r'covers DivumWX \*\*([^*]+)\*\*', 'guide version', False, True),
     ('README.md', r'WeeWX Version (' + LABEL_RE + ')', 'README title', True, True),
     # the top entry: a released "## X.Y.Z[-pre]", or "## Unreleased — for X.Y.Z"

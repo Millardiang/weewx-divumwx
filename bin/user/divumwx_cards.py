@@ -757,6 +757,8 @@ class DivumwxCards(SearchList):
             # Release version for the dashboard footer (archive.json meta).
             # shown in the dashboard footer, so the display form (3.0.0β)
             'divumwx_version': json.dumps(DIVUMWX_VERSION_LABEL),
+            # the edition, for pages both dashboards share (stationinfo.html)
+            'divumwx_style': json.dumps(dashboard_style(cards_section)),
             'divumwx_available_files': json.dumps(self._available_files()),
             # $divumwx_forecast_model: the Open-Meteo model this station's
             # forecast is pinned to ([WeatherAPI] [[Forecast]]

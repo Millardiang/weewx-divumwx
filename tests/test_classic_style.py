@@ -148,6 +148,13 @@ ids = set(re.findall(r'data-card-id="(card[A-Za-z0-9]+)"', code['index.html']))
 check('cardAneroid' not in ids and {'cardBarometer', 'cardHumidity', 'cardAnemometer', 'cardWindCompass'} <= ids,
       'Classic: the arc gauge cards and no Aneroid Barometer card')
 
+# ---- the version line names the edition ----
+brass_index = open(os.path.join(ROOT, 'divumwx', 'index.html'), encoding='utf-8').read()
+check('DivumWX Brass and Enamel ver <span id="footerDivumwxVer">' in brass_index, 'Brass footer: DivumWX Brass and Enamel ver 4.x.x')
+check('DivumWX Classic ver <span id="footerDivumwxVer">' in code['index.html'], 'Classic footer: DivumWX Classic ver 4.x.x')
+info = open(os.path.join(ROOT, 'divumwx', 'stationinfo.html'), encoding='utf-8').read()
+check("m.divumwx_style === 'classic' ? 'Classic' : 'Brass and Enamel'" in info, 'station information names the edition')
+
 # ---- the card names archive.json publishes ----
 brass = ['cardClockOutlook', 'cardTemperature', 'cardWindInstrument', 'cardAneroid', 'cardHygrometer',
          'cardPyranometer', 'cardUvMeter', 'cardBarometer']
@@ -179,6 +186,7 @@ for style, want in (('classic', 'cardBarometer'), ('brass', 'cardAneroid')):
             .get_extension_list(TS(), None)[0]
         got = tags['divumwx_enabled_cards']
         check(want in got and ('cardAneroid' in got) == (style == 'brass'), 'archive.json, %s: %s' % (style, got))
+        check(json.loads(tags['divumwx_style']) == style, 'archive.json names the edition: %s' % style)
     except Exception as e:
         print('note  archive.json check skipped (%s: %s)' % (type(e).__name__, e))
 
