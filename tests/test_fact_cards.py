@@ -22,7 +22,9 @@ def check(c, m):
 
 bundle = open(os.path.join(ROOT, 'divumwx', 'cardsBundleNew.js'), encoding='utf-8').read()
 index = open(os.path.join(ROOT, 'divumwx', 'index.html'), encoding='utf-8').read()
-sec = bundle[bundle.index('/* ===== cardFacts.js ===== */'):]
+sec = open(os.path.join(ROOT, 'divumwx', 'cardFacts.js'), encoding='utf-8').read()
+check('cardFacts.js =====' not in bundle, 'the fact cards are in their own file, not the bundle')
+check('<script src="cardFacts.js?v=' in index, 'Brass loads cardFacts.js')
 
 themes = re.findall(r"\{ theme: '([^']+)', icon: '([^']+)',(?: draw: '[a-z]+',)? facts: \[\s*'(.*?)',\s*'(.*?)'\] \}", sec, re.S)
 check(len(themes) == 14, 'fourteen themes')
@@ -35,6 +37,19 @@ check(":not(.card-fact)')].filter" in index or ":not(.card-fact)')]\n" in index 
 check("draw: 'snowflake'" in sec and 'function snowflakeSvg()' in sec, 'the Snow card draws its snowflake with D3')
 for theme, icon, a, b in themes:
     check(os.path.exists(os.path.join(ROOT, 'divumwx', 'brass', 'still', icon + '.svg')), '%s icon %s' % (theme, icon))
+
+# DivumWX Classic: the same cards, from the same file, with Meteocons icons
+classic = open(os.path.join(ROOT, 'divumwx-classic', 'index.html'), encoding='utf-8').read()
+m = re.search(r'<script src="cardFacts.js\?v=[^"]+" data-icons="\./([^"]+)"></script>', classic)
+check(bool(m), 'Classic loads cardFacts.js with its own icon folder')
+check(re.findall(r'<div id="factCard(\d+)" class="card card-fact" draggable="false"></div>', classic) == mounts,
+      'Classic: the same fourteen mounts')
+check('setInterval(fillLastRow, FACT_REDRAW_MS)' in classic and 'FACT_REDRAW_MS = 30 * 60 * 1000' in classic
+      and 'function fillLastRow()' in classic and '  fillLastRow();' in classic, 'Classic: the last row filled, a new choice every 30 minutes')
+check(classic.count(':not(.card-fact)') >= 3, 'Classic: fact cards left out of the counts and dragging')
+if m:
+    for theme, icon, a, b in themes:
+        check(os.path.exists(os.path.join(ROOT, 'divumwx-classic', m.group(1), icon + '.svg')), 'Classic %s icon %s' % (theme, icon))
 
 # the facts as the page sees them (\' in the source is an apostrophe)
 keys = ['Weather fact', 'Did you know?'] + [t[0] for t in themes] + [f.replace("\\'", "'") for t in themes for f in t[2:]]

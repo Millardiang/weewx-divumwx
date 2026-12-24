@@ -120,8 +120,30 @@ check(not any(f.startswith('brass/') or f.startswith('brass') for f in want), 'C
 code = site_files
 def strip_comments(t):
     return re.sub(r'<!--.*?-->|/\*.*?\*/', '', t, flags=re.S)
-bad = [f for f, t in code.items() if re.search(r'barometer\.html|aneroid|brassInstruments|brass/', strip_comments(t), re.I)]
+# (cardFacts.js, shared, names Brass's icons only as its default: Classic's
+# script tag gives its own folder)
+bad = [f for f, t in code.items() if re.search(r'barometer\.html|aneroid|brassInstruments|brass/', strip_comments(t), re.I)
+       and f != 'cardFacts.js']
 check(not bad, 'Classic: nothing links the barometer page, the aneroid card or the brass files %s' % bad)
+check('data-icons="./meteocons/fill/svg/"' in code['index.html'], 'Classic: the fact cards use its Meteocons icons')
+
+# Only the Meteocons icons Classic uses are kept: every one it names is there
+icons = {f[len('meteocons/fill/svg/'):-4] for f in want if f.startswith('meteocons/fill/svg/') and f.endswith('.svg')}
+names = set()
+for f in ('cardsBundleNew.js', 'meteogram.js', 'modalMetar.html', 'nearbymetar.html', 'cardFacts.js'):
+    names |= set(re.findall(r"['\"/]([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\.svg", code[f]))
+names |= set(re.findall(r"icon: '([a-z0-9-]+)'", code['cardFacts.js']))
+wmo = open(os.path.join(CL, 'jsondata', 'meteocons_wmo_map.json'), encoding='utf-8').read()
+names |= {n[:-4] if n.endswith('.svg') else n for n in re.findall(r'"([a-z][a-z0-9-]*(?:\.svg)?)"', wmo)} & (icons | {'x'}) | \
+         {n[:-4] for n in re.findall(r'"([a-z][a-z0-9-]*\.svg)"', wmo)}
+names |= {'uv-index-%d' % n for n in range(1, 12)}
+names |= {'moon-' + p for p in ('new', 'full', 'first-quarter', 'last-quarter', 'waxing-crescent', 'waxing-gibbous',
+                                'waning-crescent', 'waning-gibbous')}
+names -= {'goodair'}  # the air quality card's own svg/aqi icons
+names = {n for n in names if not n.startswith(('favicon', 'logo', 'divumwx'))}
+missing = sorted(n for n in names if n not in icons and not any(f.endswith('/' + n + '.svg') for f in want))
+check(not missing, 'Classic: every Meteocons icon it names is installed %s' % missing[:8])
+check(len(icons) < 120, 'Classic: only the icons it uses (%d)' % len(icons))
 ids = set(re.findall(r'data-card-id="(card[A-Za-z0-9]+)"', code['index.html']))
 check('cardAneroid' not in ids and {'cardBarometer', 'cardHumidity', 'cardAnemometer', 'cardWindCompass'} <= ids,
       'Classic: the arc gauge cards and no Aneroid Barometer card')

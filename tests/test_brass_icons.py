@@ -25,9 +25,10 @@ for n in sorted(still):
     check('prefers-reduced-motion' in l, 'live/%s stands still for reduced motion' % n)
 
 # The rule, page by page. A new page or card using the icons must be added here.
-STILL_ONLY = ['stationforecast.html', 'locationforecast.html', 'divumwf.js', 'divumwf.html', 'meteogram.js', 'charts-d3.html']
+STILL_ONLY = ['stationforecast.html', 'locationforecast.html', 'divumwf.js', 'divumwf.html', 'meteogram.js', 'charts-d3.html',
+              'cardFacts.js']
 LIVE_ONLY = ['nearbymetar.html', 'modalMetar.html']
-CARDS_STILL = {'cardForecast.js', 'cardFacts.js'}
+CARDS_STILL = {'cardForecast.js'}
 CARDS_LIVE = {'cardCurrent.js', 'cardEvapoTranspiration.js', 'cardSolarEnergy.js', 'cardSolarEnergyFlow.js'}
 for f in os.listdir(WEB):
     if not f.endswith(('.html', '.js')): continue
@@ -40,7 +41,7 @@ for f in os.listdir(WEB):
 parts = re.split(r'/\* ===== (\S+) ===== \*/', read('cardsBundleNew.js'))
 for name, code in zip(parts[1::2], parts[2::2]):
     check(('brass/live/' in code) == (name in CARDS_LIVE), name + ': animated icons on live cards only')
-    check(('brass/still/' in code) == (name in CARDS_STILL), name + ': still icons on forecast and fact cards only')
+    check(('brass/still/' in code) == (name in CARDS_STILL), name + ': still icons on the forecast card only (and cardFacts.js)')
 
 # The drawn instruments are loaded, in order, wherever the cards are
 bundle = read('cardsBundleNew.js')
