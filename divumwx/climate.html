@@ -1,7 +1,12 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# climate.html version 1.1.2
+# climate.html version 1.2.0
+#  1.2.0: a chart under the Yearly report: each year's high, average and
+#         low temperature, from the first year of records to this one, in the
+#         unit chosen (the figures of each year's ANNUAL row). Click a year
+#         for its report. A link with ?year= opens that year again
+#         (it was forced to this year when the page's text loaded first).
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -146,6 +151,19 @@ body.season-winter, body.season-spring, body.season-summer, body.season-autumn {
 [data-bs-theme="light"]{ --noaa-tc-mix:42%; }
 [data-bs-theme="dark"]{ --noaa-tc-mix:55%; }
 .noaa-table td.tc{font-weight:600;}
+.noaa-yr-chart{margin:14px 0 6px;font-family:var(--bs-font-sans-serif);}
+.noaa-yr-chart-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 18px;margin:0 4px 6px;}
+.noaa-yr-chart-title{font-weight:700;font-size:13px;letter-spacing:.04em;}
+.noaa-yr-chart-key{display:flex;gap:16px;font-size:12px;}
+.noaa-yr-chart-key span{display:inline-flex;align-items:center;gap:6px;}
+.noaa-yr-chart-key i{display:inline-block;width:18px;height:3px;border-radius:2px;}
+.noaa-yr-chart-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+.noaa-yr-chart svg{display:block;width:100%;height:auto;}
+.noaa-yr-chart-note{font-size:11px;color:var(--bs-secondary-color);margin:4px 4px 0;}
+.noaa-yr-chart .m{cursor:pointer;}
+.noaa-yr-chart .m:hover rect{fill:var(--bw-accent);fill-opacity:.08;}
+.noaa-yr-chart .m:focus-visible{outline:none;}
+.noaa-yr-chart .m:focus-visible rect{stroke:var(--bw-accent);stroke-width:1.5;fill:var(--bw-accent);fill-opacity:.08;}
 .noaa-tc-legend{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 8px;font-size:10px;opacity:.85;}
 .noaa-tc-wrap{width:min(340px,60vw);}
 .noaa-tc-bar{width:100%;height:9px;border-radius:5px;border:1px solid var(--noaa-bdr);}
@@ -252,6 +270,7 @@ footer{font-size:12px;color:var(--bs-secondary-color);font-family:'Lexend', syst
           </thead>
           <tbody id="yrBody"></tbody>
         </table></div>
+        <div class="noaa-yr-chart" id="yrChart"></div>
       </div>
     </div>
   </div>
@@ -386,7 +405,7 @@ function stationNow(){
   var p = stationParts(new Date());
   return new Date(Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second));
 }
-let firstYear = stationNow().getUTCFullYear(), lastYear = stationNow().getUTCFullYear();
+let firstYear = stationNow().getUTCFullYear(), lastYear = stationNow().getUTCFullYear(), yearsKnown = false;
 
 function dateKey(ts){
   const p = stationParts(new Date(ts));
@@ -425,6 +444,8 @@ async function loadClimateData(){
       firstYear = parseInt(allDates[0].slice(0,4), 10);
       lastYear  = parseInt(allDates[allDates.length-1].slice(0,4), 10);
     }
+    yearsKnown = true;
+    yearsCache = null;
     errEl.style.display = 'none';
   }catch(e){
     console.warn('Re-ImaginedWX climate report: load failed —', e.message);
@@ -512,9 +533,12 @@ function populateSelectors(){
   for(let yr=lastYear; yr>=firstYear; yr--) yrOpts += `<option value="${yr}">${yr}</option>`;
   yrSel.innerHTML = yrOpts;
 
-  selYear = Math.max(firstYear, Math.min(lastYear, selYear ?? lastYear));
+  // until the data has loaded, the range is only this year: keep the year
+  // asked for (?year=) rather than forcing it to this one
+  const yr = Math.max(firstYear, Math.min(lastYear, selYear ?? lastYear));
+  if (yearsKnown) selYear = yr;
   moSel.value = selMonth;
-  yrSel.value = selYear;
+  yrSel.value = yr;
 }
 
 function updateUrl(){
@@ -578,6 +602,96 @@ function renderMonthly(){
   renderTempLegend('moTcLegend', sys);
 }
 
+// ---- The years chart: each year's high, average and low temperature ----
+// One point per year, from the first year of records to this one, with the
+// same figures as that year's ANNUAL row: the highest high, the lowest low,
+// and the average of the monthly means. A year with fewer than 360 days of
+// data (the first and the current one, or a gap) gets a hollow point.
+const YR_HIGH = '#D2553A', YR_AVG = 'var(--bw-accent)', YR_LOW = '#3E8FC4';
+let yearsCache = null;
+function yearSummaries(){
+  if(yearsCache) return yearsCache;
+  const out = [];
+  for(let yr = firstYear; yr <= lastYear; yr++){
+    const recs = buildMonthlyRecords(yr);
+    const means = recs.filter(r => r.meanTemp != null).map(r => r.meanTemp);
+    const highs = recs.filter(r => r.maxTemp != null).map(r => r.maxTemp);
+    const lows = recs.filter(r => r.minTemp != null).map(r => r.minTemp);
+    out.push({ yr, days: recs.reduce((n, r) => n + r.days, 0),
+      hiC: highs.length ? Math.max(...highs) : null,
+      loC: lows.length ? Math.min(...lows) : null,
+      avC: means.length ? means.reduce((a, b) => a + b, 0) / means.length : null });
+  }
+  return (yearsCache = out);
+}
+function renderYearsChart(sys){
+  const el = document.getElementById('yrChart');
+  if(!el) return;
+  const t = k => DivumWXI18N.t(k);
+  const cv = c => c == null ? null : convTemp(c, sys.temp);
+  const pts = yearSummaries().map(p => ({ ...p, hi: cv(p.hiC), av: cv(p.avC), lo: cv(p.loC), part: p.days < 360 }));
+  const vals = pts.flatMap(p => [p.hi, p.av, p.lo]).filter(v => v != null);
+  const unit = tempUnitLabel(sys), span = firstYear === lastYear ? String(firstYear) : firstYear + '\u2013' + lastYear;
+  const head = `<div class="noaa-yr-chart-head"><div class="noaa-yr-chart-title">${t('TEMPERATURE')} (${unit}) \u00B7 ${span}</div>` +
+    `<div class="noaa-yr-chart-key"><span><i style="background:${YR_HIGH}"></i>${t('High')}</span>` +
+    `<span><i style="background:${YR_AVG}"></i>${t('Average')}</span><span><i style="background:${YR_LOW}"></i>${t('Low')}</span></div></div>`;
+  if(!vals.length){ el.innerHTML = ''; return; }
+
+  const n = pts.length, W = Math.max(900, 120 + n * 22), H = 320, L = 46, R = 14, T = 18, B = 34;
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const step = (hi - lo) > 45 ? 10 : 5;
+  lo = Math.floor((lo - 1) / step) * step; hi = Math.ceil((hi + 1) / step) * step;
+  if(hi - lo < step * 3) hi = lo + step * 3;
+  const bw = (W - L - R) / n;
+  const x = i => L + bw * (i + 0.5), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const r1 = v => (Math.round(v * 10) / 10).toFixed(1);
+  // year labels: every year when there's room, else every 2nd or 5th (and always the last)
+  const every = bw >= 34 ? 1 : bw >= 17 ? 2 : 5;
+
+  let g = '';
+  for(let v = lo; v <= hi + 1e-9; v += step){
+    const yy = y(v).toFixed(1), zero = Math.abs(v - (sys.temp === 'F' ? 32 : 0)) < 1e-9;
+    g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="var(--bs-border-color)" stroke-width="${zero ? 1.4 : 0.8}"${zero ? '' : ' stroke-dasharray="3 4"'}/>` +
+         `<text x="${L - 8}" y="${yy}" text-anchor="end" dominant-baseline="central" font-size="11" fill="var(--bs-secondary-color)">${v}\u00B0</text>`;
+  }
+  const si = pts.findIndex(p => p.yr === selYear);
+  const sel = si < 0 ? '' : `<rect x="${(x(si) - bw / 2).toFixed(1)}" y="${T}" width="${bw.toFixed(1)}" height="${H - T - B}" fill="var(--bw-good)" fill-opacity=".14"/>`;
+  // lines broken where a year has no data, and the band from low to high
+  const runs = key => { const out = [[]]; pts.forEach((p, i) => p[key] == null ? out.push([]) : out[out.length - 1].push(i)); return out.filter(r => r.length); };
+  const path = (run, key) => run.map((i, k) => (k ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(pts[i][key]).toFixed(1)).join('');
+  const band = runs('hi').map(run => {
+    const both = run.filter(i => pts[i].lo != null);
+    if(both.length < 2) return '';
+    return `<path d="${path(both, 'hi')}L${both.slice().reverse().map(i => x(i).toFixed(1) + ',' + y(pts[i].lo).toFixed(1)).join('L')}Z" fill="var(--bw-accent)" fill-opacity=".10"/>`;
+  }).join('');
+  const line = (key, col, w, dash) => runs(key).map(run => run.length > 1
+    ? `<path d="${path(run, key)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>` : '').join('');
+  const dots = (key, keyC, col, r) => pts.map((p, i) => p[key] == null ? '' :
+    `<circle cx="${x(i).toFixed(1)}" cy="${y(p[key]).toFixed(1)}" r="${r}" fill="${p.part ? 'var(--noaa-bg)' : (tempColor(p[keyC]) || col)}" stroke="${col}" stroke-width="1.6"/>`).join('');
+  const years = pts.map((p, i) => {
+    const lab = (i % every === 0 || i === n - 1 || p.yr === selYear);
+    const tip = `${p.yr}: ${t('High')} ${p.hi != null ? r1(p.hi) + unit : '\u2014'}, ${t('Average')} ${p.av != null ? r1(p.av) + unit : '\u2014'}, ${t('Low')} ${p.lo != null ? r1(p.lo) + unit : '\u2014'}` +
+      (p.part ? ` (${p.days} ${t('days')})` : '');
+    return `<g class="m" data-year="${p.yr}" tabindex="0" role="button" aria-label="${tip}"><title>${tip}</title>` +
+      `<rect x="${(x(i) - bw / 2).toFixed(1)}" y="${T}" width="${bw.toFixed(1)}" height="${H - T - B}" fill="transparent"/>` +
+      (lab ? `<text x="${x(i).toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="11" fill="${p.yr === selYear ? 'var(--bs-body-color)' : 'var(--bs-secondary-color)'}"${p.yr === selYear ? ' font-weight="700"' : ''}>${p.yr}</text>` : '') + '</g>';
+  }).join('');
+
+  el.innerHTML = head + `<div class="noaa-yr-chart-scroll"><svg viewBox="0 0 ${W} ${H}" style="min-width:${Math.min(W, 640 + n * 4)}px" role="group" aria-label="${t('TEMPERATURE')} (${unit}) ${span}">` +
+    g + sel + band + line('av', YR_AVG, 2, '5 4') + line('hi', YR_HIGH, 2.2) + line('lo', YR_LOW, 2.2) +
+    dots('av', 'avC', 'var(--bw-accent)', 3) + dots('hi', 'hiC', YR_HIGH, 4) + dots('lo', 'loC', YR_LOW, 4) + years + '</svg></div>' +
+    `<div class="noaa-yr-chart-note">${t('Hollow points: a year with less than a full year of data.')}</div>`;
+  el.querySelectorAll('.m').forEach(m => {
+    const open = () => {
+      selYear = parseInt(m.dataset.year, 10);
+      document.getElementById('yrSel').value = selYear;
+      updateUrl(); renderAll();
+    };
+    m.addEventListener('click', open);
+    m.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); open(); } });
+  });
+}
+
 function renderYearly(){
   const sys = SYSTEMS[currentSystem];
   const tUnit = tempUnitLabel(sys), wUnit = windUnitLabel(sys), rUnit = rainUnitLabel(sys);
@@ -627,6 +741,7 @@ function renderYearly(){
 
   document.getElementById('yrBody').innerHTML = rows + summaryRow;
   renderTempLegend('yrTcLegend', sys);
+  renderYearsChart(sys);
   document.querySelectorAll('#yrBody tr.cl').forEach(tr=>{
     tr.addEventListener('click', ()=>{
       selMonth = parseInt(tr.dataset.month, 10);

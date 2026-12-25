@@ -1,3 +1,18 @@
+## Unreleased — for 4.1.0
+
+### Climate report: every year in one chart
+- climate.html 1.2.0: under the Yearly report, one chart of each year's
+  high, average and low temperature, from the first year of records to this
+  one, in the unit chosen: the same figures as each year's ANNUAL row, with
+  the band from low to high shaded and each point tinted on the report's
+  temperature scale. A year with less than a full year of data (the first,
+  the current one, or one with a gap) has hollow points; the year shown is
+  marked, and clicking a year (or Enter on it) opens its report. It scrolls
+  sideways on a phone. Classic shares the page.
+- A new phrase for the chart's note, in all 32 languages.
+- Fix: a link with ?year= (such as climate.html?year=2025) opened this year
+  instead whenever the page's text loaded before its data.
+
 ## 4.0.0 — 25 December 2026
 
 DivumWX Brass and Enamel: the first 4.x release. It also brings the work

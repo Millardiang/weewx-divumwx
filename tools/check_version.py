@@ -21,7 +21,9 @@ shown as 3.0.0β. The index.html banner and the guide's download links
 keep the plain version. For a pre-release the README title and the
 latest changelog entry may give the version it leads up to (2.0.0), and the
 changelog's top entry may still be "## Unreleased — for 2.0.0"; every other
-label must show the full version.
+label must show the full version. After a release, work for the next one
+goes under "## Unreleased — for 4.1.0" at the top: the check then reads the
+first released heading below it, which must still be this version.
 """
 
 import importlib.util
@@ -89,9 +91,12 @@ def main():
             continue
         match = re.search(pattern, text, re.MULTILINE)
         if rel == 'CHANGELOG.md':
-            # only the first "## " heading counts as the latest entry
-            first = re.search(r'^## .*$', text, re.MULTILINE)
-            match = re.match(pattern, first.group(0)) if first else None
+            # only the first "## " heading counts as the latest entry; after
+            # a release, an Unreleased heading above it is the next one's
+            heads = re.findall(r'^## .*$', text, re.MULTILINE)
+            if not prerelease:
+                heads = [h for h in heads if not h.startswith('## Unreleased')]
+            match = re.match(pattern, heads[0]) if heads else None
         allowed = {display_label(version) if shown else version} | ({base_version(version)} if prerelease and base_ok else set())
         if not match:
             problems.append(f"{rel}: {what} not found")
