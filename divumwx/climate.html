@@ -725,8 +725,8 @@ function renderYearsChart(sys){
         { key: 'lo', label: t('Low'), color: YR_LOW, fill: p => tempColor(p.loC) }] }, pts, t),
     yearsChart({ title: t('DEGREE DAYS'), unit: '', floor0: true, zero: 0,
       lines: [
-        { key: 'hdd', label: 'HDD', color: YR_LOW },
-        { key: 'cdd', label: 'CDD', color: YR_HIGH }] }, pts, t),
+        { key: 'hdd', label: 'HDD', color: YR_HIGH },
+        { key: 'cdd', label: 'CDD', color: YR_LOW }] }, pts, t),
     yearsChart({ title: `${t('PRECIPITATION')} (${rU})`, unit: ' ' + rU, floor0: true, zero: 0, dec: sys.rain === 'in' ? 2 : 1,
       bars: { key: 'rn', label: t('Total Rainfall'), color: YR_RAIN, bar: true } }, pts, t),
     yearsChart({ title: `${t('WIND')} (${wU})`, unit: ' ' + wU, floor0: true, zero: 0, dec: sys.wind === 'bf' ? 0 : 1,
