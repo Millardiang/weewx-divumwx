@@ -3915,8 +3915,9 @@ def prune_obsolete_frontend(dest_dir, installed, printer, version):
                 parent = os.path.dirname(parent)
 
     if removed:
-        printer.out(f"Removed {len(removed)} obsolete frontend file(s) from an earlier "
-                    f"release: " + ", ".join(removed), level=1)
+        printer.out(f"Removed {len(removed)} dashboard file(s) this installation no longer "
+                    f"uses (from an earlier release, or the other dashboard style): "
+                    + ", ".join(removed), level=1)
 
     if previous is None:
         leftovers = []
@@ -4756,6 +4757,9 @@ def apply_update_package(manifest, extension_dir, update_files, engine):
     # next to weewx.conf as a full install puts them.
     weewx_conf_dir = os.path.dirname(engine.config_path)
     copied_root = copy_divumwx_root_files(extension_dir, weewx_conf_dir, printer)
+    # and, as a full install does, DivumWX's own copies of root files that
+    # earlier releases put there and this one no longer ships
+    remove_retired_root_files(weewx_conf_dir, printer)
     set_divumwx_root_files_ownership(weewx_conf_dir, engine.config_path, printer, copied_root)
 
     printer.out(f"Updated {len(summary['copied'])} file(s) and removed "

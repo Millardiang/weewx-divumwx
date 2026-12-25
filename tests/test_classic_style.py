@@ -110,6 +110,9 @@ check(I.update_frontend_paths(files, 'brass', man) == {'divumwx/index.html': 'in
       'update: a Brass station gets divumwx/')
 check(I.update_frontend_paths(files, 'classic', man) == {'divumwx-classic/index.html': 'index.html', 'divumwx/js/lib.js': 'js/lib.js'},
       "update: a Classic station gets its own files and the shared ones, not Brass's")
+import inspect
+check('remove_retired_root_files(' in inspect.getsource(I.apply_update_package),
+      'update packages remove the retired root files, as a full install does')
 build = open(os.path.join(ROOT, 'tools', 'build_update.py'), encoding='utf-8').read()
 check("'divumwx-classic/'" in build and "'divumwx-classic/classic.json'" in build,
       'update packages carry divumwx-classic/, and always classic.json')

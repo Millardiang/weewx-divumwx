@@ -1,4 +1,16 @@
-## Unreleased — for 4.0.0
+## 4.0.0 — 25 December 2026
+
+DivumWX Brass and Enamel: the first 4.x release. It also brings the work
+listed under 3.3.0 below, which was never released on its own. Moving from
+3.x: see "DivumWX 4: moving from 3.x" in INSTALLATION_GUIDE.md.
+
+### Installer
+- An update package now removes DivumWX's old copies of retired root files
+  next to weewx.conf (README.txt, license.txt, make_meteoalarm_icons.py), as
+  a full install already did.
+- The note about removed dashboard files no longer calls them "from an
+  earlier release" only: after a change of style they are the other
+  style's.
 
 ### Heatmaps: a Year list
 - heatmaps.js 1.2.0 (heatmaps.html 1.0.3), and Classic's heatmaps.js 1.0.1
@@ -8,12 +20,12 @@
   follows Prev and Next across the turn of a year.
 
 ### The version names the edition
-- The footer reads "DivumWX Brass and Enamel ver 4.0.0α" (index.html), or
-  "DivumWX Classic ver 4.0.0α" on Classic (Classic's index.html 3.2.3). So
+- The footer reads "DivumWX Brass and Enamel ver 4.0.0" (index.html), or
+  "DivumWX Classic ver 4.0.0" on Classic (Classic's index.html 3.2.3). So
   do the debug pages' headings (debug.html 1.0.4, Classic's 1.0.2) and the
   station information page (stationinfo.html 1.0.2), which both dashboards
   share: archive.json gives it the edition in meta.divumwx_style. Classic's
-  DivumWF badge gives 4.0.0α (it still said 3.2.0; divumwf.html 1.0.15),
+  DivumWF badge gives 4.0.0 (it still said 3.2.0; divumwf.html 1.0.15),
   and tools/check_version.py checks Classic's labels too.
 
 ### The barometer shows its works
@@ -94,7 +106,7 @@
 ### DivumWX Brass and Enamel
 - The 4.x releases are branded DivumWX Brass and Enamel (page title and
   footer). The repository, the extension and the file names stay the same.
-  `DIVUMWX_VERSION` is `4.0.0-alpha`, shown as 4.0.0α. Includes everything
+  `DIVUMWX_VERSION` is `4.0.0`, shown as 4.0.0. Includes everything
   listed for 3.3.0 below.
 
 ### Breaking: the arc gauge cards are removed (cardsBundleNew.js 2.0.0)
@@ -269,7 +281,7 @@
 - Fixed: the meteogram asked for an icon that didn't exist for a
   thunderstorm with heavy hail (code 99).
 
-## Unreleased — for 3.3.0
+## 3.3.0 — not released on its own: part of 4.0.0
 
 ### Weather fact cards: every row of cards complete
 - `cardFacts.js` 1.2.0 (`cardsBundleNew.js` 1.42.0): seven more cards,

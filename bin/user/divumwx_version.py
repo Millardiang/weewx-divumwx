@@ -24,7 +24,7 @@ with the Greek letter instead: 3.0.0-beta is shown as 3.0.0β
 
 import re
 
-DIVUMWX_VERSION = "4.0.0-alpha"
+DIVUMWX_VERSION = "4.0.0"
 
 
 def version_label(version=DIVUMWX_VERSION):

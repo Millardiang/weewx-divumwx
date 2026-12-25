@@ -1,6 +1,6 @@
 # DivumWX Installation Guide
 
-This guide covers DivumWX **4.0.0α**. It assumes you already have a stable
+This guide covers DivumWX **4.0.0**. It assumes you already have a stable
 WeeWX 5 installation running with your own hardware driver.
 
 Tested on Debian 13 (Trixie) with:
@@ -64,7 +64,7 @@ sudo apt install python3-skyfield python3-requests
 ### Install or upgrade
 
 ```
-sudo weectl extension install https://github.com/Millardiang/weewx-divumwx/archive/refs/tags/ver.4.0.0-alpha.zip
+sudo weectl extension install https://github.com/Millardiang/weewx-divumwx/archive/refs/tags/ver.4.0.0.zip
 sudo systemctl restart weewx
 sudo weectl report run DivumWXReport
 ```
@@ -75,7 +75,7 @@ account WeeWX runs as (normally `weewx`). No manual `chown` is needed.
 ### Check the installation
 
 ```
-weectl extension list          # should show divumwx 4.0.0-alpha
+weectl extension list          # should show divumwx 4.0.0
 sudo journalctl -u weewx -n 100 --no-pager | grep -i divumwx
 ```
 
@@ -110,7 +110,7 @@ sudo mkdir -p /var/www/html/divumwx
 sudo chown -R $(whoami):$(whoami) /var/www/html/divumwx
 
 source ~/weewx-venv/bin/activate
-weectl extension install https://github.com/Millardiang/weewx-divumwx/archive/refs/tags/ver.4.0.0-alpha.zip
+weectl extension install https://github.com/Millardiang/weewx-divumwx/archive/refs/tags/ver.4.0.0.zip
 sudo systemctl restart weewx
 weectl report run DivumWXReport
 ```
@@ -187,6 +187,22 @@ sudo systemctl restart weewx
 If the update prints a note that the installer's settings logic changed, the
 release notes say whether the release brings new settings. If it does, run
 the full upgrade above as well to be asked for them.
+
+### DivumWX 4: moving from 3.x
+
+DivumWX 4 comes in two styles: **Brass and Enamel** (the new look, and the
+default) or **Classic** (the 3.2.0 dashboard, with its arc gauges and
+Meteocons icons).
+
+- **Recommended: the full upgrade** above. Its first question is which
+  style you want; your other settings are offered as the defaults.
+- **Or the update package** `divumwx-update-3.2.0-to-4.0.0.zip`, from 3.2.0
+  only. It asks no questions, so it gives you Brass and Enamel: your gauge
+  cards become the brass instruments, in the same places. To have Classic
+  instead, run the full upgrade afterwards and answer `classic`.
+
+Either way, reload the dashboard in your browser afterwards (Ctrl+F5, or
+Cmd+Shift+R on a Mac) so it doesn't show files it cached from 3.x.
 
 ### DivumWX-3: the On This Day page needs one full install
 

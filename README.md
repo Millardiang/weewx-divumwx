@@ -1,4 +1,4 @@
-# Welcome to the DivumWX skin for WeeWX Version 4.0.0α
+# Welcome to the DivumWX skin for WeeWX Version 4.0.0
 Copyright :copyright: 2026 Ian Millard and Sean Balfour, [GNU GENERAL PUBLIC LICENSE Version 3](LICENSE)
  
 # What's new in DivumWX Brass and Enamel (4.0.0)
