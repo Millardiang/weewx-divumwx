@@ -1,6 +1,6 @@
 ## Unreleased — for 4.1.0
 
-### Climate report: every year in one chart
+### Climate report: every year in charts
 - climate.html 1.2.0: under the Yearly report, one chart of each year's
   high, average and low temperature, from the first year of records to this
   one, in the unit chosen: the same figures as each year's ANNUAL row, with
@@ -9,6 +9,10 @@
   the current one, or one with a gap) has hollow points; the year shown is
   marked, and clicking a year (or Enter on it) opens its report. It scrolls
   sideways on a phone. Classic shares the page.
+- climate.html 1.3.0: three more charts of the same kind below it: degree
+  days (HDD and CDD), precipitation (each year's total, as bars; a part year
+  is pale) and wind (average and maximum), again the figures of each year's
+  ANNUAL row, in the units chosen.
 - A new phrase for the chart's note, in all 32 languages.
 - Fix: a link with ?year= (such as climate.html?year=2025) opened this year
   instead whenever the page's text loaded before its data.
