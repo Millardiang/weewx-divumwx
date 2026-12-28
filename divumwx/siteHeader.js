@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# siteHeader.js version 1.2.1
+# siteHeader.js version 1.2.2
+#  1.2.2: the menu button (and the menu it opens) only with one or two cards per row; with three or more the links are in the header.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -95,7 +96,7 @@ function initSharedHeader(){
 
   function updateNavCollapse(){
     if (!navbar || !navWrap || !menuInner || !menuBtn) return;
-    var collapsed = Math.max(1, Math.floor((window.innerWidth - 20) / 319)) <= 3;
+    var collapsed = Math.max(1, Math.floor((window.innerWidth - 20) / 319)) <= 2;
     if (collapsed && navbar.parentElement !== menuInner) {
       navbar.classList.add('site-nav--menu');
       menuInner.appendChild(navbar);

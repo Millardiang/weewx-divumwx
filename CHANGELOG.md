@@ -17,6 +17,12 @@
 - Fix: a link with ?year= (such as climate.html?year=2025) opened this year
   instead whenever the page's text loaded before its data.
 
+### Header: menu button only on narrow screens
+- The header shows its links in full with three or more cards per row; the
+  menu button (☰) only appears with one or two cards per row (it used to
+  appear with three as well). On every page, in Brass and Classic:
+  the dashboard's index.html (Classic's 3.2.4), header.js 1.0.2, siteHeader.js 1.2.2.
+
 ## 4.0.0 — 25 December 2026
 
 DivumWX Brass and Enamel: the first 4.x release. It also brings the work

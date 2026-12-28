@@ -2,6 +2,7 @@
 <!--
 ##############################################################################################
 # index.html version 4.0.0
+#  4.0.0: the menu button (and the menu it opens) only with one or two cards per row; with three or more the links are in the header.
 #  4.0.0: a click on a card opens its modal again: the cards that expanded
 #         across the grid (DivumWX-3) are gone, with Collapse all; the list
 #         of expanded cards kept in the browser is cleared.
@@ -1137,7 +1138,7 @@ function updateNavCollapse() {
   const menuBtn = document.getElementById('menuBtn');
   if (!navbar || !navWrap || !menuInner || !menuBtn) return;
 
-  const collapsed = cardsPerRow() <= 3;
+  const collapsed = cardsPerRow() <= 2;
   if (collapsed && navbar.parentElement !== menuInner) {
     navbar.classList.add('site-nav--menu');
     menuInner.appendChild(navbar);

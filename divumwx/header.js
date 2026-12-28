@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# header.js version 1.0.1
+# header.js version 1.0.2
+#  1.0.2: the menu button (and the menu it opens) only with one or two cards per row; with three or more the links are in the header.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -71,7 +72,7 @@ function initSharedHeader(){
 
   function updateNavCollapse(){
     var colCount = getGridColumnCount();
-    var collapsed = (colCount !== null) ? (colCount <= 3) : (window.innerWidth <= 953);
+    var collapsed = (colCount !== null) ? (colCount <= 2) : (window.innerWidth < 977);
     if (collapsed && navbar.parentElement !== menuInner) {
       navbar.classList.add('site-nav--menu');
       menuInner.appendChild(navbar);

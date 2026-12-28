@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# index.html version 3.2.3
+# index.html version 3.2.4
+#  3.2.4: the menu button (and the menu it opens) only with one or two cards per row; with three or more the links are in the header.
 #  3.2.3: the footer reads DivumWX Classic ver 4.x.x.
 #  3.2.2: DivumWX Classic: weather fact cards (cardFacts.js, with Meteocons
 #         icons) fill the last row of cards, chosen at random and chosen
@@ -1437,7 +1438,7 @@ function updateNavCollapse() {
   const menuBtn = document.getElementById('menuBtn');
   if (!navbar || !navWrap || !menuInner || !menuBtn) return;
 
-  const collapsed = cardsPerRow() <= 3;
+  const collapsed = cardsPerRow() <= 2;
   if (collapsed && navbar.parentElement !== menuInner) {
     navbar.classList.add('site-nav--menu');
     menuInner.appendChild(navbar);
