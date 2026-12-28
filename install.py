@@ -3945,17 +3945,27 @@ def prune_obsolete_frontend(dest_dir, installed, printer, version):
     return removed
 
 
+# Folders rwxrwxr-x; files rw-rw-r--. Files used to get 775 as well, which
+# marked every page, picture and JSON file executable for no reason.
 DIVUMWX_FRONTEND_MODE = 0o775
+DIVUMWX_FRONTEND_FILE_MODE = 0o664
 
 
-def set_divumwx_permissions(dest_dir, printer, mode=DIVUMWX_FRONTEND_MODE):
-    """Recursively chmods dest_dir and everything under it."""
+def set_divumwx_permissions(dest_dir, printer, mode=DIVUMWX_FRONTEND_MODE,
+                            file_mode=DIVUMWX_FRONTEND_FILE_MODE):
+    """Recursively chmods dest_dir and everything under it: folders to mode,
+    files to file_mode."""
     all_ok = True
 
-    def _apply(path):
+    def _apply(path, m=mode):
         nonlocal all_ok
+        # Never through a link: chmod follows it, and a link placed in the
+        # web folder could point at any file on the system while the
+        # installer runs as root.
+        if os.path.islink(path):
+            return
         try:
-            os.chmod(path, mode)
+            os.chmod(path, m)
         except OSError as e:
             printer.out(f"WARNING: could not chmod {path}: {e}", level=1)
             all_ok = False
@@ -3965,10 +3975,10 @@ def set_divumwx_permissions(dest_dir, printer, mode=DIVUMWX_FRONTEND_MODE):
         for name in dirs:
             _apply(os.path.join(root, name))
         for name in files:
-            _apply(os.path.join(root, name))
+            _apply(os.path.join(root, name), file_mode)
 
     if all_ok:
-        printer.out(f"Set {oct(mode)} recursively on {dest_dir}", level=2)
+        printer.out(f"Set {oct(mode)} on folders and {oct(file_mode)} on files under {dest_dir}", level=2)
     return all_ok
 
 
@@ -4702,7 +4712,7 @@ def apply_update_package(manifest, extension_dir, update_files, engine):
         dest = os.path.join(html_root, rel)
         _atomic_copy(src, dest)
         try:
-            os.chmod(dest, DIVUMWX_FRONTEND_MODE)
+            os.chmod(dest, DIVUMWX_FRONTEND_FILE_MODE)
             if owner is not None and hasattr(os, 'geteuid') and os.geteuid() == 0:
                 # The file and any folder it needed, up to the web root.
                 path = dest

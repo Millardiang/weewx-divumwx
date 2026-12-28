@@ -1,6 +1,7 @@
 """
 ##############################################################################################
-# divumwx_meteoalarm.py version 1.0.1
+# divumwx_meteoalarm.py version 1.0.2
+#  1.0.2: a warning's web link becomes a link only if it is a web (http/https) address.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -444,7 +445,8 @@ def esc(text):
 
 def text_to_html(text, url=""):
     out = esc(str(text or "").strip())
-    if url:
+    # only a web address becomes a link (never javascript: or the like)
+    if url and re.match(r"https?://", str(url), re.I):
         e = esc(url)
         out = out.replace(e, '<a href="%s" target="_blank" rel="noopener">%s</a>' % (e, e))
     return out.replace("\r\n", "\n").replace("\n", "<br/>")

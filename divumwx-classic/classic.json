@@ -143,7 +143,8 @@
   "celestial/dome.js": "44915102e8ea7631be92659b001f061f0e60590f9623567679557a5f45fda7e3",
   "celestial/index.html": "fd0cacadf281713b3b337d4d9d3cda6727d5d51f31033e18e049ad06a2211b66",
   "celestial/sky-data.json": "0b6ce129ef452a0adf57194316d454fca84b1f10740d9a1d934de9635b4ebb67",
-  "climate.html": "6b4a35df2081ffa7401cd4313efd5d02d224075ba4a71e406609d092c1443f5e",
+  "climate.html": "aa68d425889aa0a44e02943533f963883c9dedbae6fbd939d6c6d2a6baa2f47b",
+  "css/bootstrap.min.css": "8f8173cb2d8f867274aeb0cb15328e60f490c7f272351e51a55f1dabb486e4ff",
   "css/equalEarthMap.css": "3e3c14bc6d8a63b9600bc74fb4729977b68c11aa72d0454d3b8123e2e03f4a54",
   "css/fonts/AstroDotBasic.ttf": "15a2cf15268e9a7fc3c8add10aef6b2ed6ce750514bfb7b3220b8b6bcb3a86aa",
   "css/index.html": "78a985a5fc3b4b0e0afaa13bc338101613188e1e8f721660c27a9baf37177b3e",
@@ -511,8 +512,8 @@
   "modalTimelapse.html": "753553a3173b1935d4decd6f2822f664531e3206279fd86d8a01513e79927aba",
   "modalWindyRadar.html": "a84ef632e3e6f093e597690b9ebfc346e12fe707a93e81c37bfcd8f845a5743f",
   "moonDisc.js": "a1b8542a19dfc0d1d33ee4487448a36a813f0d81eb64d487b2a30f193aef537b",
-  "onthisday.html": "7b41316c32554e87f303c72c44a44ed3ed38b7365209b0bca7ee397d331ca8e1",
-  "radar.html": "9000286d39a0519f8658a4275d4034066ee8bfb944d5cb725072991402712b40",
+  "onthisday.html": "f099941e1adcbcf54b4e842c9169c4a94db017ab0bf43db2eff034e36bbf8446",
+  "radar.html": "8303991bdf07a74113ffb8d43956877be5228f2045bac387f67ed316cc61c6b4",
   "seasonalBackground.js": "85e4a61920b1bba1f91fea851fa35fd66b0137d6a7252ce775bbd6170fe3fa8c",
   "sharedData.js": "2b90d3a5865cd41949a15a183a2cb9fba122fc9e17658bb18cf1d0cee277eeaf",
   "siteHeader.js": "cc9ada549c514c60558a37eca70c41fe0363960569f2ac3674a3f148515f3630",
@@ -535,7 +536,7 @@
   "svg/index.html": "78a985a5fc3b4b0e0afaa13bc338101613188e1e8f721660c27a9baf37177b3e",
   "units.js": "64ac1ced319692b7cac5fa7bbcff8bde6371bb64467587d5e681753b8a41d28d",
   "visitorReport.js": "b7c53561e478019306b339c4c73b13f9595d48f27e6085b8be783e5d37a466ab",
-  "visualisations.html": "b8e6f217d13911117cd0bbf250493c8ea40a9d44b2a44e8b1afbeb5f05bc1154",
+  "visualisations.html": "9bc00a0fefe5bcf74d5f4653fc8834c532cd7a5f61539a6dfcbec159b45f526f",
   "webcam-timelapse/index.html": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
  }
 }

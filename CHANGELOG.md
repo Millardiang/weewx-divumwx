@@ -1,4 +1,4 @@
-## Unreleased — for 4.1.0
+## 4.0.1 — 28 December 2026 (security updates)
 
 ### Climate report: every year in charts
 - climate.html 1.2.0: under the Yearly report, one chart of each year's
@@ -22,6 +22,29 @@
   menu button (☰) only appears with one or two cards per row (it used to
   appear with three as well). On every page, in Brass and Classic:
   the dashboard's index.html (Classic's 3.2.4), header.js 1.0.2, siteHeader.js 1.2.2.
+
+### Security review
+- Forecast keys no longer reach the log. When a forecast source failed, the
+  error logged quoted the whole address it asked for, key and client secret
+  included, and logs are often pasted into forum posts. Keys, tokens and
+  passwords in addresses, and each source's own key and secret, are now
+  shown as *** (bin/user/divumwx.py).
+- The AuroraWatch UK source is fetched over HTTPS (it was plain HTTP).
+- The installer no longer marks every web file executable: folders stay
+  rwxrwxr-x (775), files are now rw-rw-r-- (664). It also skips links when
+  setting permissions: chmod follows a link, so a link placed in the web
+  folder could have changed the permissions of any file on the system while
+  the installer ran as root.
+- divumwx_meteoalarm.py 1.0.2: a warning's web link is made clickable only if
+  it is a web (http/https) address.
+- Bootstrap's style sheet (5.3.8) now ships with DivumWX as
+  css/bootstrap.min.css (the official file, its source-map comment removed),
+  and the 18 pages that loaded it from cdnjs use that copy: nothing outside
+  the station can change how the pages look, and they no longer depend on
+  cdnjs being reachable. Classic shares the file.
+- kiosk.html (Brass 2.0.1, Classic 1.0.2): only the open modal's own page may
+  resize the modal, as on the dashboard. barometer.html 1.3.1: ?mode= is
+  matched only against the page's own modes.
 
 ### Housekeeping: stale cache numbers, logging, deprecated code
 - Browsers now fetch the new copy of a changed file after an update. Pages ask

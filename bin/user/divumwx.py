@@ -1919,6 +1919,25 @@ def logerr(msg):
     logmsg(logging.ERROR, msg)
 
 
+import re as _re
+# Query values that are keys or passwords: they are hidden in anything logged,
+# as an error from requests quotes the whole address it asked for, and logs get
+# pasted into forum posts.
+_SECRET_QUERY_RE = _re.compile(
+    r'((?:^|[?&;\s])(?:key|apikey|api_key|appid|app_id|token|access_token|'
+    r'client_id|client_secret|secret|password|pass|auth)=)[^&;#\s\'"]+', _re.I)
+
+
+def redact(text, *secrets):
+    """text with key and password values in addresses, and the given
+    secrets wherever they appear, replaced by ***."""
+    out = _SECRET_QUERY_RE.sub(r'\1***', str(text))
+    for value in secrets:
+        if value and len(str(value)) >= 4:
+            out = out.replace(str(value), '***')
+    return out
+
+
 # Curated subset of Open-Meteo's `models=` values (see
 # https://open-meteo.com/en/docs -- "Weather models" dropdown) for the
 # optional [[Forecast]] forecast_model setting: one entry per national
@@ -2059,7 +2078,7 @@ class APIConfig:
     AURORAWATCH = {
         'name': 'AuroraWatch UK',
         'polling_interval': 180,  # 3 minutes
-        'url_template': 'http://aurorawatch-api.lancs.ac.uk/0.2.5/status/project/awn/sum-activity.xml',
+        'url_template': 'https://aurorawatch-api.lancs.ac.uk/0.2.5/status/project/awn/sum-activity.xml',
         'requires_app_id': False,
         'uses_coordinates': False,
         'content_type': 'xml'
@@ -2229,7 +2248,7 @@ class WeatherAPIPoller:
             }
             
             loginf(f"{self.name}: Configured as custom API")
-            loginf(f"{self.name}: URL: {custom_url[:100]}...")  # Truncate long URLs
+            loginf(f"{self.name}: URL: {redact(custom_url)[:100]}...")  # Truncate long URLs
             loginf(f"{self.name}: Polling interval: {custom_interval}s")
         
         # Get app_id if required (or X-API-Key for METAR)
@@ -2482,17 +2501,22 @@ class WeatherAPIPoller:
             return True
             
         except requests.exceptions.RequestException as e:
-            logerr(f"{self.name}: API request failed: {e}")
+            secrets = self._secrets()
+            logerr(f"{self.name}: API request failed: {redact(e, *secrets)}")
             if hasattr(e, 'response') and e.response is not None:
                 logerr(f"{self.name}: Response status: {e.response.status_code}")
-                logerr(f"{self.name}: Response text: {e.response.text[:200]}")
+                logerr(f"{self.name}: Response text: {redact(e.response.text[:200], *secrets)}")
             return False
         except IOError as e:
             logerr(f"{self.name}: Failed to write to {self.data_path}: {e}")
             return False
         except Exception as e:
-            logerr(f"{self.name}: Unexpected error: {e}")
+            logerr(f"{self.name}: Unexpected error: {redact(e, *self._secrets())}")
             return False
+
+    def _secrets(self):
+        """This source's key, id and secret, to keep out of the log."""
+        return [getattr(self, n, '') for n in ('app_id', 'client_id', 'client_secret')]
     
     def should_poll(self) -> bool:
         """Check if enough time has elapsed since last poll"""

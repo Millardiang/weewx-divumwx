@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# kiosk.html version 2.0.0
+# kiosk.html version 2.0.1
+#  2.0.1: only the open modal's own page may resize the modal (a check the dashboard already had).
 #  2.0.0: the brass instruments in place of the arc gauges (DivumWX 4).
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
@@ -504,6 +505,8 @@ function chartModalClose_() {
 window.addEventListener('message', (e) => {
   if (!e.data || e.data.type !== 'chartModalContentHeight') return;
   if (!chartModalOverlay.classList.contains('open')) return;
+  // only the modal's own page sizes the modal
+  if (e.source !== chartModalIframe.contentWindow) return;
   const headerEl = chartModalBox.querySelector('.chart-modal-header');
   const headerH = headerEl ? headerEl.offsetHeight : 0;
   const target = Math.min(e.data.height + headerH, window.innerHeight * 0.92);

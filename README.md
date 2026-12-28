@@ -1,6 +1,9 @@
-# Welcome to the DivumWX skin for WeeWX Version 4.0.0
+# Welcome to the DivumWX skin for WeeWX Version 4.0.1
 Copyright :copyright: 2026 Ian Millard and Sean Balfour, [GNU GENERAL PUBLIC LICENSE Version 3](LICENSE)
  
+# What's new in 4.0.1
+Security updates: forecast keys are kept out of the log, the installer no longer marks web files executable or follows links when setting permissions, and the pages no longer load Bootstrap from an outside site. Also every year of the Climate Report in charts, and the menu button only on one and two column screens. See the [CHANGELOG](CHANGELOG.md).
+
 # What's new in DivumWX Brass and Enamel (4.0.0)
 DivumWX Brass and Enamel is the brand name for the 4.x releases; the repository, extension and file names stay the same.
 * **Brass instruments throughout** - the arc gauge cards are gone. Wind Instrument (or Piezo Wind), Aneroid Barometer, Hygrometer, Pyranometer and UV Meter take their place on the dashboard and the kiosk. On an upgrade your cards are swapped for you, in the same places.
@@ -133,5 +136,6 @@ DivumWX Brass and Enamel is the brand name for the 4.x releases; the repository,
 * UK Health Security Agency for heat and cold weather alerts.
 * UK Environmental Agency for flood alerts and warnings.
 * D3.js for data visualisations.
+* Bootstrap (MIT licence) for the page styles, shipped as divumwx/css/bootstrap.min.css.
 * Meteocons for the weather icons used on the Classic version of this skin.
 * Brian Underdown for the original design concept of Weather34 from which weewx-Weather34 and weewx-DivumWX have evolved. None of the original Weather34 code remains however.
