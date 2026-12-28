@@ -23,6 +23,12 @@
   appear with three as well). On every page, in Brass and Classic:
   the dashboard's index.html (Classic's 3.2.4), header.js 1.0.2, siteHeader.js 1.2.2.
 
+### New DivumWX logo
+- img/divumwxLogo2.svg is the new DivumWX logo: a brass-bezelled window of
+  enamel sky, with the sun rising under the open sky (divum, in Latin), and
+  the name in Roman capitals with "Under the open sky" beneath. The footer
+  shows it at twice the old size (48px high), in Brass and Classic.
+
 ### Security review
 - Forecast keys no longer reach the log. When a forecast source failed, the
   error logged quoted the whole address it asked for, key and client secret
@@ -42,6 +48,8 @@
   and the 18 pages that loaded it from cdnjs use that copy: nothing outside
   the station can change how the pages look, and they no longer depend on
   cdnjs being reachable. Classic shares the file.
+- The two web folders that had no "Nothing to see here" page to stop the
+  web server listing their files, css/fonts/ and img/festivals/, now have one.
 - kiosk.html (Brass 2.0.1, Classic 1.0.2): only the open modal's own page may
   resize the modal, as on the dashboard. barometer.html 1.3.1: ?mode= is
   matched only against the page's own modes.
