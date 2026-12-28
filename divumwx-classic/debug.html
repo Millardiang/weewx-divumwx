@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# debug.html version 1.0.2
+# debug.html version 1.0.3
+#  1.0.3: lookupWmoIcons.json no longer listed (nothing used it; it is gone).
 #  1.0.2: the heading names the edition: DivumWX Classic ver 4.x.x.
 #  Administrator's variable inspector: every value DivumWX reads, from every
 #  data file in jsondata/, plus the browser-side settings it keeps.
@@ -195,8 +196,7 @@
     ['boltek_history.json',  'Boltek strike history — divumwx_boltek'],
     ['solar_data.json',      'SolarAssistant — solar_assistant_mqtt'],
     ['visitors.json',        'Site visitors — divumwx_visitors (Cloudflare)'],
-    ['meteocons_wmo_map.json','WMO code → meteocon icon map (shipped)'],
-    ['lookupWmoIcons.json',  'WMO code → icon lookup (shipped)']
+    ['meteocons_wmo_map.json','WMO code → meteocon icon map (shipped)']
   ];
   // Map geometry: large, never changes — checked, not listed value by value.
   var STATIC = [
@@ -354,7 +354,7 @@
     if (!ms) return '';
     var age = (Date.now() - ms) / 1000;
     var limit = f.name === 'loop.json' ? 120 : f.name === 'almanac.json' || f.name === 'archive.json' ? 1800 : 86400 * 2;
-    if (/^(meteocons_wmo_map|lookupWmoIcons)\.json$/.test(f.name)) return '';
+    if (/^(meteocons_wmo_map)\.json$/.test(f.name)) return '';
     return age > limit ? 's-warn' : '';
   }
 

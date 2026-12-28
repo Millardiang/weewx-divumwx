@@ -1898,34 +1898,25 @@ import weewx
 from weewx.engine import StdService
 from weeutil.weeutil import timestamp_to_string
 
-# WeeWX 5.x logging
-try:
-    import weeutil.logger
-    import logging
-    log = logging.getLogger(__name__)
-except ImportError:
-    import syslog
-    log = None
+# WeeWX 5 logging (the syslog fallback for WeeWX 3 and 4 is gone: DivumWX needs 5.2)
+import logging
+log = logging.getLogger(__name__)
 
 
 def logmsg(level, msg):
-    """Unified logging function for WeeWX 4.x and 5.x compatibility"""
-    if log:
-        log.log(level, msg)
-    else:
-        syslog.syslog(level, f'weatherapi: {msg}')
+    log.log(level, msg)
 
 
 def logdbg(msg):
-    logmsg(logging.DEBUG if log else syslog.LOG_DEBUG, msg)
+    logmsg(logging.DEBUG, msg)
 
 
 def loginf(msg):
-    logmsg(logging.INFO if log else syslog.LOG_INFO, msg)
+    logmsg(logging.INFO, msg)
 
 
 def logerr(msg):
-    logmsg(logging.ERROR if log else syslog.LOG_ERR, msg)
+    logmsg(logging.ERROR, msg)
 
 
 # Curated subset of Open-Meteo's `models=` values (see
@@ -3254,7 +3245,6 @@ class AirDensityService(StdService):
 
 """ sunshine duration """
 
-import syslog
 from math import sin, cos, pi, asin
 from datetime import datetime
 import time
@@ -3826,7 +3816,9 @@ class TimeSince(SearchList):
 # Captures selected loop packet fields and stores them in divumwx_extras.sdb
 # Data is written once per archive interval, synchronised with weewx.sdb
 
-import syslog
+import logging
+# WeeWX's own logging (it used to write to syslog directly, past WeeWX's log settings)
+_xlog = logging.getLogger(__name__ + '.extras')
 
 import weewx
 import weewx.manager
@@ -4104,27 +4096,24 @@ class DivumwxExtrasService(StdService):
         self.metar_stale_logged = False
 
         if not self.EXTRAS_ENABLED:
-            syslog.syslog(syslog.LOG_WARNING,
-                          'DivumwxExtrasService: extras disabled (EXTRAS_ENABLED = False) '
+            _xlog.warning('DivumwxExtrasService: extras disabled (EXTRAS_ENABLED = False) '
                           '— no extras data will be persisted until this is re-enabled.')
             return
 
         ok, msg = ensure_extras_binding(config_dict)
         if msg:
-            syslog.syslog(syslog.LOG_INFO if ok else syslog.LOG_ERR, 'DivumwxExtrasService: ' + msg)
+            _xlog.log(logging.INFO if ok else logging.ERROR, 'DivumwxExtrasService: ' + msg)
         if not ok:
             return
         try:
             existed = extras_database_exists(config_dict)
             self.dbm = self.engine.db_binder.get_manager(data_binding=self.binding, initialize=True)
         except Exception as e:
-            syslog.syslog(syslog.LOG_ERR,
-                          'DivumwxExtrasService: cannot open or create DivumWX\'s extras database '
+            _xlog.error('DivumwxExtrasService: cannot open or create DivumWX\'s extras database '
                           '(%s): %s -- the extras are not being saved' % (self.binding, e))
             self.dbm = None
             return
-        syslog.syslog(syslog.LOG_INFO,
-                      'DivumwxExtrasService: saving the extras in DivumWX\'s own extras database '
+        _xlog.info('DivumwxExtrasService: saving the extras in DivumWX\'s own extras database '
                       '(%s, table %s)%s' % (self.binding, self.dbm.table_name,
                                             '' if existed else ' -- created it'))
 
@@ -4143,12 +4132,10 @@ class DivumwxExtrasService(StdService):
                 except Exception as e:
                     failed.append('%s (%s)' % (col, e))
             if added:
-                syslog.syslog(syslog.LOG_INFO,
-                              'DivumwxExtrasService: added %d missing column(s) to %s: %s'
+                _xlog.info('DivumwxExtrasService: added %d missing column(s) to %s: %s'
                               % (len(added), self.binding, ', '.join(added)))
             if failed:
-                syslog.syslog(syslog.LOG_WARNING,
-                              'DivumwxExtrasService: %d column(s) could not be added to %s, so they '
+                _xlog.warning('DivumwxExtrasService: %d column(s) could not be added to %s, so they '
                               'won\'t be saved: %s' % (len(failed), self.binding, '; '.join(failed)))
             # WeeWX's manager reads its list of columns (and of daily
             # summaries) when it opens the database, and addRecord() writes
@@ -4173,8 +4160,7 @@ class DivumwxExtrasService(StdService):
         if self.dbm is None:
             return
         if self.latest_loop_packet is None:
-            syslog.syslog(syslog.LOG_WARNING,
-                          'DivumwxExtrasService: no loop packet cached, skipping record for dateTime %d'
+            _xlog.warning('DivumwxExtrasService: no loop packet cached, skipping record for dateTime %d'
                           % event.record['dateTime'])
             return
 
@@ -4215,8 +4201,7 @@ class DivumwxExtrasService(StdService):
                                            (rec['dateTime'],)):
                         self.dbm.addRecord(rec, log_success=False)
             except Exception as e:
-                syslog.syslog(syslog.LOG_ERR,
-                              'DivumwxExtrasService: failed to save record for dateTime %d in %s: %s'
+                _xlog.error('DivumwxExtrasService: failed to save record for dateTime %d in %s: %s'
                               % (event.record['dateTime'], self.binding, e))
         else:
             # Said once (then only at debug level), with the likely reason,
@@ -4229,10 +4214,10 @@ class DivumwxExtrasService(StdService):
                       'them; is SunshineDuration listed before DivumwxExtrasService in archive_services?'
                       % usable))
             if not self.skip_logged:
-                syslog.syslog(syslog.LOG_WARNING, msg + ' -- further skips are logged at debug level')
+                _xlog.warning(msg + ' -- further skips are logged at debug level')
                 self.skip_logged = True
             else:
-                syslog.syslog(syslog.LOG_DEBUG, msg)
+                _xlog.debug(msg)
 
     def _cloudbase(self, record):
         """The cloud base above sea level for this record, in its units
@@ -4289,7 +4274,7 @@ class DivumwxExtrasService(StdService):
                 obs = None
         if not isinstance(obs, (int, float)) or record['dateTime'] - obs > 7200:
             if not self.metar_stale_logged:
-                syslog.syslog(syslog.LOG_INFO, 'DivumwxExtrasService: METAR in %s is missing its time or over '
+                _xlog.info('DivumwxExtrasService: METAR in %s is missing its time or over '
                               '2 hours old; visibility not saved until it updates' % self.metar_file)
                 self.metar_stale_logged = True
             return None
@@ -6631,32 +6616,20 @@ there unused, and can be deleted once you've confirmed day.mp4 is
 building correctly.
 """
 
-try:
-    import logging
-    log = logging.getLogger(__name__)
+import logging
+log = logging.getLogger(__name__)
 
-    def logdbg(msg):
-        log.debug(msg)
 
-    def loginf(msg):
-        log.info(msg)
+def logdbg(msg):
+    log.debug(msg)
 
-    def logerr(msg):
-        log.error(msg)
-except ImportError:  # pragma: no cover - older WeeWX (pre-4.x) uses syslog directly
-    import syslog
 
-    def _logmsg(level, msg):
-        syslog.syslog(level, 'timelapse: %s' % msg)
+def loginf(msg):
+    log.info(msg)
 
-    def logdbg(msg):
-        _logmsg(syslog.LOG_DEBUG, msg)
 
-    def loginf(msg):
-        _logmsg(syslog.LOG_INFO, msg)
-
-    def logerr(msg):
-        _logmsg(syslog.LOG_ERR, msg)
+def logerr(msg):
+    log.error(msg)
 
 
 # (bucket name, config key for its interval, default interval seconds,

@@ -23,6 +23,24 @@
   appear with three as well). On every page, in Brass and Classic:
   the dashboard's index.html (Classic's 3.2.4), header.js 1.0.2, siteHeader.js 1.2.2.
 
+### Housekeeping: stale cache numbers, logging, deprecated code
+- Browsers now fetch the new copy of a changed file after an update. Pages ask
+  for DivumWX's scripts and style sheets with a version number (?v=), and
+  several asked for old ones: header.css (1.1.0, the file is 1.3.0),
+  seasonalBackground.js and siteHeader.js on about 30 pages, so a browser could
+  keep showing the old header or background until its cache was cleared.
+  stationTime.js, forecast.js and divumwf.js now carry a number too. A new
+  test (tests/test_cache_versions.py) fails if a page asks for a number that
+  isn't the file's.
+- bin/user/divumwx.py: the extras service logged straight to the system log,
+  bypassing WeeWX's own log settings; it now logs through WeeWX like
+  everything else (as user.divumwx.extras). The fallbacks for WeeWX 3 and 4
+  are gone (DivumWX needs 5.2), as is an unused import.
+- Removed jsondata/lookupWmoIcons.json: nothing used it (the debug pages only
+  listed it). An update removes it from the web folder.
+- cardsBundleNew.js (Brass 2.5.2, Classic 1.35.4): String.slice in place of the
+  deprecated substr.
+
 ## 4.0.0 — 25 December 2026
 
 DivumWX Brass and Enamel: the first 4.x release. It also brings the work

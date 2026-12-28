@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 2.5.1
+# cardsBundleNew.js version 2.5.2
+#  2.5.2: String.slice in place of the deprecated substr (same result).
 #  2.5.1: a MeteoAlarm warning with no level shows the yellow icon
 #         (meteoalarm_<symbol>_2.svg; the level-less copies are gone).
 #  2.5.0: the weather fact cards are in their own file, cardFacts.js, shared
@@ -6750,8 +6751,8 @@ try {
   }
 
   function darknessLabelFrom(daylightStr){
-    var lightHours = parseInt(daylightStr.substr(0, 2), 10) || 0;
-    var lightMins = parseInt(daylightStr.substr(-2), 10) || 0;
+    var lightHours = parseInt(daylightStr.slice(0, 2), 10) || 0;
+    var lightMins = parseInt(daylightStr.slice(-2), 10) || 0;
     var darkHours = 23 - lightHours;
     var darkMins = 60 - lightMins;
     var darkMinsStr = darkMins < 10 ? '0' + darkMins : String(darkMins);

@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# debug.html version 1.0.4
+# debug.html version 1.0.5
+#  1.0.5: lookupWmoIcons.json no longer listed (nothing used it; it is gone).
 #  1.0.4: the heading names the edition: DivumWX Brass and Enamel ver 4.x.x.
 #  1.0.3: no divumwxExpandedCards in the browser's storage list.
 #  1.0.2: wmo_icon_map.json renamed.
@@ -197,8 +198,7 @@
     ['boltek_history.json',  'Boltek strike history — divumwx_boltek'],
     ['solar_data.json',      'SolarAssistant — solar_assistant_mqtt'],
     ['visitors.json',        'Site visitors — divumwx_visitors (Cloudflare)'],
-    ['wmo_icon_map.json','WMO code → weather icon map (shipped)'],
-    ['lookupWmoIcons.json',  'WMO code → icon lookup (shipped)']
+    ['wmo_icon_map.json','WMO code → weather icon map (shipped)']
   ];
   // Map geometry: large, never changes — checked, not listed value by value.
   var STATIC = [
@@ -356,7 +356,7 @@
     if (!ms) return '';
     var age = (Date.now() - ms) / 1000;
     var limit = f.name === 'loop.json' ? 120 : f.name === 'almanac.json' || f.name === 'archive.json' ? 1800 : 86400 * 2;
-    if (/^(wmo_icon_map|lookupWmoIcons)\.json$/.test(f.name)) return '';
+    if (/^(wmo_icon_map)\.json$/.test(f.name)) return '';
     return age > limit ? 's-warn' : '';
   }
 

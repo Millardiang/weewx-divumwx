@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.35.3
+# cardsBundleNew.js version 1.35.4
+#  1.35.4: String.slice in place of the deprecated substr (same result).
 #  1.35.3: a MeteoAlarm warning with no level shows the yellow icon
 #         (meteoalarm_<symbol>_2.svg; the level-less copies are gone).
 #  1.35.2: DivumWX Classic: the Aneroid Barometer card removed (it belongs
@@ -8331,8 +8332,8 @@ try {
   }
 
   function darknessLabelFrom(daylightStr){
-    var lightHours = parseInt(daylightStr.substr(0, 2), 10) || 0;
-    var lightMins = parseInt(daylightStr.substr(-2), 10) || 0;
+    var lightHours = parseInt(daylightStr.slice(0, 2), 10) || 0;
+    var lightMins = parseInt(daylightStr.slice(-2), 10) || 0;
     var darkHours = 23 - lightHours;
     var darkMins = 60 - lightMins;
     var darkMinsStr = darkMins < 10 ? '0' + darkMins : String(darkMins);
