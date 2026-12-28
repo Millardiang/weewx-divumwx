@@ -1,6 +1,9 @@
 /*
 ##############################################################################################
-# siteHeader.js version 1.2.2
+# siteHeader.js version 1.3.0
+#  1.3.0: the DivumWX logo in front of the station name (img/divumwxLogo2.svg),
+#         or just its round emblem (img/divumwxLogoRound.svg) at one or two
+#         cards per row (header.css switches them).
 #  1.2.2: the menu button (and the menu it opens) only with one or two cards per row; with three or more the links are in the header.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
@@ -24,7 +27,7 @@ function includeHTML(callback) {
       .catch(function(e){ console.warn('siteHeader: include failed for', file, '\u2014', e.message); el.innerHTML = ''; })
       .finally(function(){
         pending--;
-        if (pending === 0) { addStationFlag(); if (callback) callback(); }
+        if (pending === 0) { addSiteLogo(); addStationFlag(); if (callback) callback(); }
       });
   });
 }
@@ -34,14 +37,41 @@ function includeHTML(callback) {
 // archive.json meta.country_code ([DivumWXCards] country_code, else the
 // station's time zone). Nothing is shown when there's no code or no flag.
 // ---------------------------------------------------------------------
+// Pages in skyfield/ and celestial/ sit one folder down.
+function siteBase(){
+  var dirs = window.location.pathname.split('/').filter(Boolean);
+  if (dirs.length && dirs[dirs.length - 1].indexOf('.') !== -1) dirs.pop();
+  return (dirs.length && ['skyfield', 'celestial'].indexOf(dirs[dirs.length - 1]) !== -1) ? '../' : './';
+}
+
+// ---------------------------------------------------------------------
+// The DivumWX logo in front of the station name: the full logo, and its
+// round emblem alone, which header.css shows instead at one or two cards
+// per row. Both are decorative: the link already reads as the station name.
+// ---------------------------------------------------------------------
+function addSiteLogo(){
+  var title = document.querySelector('.site-title');
+  if (!title || title.querySelector('.site-logo')) return;
+  var base = siteBase();
+  var wrap = document.createElement('span');
+  wrap.className = 'site-logo';
+  wrap.setAttribute('aria-hidden', 'true');
+  [['site-logo-full', 'divumwxLogo2.svg'], ['site-logo-round', 'divumwxLogoRound.svg']].forEach(function(l){
+    var img = document.createElement('img');
+    img.className = l[0];
+    img.src = base + 'img/' + l[1];
+    img.alt = '';
+    img.decoding = 'async';
+    wrap.appendChild(img);
+  });
+  title.insertBefore(wrap, title.firstChild);
+}
+
 function addStationFlag(){
   var title = document.querySelector('.site-title');
   var brand = title && title.querySelector('.brand-text');
   if (!brand || title.querySelector('.site-flag')) return;
-  // Pages in skyfield/ and celestial/ sit one folder down.
-  var dirs = window.location.pathname.split('/').filter(Boolean);
-  if (dirs.length && dirs[dirs.length - 1].indexOf('.') !== -1) dirs.pop();
-  var base = (dirs.length && ['skyfield', 'celestial'].indexOf(dirs[dirs.length - 1]) !== -1) ? '../' : './';
+  var base = siteBase();
   fetch(base + 'jsondata/archive.json?_=' + Date.now(), { cache: 'no-store' })
     .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(function(data){

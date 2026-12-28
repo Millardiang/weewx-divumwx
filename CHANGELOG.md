@@ -1,5 +1,9 @@
 ## Unreleased
 
+- The DivumWX logo sits in front of the station name in the header, on every
+  page. At one or two cards per row (where the menu button appears) only its
+  round emblem shows (new img/divumwxLogoRound.svg). siteHeader.js 1.3.0,
+  header.css (Brass 1.4.0, Classic 1.3.0).
 - The footer's WeeWX logo is redrawn to the real logo's proportions: a
   smaller "wee" above a taller, much bolder "WX", shown 50% larger (36px high). In Brass and
   Classic.

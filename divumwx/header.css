@@ -1,6 +1,8 @@
 /*
 ##############################################################################################
-# header.css version 1.3.0
+# header.css version 1.4.0
+#  1.4.0: the DivumWX logo in front of the station name (the round emblem
+#         alone at one or two cards per row).
 #  1.3.0: no Collapse all button; its look, a button that reads as a nav
 #         link, kept for Reset card order (.site-nav-button).
 #  Shared header/nav styling for every page.
@@ -143,6 +145,30 @@ html[data-bs-theme="dark"] body.season-summer header, html[data-bs-theme="dark"]
 }
 .site-title:hover {
   text-decoration: underline;
+}
+
+/* The DivumWX logo in front of the station name (siteHeader.js adds it):
+   the full logo, or its round emblem alone at one or two cards per row
+   (below 977px, where the menu button takes over from the links). */
+.site-title:has(.site-logo) {
+  display: flex;
+  align-items: center;
+  gap: .65em;
+}
+.site-logo {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+}
+.site-logo img {
+  display: block;
+  width: auto;
+}
+.site-logo-full { height: 2.2em; }
+.site-logo-round { height: 2em; display: none !important; }
+@media (max-width: 976px) {
+  .site-logo-full { display: none !important; }
+  .site-logo-round { display: block !important; }
 }
 
 .nav-wrap {
