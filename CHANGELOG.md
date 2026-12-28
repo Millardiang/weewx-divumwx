@@ -1,7 +1,8 @@
 ## Unreleased
 
 - The footer's WeeWX logo is redrawn to the real logo's proportions: a
-  smaller "wee" above a taller, much bolder "WX". In Brass and Classic.
+  smaller "wee" above a taller, much bolder "WX", shown 50% larger (36px high). In Brass and
+  Classic.
 - The footer logo links to the DivumWX repository on GitHub, in Brass and
   Classic (Classic's index.html 3.2.5).
 
