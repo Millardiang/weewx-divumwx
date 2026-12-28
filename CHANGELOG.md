@@ -1,3 +1,8 @@
+## Unreleased
+
+- The footer logo links to the DivumWX repository on GitHub, in Brass and
+  Classic (Classic's index.html 3.2.5).
+
 ## 4.0.1 — 28 December 2026 (security updates)
 
 ### Climate report: every year in charts
