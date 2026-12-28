@@ -1,3 +1,5 @@
+<img width="725" height="200" alt="divumwxLogo2" src="https://github.com/user-attachments/assets/fa15080e-df4d-4666-a72d-5737383c1fb6" />
+
 # Welcome to the DivumWX skin for WeeWX Version 4.0.1
 Copyright :copyright: 2026 Ian Millard and Sean Balfour, [GNU GENERAL PUBLIC LICENSE Version 3](LICENSE)
  
