@@ -1,7 +1,12 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# modalMeeusLive.html version 1.2.0
+# modalMeeusLive.html version 1.2.1
+#  1.2.1: nothing cut off at the bottom: the page measures itself again when
+#         its content changes (it measured once, before the figures and the
+#         font were in, and came out short), and scrolls if the window is
+#         too short for it. Long figures that run past their column count
+#         towards the width, so the right-hand column isn't clipped.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -2247,15 +2252,29 @@ display(phase);
     document.querySelector('.moonx')
   ].filter(Boolean);
 
-  var stageRect = stage.getBoundingClientRect();
-  var maxRight = 0, maxBottom = 0;
-  blocks.forEach(function(el){
-    var r = el.getBoundingClientRect();
-    maxRight = Math.max(maxRight, r.right - stageRect.left);
-    maxBottom = Math.max(maxBottom, r.bottom - stageRect.top);
-  });
-  var naturalWidth = Math.ceil(maxRight) || stage.clientWidth;
-  var naturalHeight = Math.ceil(maxBottom) || stage.clientHeight;
+  // The drawing's size before scaling. Measured again whenever the content
+  // changes (the web font arriving, the figures filling in): measured only
+  // once, at load, it came out short and the bottom lines were cut off.
+  var naturalWidth = stage.clientWidth, naturalHeight = stage.clientHeight;
+  function measure(){
+    var keep = stage.style.transform;
+    stage.style.transform = 'none';
+    var stageRect = stage.getBoundingClientRect();
+    var maxRight = 0, maxBottom = 0;
+    // the boxes and what's in them: long figures run past their column's box
+    blocks.forEach(function(el){
+      [el].concat(Array.prototype.slice.call(el.querySelectorAll('*'))).forEach(function(c){
+        var r = c.getBoundingClientRect();
+        if (!r.width && !r.height) return;
+        maxRight = Math.max(maxRight, r.right - stageRect.left);
+        maxBottom = Math.max(maxBottom, r.bottom - stageRect.top);
+      });
+    });
+    stage.style.transform = keep;
+    naturalWidth = Math.ceil(maxRight) || stage.clientWidth;
+    naturalHeight = (Math.ceil(maxBottom) || stage.clientHeight) + 8;
+  }
+  measure();
 
   var COMPACT = document.documentElement.dataset.compact === '1';
   function currentScale(){
@@ -2264,6 +2283,7 @@ display(phase);
   }
 
   function applyFit(){
+    measure();
     var scale = currentScale();
     stage.style.position = 'absolute';
     stage.style.top = '0';
@@ -2323,10 +2343,22 @@ display(phase);
     window.addEventListener('resize', fitCompact);
     return;
   }
-  applyFit();
-  reportSize();
-  window.addEventListener('resize', function(){ applyFit(); reportSize(); });
-  [200, 500, 1000].forEach(function(delay){ setTimeout(reportSize, delay); });
+  // the dashboard caps the window's height: what doesn't fit then scrolls
+  document.documentElement.style.overflowY = 'auto';
+  document.body.style.overflowY = 'visible';
+  var refit = function(){ applyFit(); reportSize(); };
+  refit();
+  window.addEventListener('resize', refit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
+  if (window.ResizeObserver) {
+    var pending = false;
+    var ro = new ResizeObserver(function(){
+      if (pending) return; pending = true;
+      requestAnimationFrame(function(){ pending = false; refit(); });
+    });
+    blocks.forEach(function(el){ ro.observe(el); });
+  }
+  [200, 500, 1000, 2500].forEach(function(delay){ setTimeout(refit, delay); });
 })();
 
 </script>

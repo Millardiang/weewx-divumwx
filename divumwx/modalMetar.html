@@ -1,7 +1,10 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# modalMetar.html version 1.2.0
+# modalMetar.html version 1.3.0
+#  1.3.0: in the dashboard's language: the headings, labels, guides, sky
+#         description, compass point and report time (cardI18n.js); it was
+#         English only.
 #  1.2.0: brass and enamel thermometer, hygrometer, wind dial and compass
 #         (brassInstruments.js), drawn again when the theme changes.
 #  1.1.0: animated Brass and Enamel icons (current report).
@@ -163,6 +166,7 @@ body{
 </head>
 <body>
 
+<script src="cardI18n.js?v=1.1.0" data-sync></script>
 <script src="stationTime.js?v=1.0.0"></script>
 <script src="units.js?v=1.0.2"></script>
 <script>
@@ -199,66 +203,66 @@ body{
 <div class="metar-page">
 
   <div class="metar-toolbar">
-    <button type="button" class="metar-toolbar-btn" id="openCloudChartBtn">Cloud Chart</button>
+    <button type="button" class="metar-toolbar-btn" id="openCloudChartBtn" data-i18n-text="Cloud Chart">Cloud Chart</button>
   </div>
 
   <section class="metar-section">
-    <h2 class="metar-section-title">Current Conditions</h2>
-    <p class="metar-section-sub">Live surface observation from the nearest reporting airport.</p>
+    <h2 class="metar-section-title" data-i18n-text="Current Conditions">Current Conditions</h2>
+    <p class="metar-section-sub" data-i18n-text="Live surface observation from the nearest reporting airport.">Live surface observation from the nearest reporting airport.</p>
     <div class="metar-grid">
 
       <div class="metar-card">
         <div class="metar-card-title">
           <svg viewBox="0 0 32 32" width="12" height="12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="6.25%"><circle cx="16" cy="16" r="14"/></svg>
-          Sky &amp; Visibility
+          <span data-i18n-text="Sky & Visibility">Sky &amp; Visibility</span>
         </div>
         <div class="metar-sky-hero">
-          <img class="metar-sky-icon" id="skyIcon" src="" alt="Weather icon">
+          <img class="metar-sky-icon" id="skyIcon" src="" alt="Weather icon" data-i18n-attr="alt:Weather icon">
           <div class="metar-sky-desc" id="skyDesc"></div>
         </div>
         <div class="metar-datarows">
-          <div class="metar-datarow"><span class="metar-datarow-label">Pressure</span><span class="metar-datarow-value" id="pressureLine">&mdash;</span></div>
-          <div class="metar-datarow"><span class="metar-datarow-label">Visibility</span><span class="metar-datarow-value" id="visibilityLine">&mdash;</span></div>
+          <div class="metar-datarow"><span class="metar-datarow-label" data-i18n-text="Pressure">Pressure</span><span class="metar-datarow-value" id="pressureLine">&mdash;</span></div>
+          <div class="metar-datarow"><span class="metar-datarow-label" data-i18n-text="Visibility">Visibility</span><span class="metar-datarow-value" id="visibilityLine">&mdash;</span></div>
         </div>
       </div>
 
       <div class="metar-card">
         <div class="metar-card-title">
           <svg viewBox="0 0 32 32" width="12" height="12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="6.25%"><rect x="12" y="4" width="8" height="20" rx="4"/><circle cx="16" cy="26" r="4"/></svg>
-          Temperature &amp; Humidity
+          <span data-i18n-text="Temperature & Humidity">Temperature &amp; Humidity</span>
         </div>
         <div class="metar-widget-row">
           <svg id="metarThermometer" class="metar-brass" role="img"></svg>
           <svg id="metarHygrometer" class="metar-brass" role="img"></svg>
         </div>
         <div class="metar-datarows metar-under">
-          <div class="metar-datarow"><span class="metar-datarow-label">Dew Point</span><span class="metar-datarow-value" id="dewpointLine">&mdash;</span></div>
+          <div class="metar-datarow"><span class="metar-datarow-label" data-i18n-text="Dew Point">Dew Point</span><span class="metar-datarow-value" id="dewpointLine">&mdash;</span></div>
         </div>
       </div>
 
       <div class="metar-card">
-        <div class="metar-card-title">Guide &mdash; Reading METAR</div>
-        <p>Raw <span class="metar-accent">METAR</span> is the most common format in the world for the transmission of observational weather data. It's highly standardised through the International Civil Aviation Organization (ICAO), which allows it to be understood throughout most of the world.</p>
+        <div class="metar-card-title" data-i18n-text="Guide — Reading METAR">Guide &mdash; Reading METAR</div>
+        <p data-i18n-html="Raw *METAR* is the most common format in the world for the transmission of observational weather data. It's highly standardised through the International Civil Aviation Organization (ICAO), which allows it to be understood throughout most of the world." data-i18n-accent="metar-accent">Raw <span class="metar-accent">METAR</span> is the most common format in the world for the transmission of observational weather data. It's highly standardised through the International Civil Aviation Organization (ICAO), which allows it to be understood throughout most of the world.</p>
       </div>
 
       <div class="metar-card">
-        <div class="metar-card-title">&copy; Information</div>
-        <p class="metar-credit">Data provided by <a href="https://aviationweather.gov/" target="_blank" rel="noopener">Aviation Weather Center</a>.</p>
-        <div class="metar-updated">Report time: <span id="reportTimeLine">&mdash;</span></div>
+        <div class="metar-card-title">&copy; <span data-i18n-text="Information">Information</span></div>
+        <p class="metar-credit"><span data-i18n-text="Data provided by">Data provided by</span> <a href="https://aviationweather.gov/" target="_blank" rel="noopener">Aviation Weather Center</a>.</p>
+        <div class="metar-updated"><span data-i18n-text="Report time:">Report time:</span> <span id="reportTimeLine">&mdash;</span></div>
       </div>
 
     </div>
   </section>
 
   <section class="metar-section">
-    <h2 class="metar-section-title">Wind</h2>
-    <p class="metar-section-sub">Surface wind speed and direction, as reported in the raw observation.</p>
+    <h2 class="metar-section-title" data-i18n-text="Wind">Wind</h2>
+    <p class="metar-section-sub" data-i18n-text="Surface wind speed and direction, as reported in the raw observation.">Surface wind speed and direction, as reported in the raw observation.</p>
     <div class="metar-grid">
 
       <div class="metar-card">
         <div class="metar-card-title">
           <svg viewBox="0 0 32 32" width="12" height="12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="6.25%"><path d="M4 10 H22 a4 4 0 1 0 -4 -4"/><path d="M4 22 H24 a4 4 0 1 1 -4 4"/></svg>
-          Wind Speed
+          <span data-i18n-text="Wind Speed">Wind Speed</span>
         </div>
         <div class="metar-widget-row"><svg id="metarWindDial" class="metar-brass" role="img"></svg></div>
       </div>
@@ -266,43 +270,43 @@ body{
       <div class="metar-card">
         <div class="metar-card-title">
           <svg viewBox="0 0 32 32" width="12" height="12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="6.25%"><circle cx="16" cy="16" r="14"/><path d="M16 6 L16 26 M6 16 L26 16"/></svg>
-          Wind Direction
+          <span data-i18n-text="Wind Direction">Wind Direction</span>
         </div>
         <div class="metar-widget-row"><svg id="metarCompass" class="metar-brass" role="img"></svg></div>
       </div>
 
       <div class="metar-card">
-        <div class="metar-card-title">Guide &mdash; Wind Reporting</div>
-        <p>METAR wind is reported in <span class="metar-accent">knots</span>, as a direction measured in degrees <span class="metar-accent">true</span> (not magnetic) that the wind is blowing <em>from</em>. This page converts it to the dashboard's own preferred wind unit alongside the original.</p>
+        <div class="metar-card-title" data-i18n-text="Guide — Wind Reporting">Guide &mdash; Wind Reporting</div>
+        <p data-i18n-html="METAR wind is reported in *knots*, as a direction measured in degrees *true* (not magnetic) that the wind is blowing from. This page converts it to the dashboard's own preferred wind unit alongside the original." data-i18n-accent="metar-accent">METAR wind is reported in <span class="metar-accent">knots</span>, as a direction measured in degrees <span class="metar-accent">true</span> (not magnetic) that the wind is blowing from. This page converts it to the dashboard's own preferred wind unit alongside the original.</p>
       </div>
 
     </div>
   </section>
 
   <section class="metar-section">
-    <h2 class="metar-section-title">Station &amp; Report</h2>
-    <p class="metar-section-sub">Which airport this observation came from, and the raw text it was decoded from.</p>
+    <h2 class="metar-section-title" data-i18n-text="Station & Report">Station &amp; Report</h2>
+    <p class="metar-section-sub" data-i18n-text="Which airport this observation came from, and the raw text it was decoded from.">Which airport this observation came from, and the raw text it was decoded from.</p>
     <div class="metar-grid">
 
       <div class="metar-card">
         <div class="metar-card-title">
           <svg viewBox="0 0 32 32" width="12" height="12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="6.25%"><path d="M4 28 L28 28 M6 28 L6 12 L16 6 L26 12 L26 28"/></svg>
-          Airport Data
+          <span data-i18n-text="Airport Data">Airport Data</span>
         </div>
         <div class="metar-datarows">
-          <div class="metar-datarow"><span class="metar-datarow-label">Station</span><span class="metar-datarow-value" id="stationIdText">&mdash;</span></div>
-          <div class="metar-datarow"><span class="metar-datarow-label">Location</span><span class="metar-datarow-value" id="locationLine">&mdash;</span></div>
+          <div class="metar-datarow"><span class="metar-datarow-label" data-i18n-text="Station">Station</span><span class="metar-datarow-value" id="stationIdText">&mdash;</span></div>
+          <div class="metar-datarow"><span class="metar-datarow-label" data-i18n-text="Location">Location</span><span class="metar-datarow-value" id="locationLine">&mdash;</span></div>
         </div>
       </div>
 
       <div class="metar-card metar-wide">
-        <div class="metar-card-title">Raw METAR</div>
+        <div class="metar-card-title" data-i18n-text="Raw METAR">Raw METAR</div>
         <div class="metar-raw" id="rawMetarLine">&mdash;</div>
       </div>
 
       <div class="metar-card">
-        <div class="metar-card-title">&copy; Information</div>
-        <p class="metar-credit">Guide: <a href="https://en.wikipedia.org/wiki/METAR" target="_blank" rel="noopener">METAR &ndash; Wikipedia</a></p>
+        <div class="metar-card-title">&copy; <span data-i18n-text="Information">Information</span></div>
+        <p class="metar-credit"><span data-i18n-text="Guide:">Guide:</span> <a href="https://en.wikipedia.org/wiki/METAR" target="_blank" rel="noopener">METAR &ndash; Wikipedia</a></p>
       </div>
 
     </div>
@@ -313,6 +317,7 @@ body{
 <script>
 (function(){
 
+  var T = function(k){ return window.DivumWXI18N ? DivumWXI18N.t(k) : k; };
   function loadScript(src){
     return new Promise(function(resolve, reject){
       var s = document.createElement('script');
@@ -329,7 +334,7 @@ body{
       if (!p || typeof p.chartModalOpen !== 'function') return;
       var a = p.document.createElement('a');
       a.href = 'charts-d3.html?type=cloud&embed=1';
-      a.setAttribute('data-title', 'Cloud & Visibility Chart & Records');
+      a.setAttribute('data-title', T('Cloud & Visibility Chart & Records'));
       a.setAttribute('data-modal-width', '1400px');
       a.setAttribute('data-modal-height', '700px');
       p.chartModalOpen(a);
@@ -383,21 +388,13 @@ body{
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
-  function ordinalSuffix(day){
-    if (day % 10 === 1 && day !== 11) return 'st';
-    if (day % 10 === 2 && day !== 12) return 'nd';
-    if (day % 10 === 3 && day !== 13) return 'rd';
-    return 'th';
-  }
-  function stationParts(date){
+  // the report time in the station's time zone, worded in the chosen language
+  function reportTimeText(date){
     var tz = (window.StationTime && StationTime.getTZ) ? StationTime.getTZ() : undefined;
-    var parts = {};
-    new Intl.DateTimeFormat('en-GB', {
-      timeZone: tz, hourCycle: 'h23',
-      year: 'numeric', month: 'short', day: '2-digit',
-      hour: '2-digit', minute: '2-digit'
-    }).formatToParts(date).forEach(function(p){ parts[p.type] = p.value; });
-    return parts;
+    var lang = (window.DivumWXI18N && DivumWXI18N.getLanguage && DivumWXI18N.getLanguage()) || 'en';
+    var opts = { timeZone: tz, hourCycle: 'h23', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
+    try { return new Intl.DateTimeFormat(String(lang).replace('_', '-'), opts).format(date); }
+    catch (e) { return new Intl.DateTimeFormat('en-GB', opts).format(date); }
   }
 
   var unitKey = localStorage.getItem('dashboardUnitSystem') || 'uk';
@@ -528,7 +525,7 @@ body{
     var metarVisibility  = metarVisMiles !== '' ? Math.round(metarVisMiles * 1609.34) : '';
     var metarVisStrUs = '', metarVisStrInt = '', metarVisStrNm = '';
     if (metarVisMilesRaw !== ''){
-      metarVisStrUs  = visibUnlimited ? ('> ' + Math.trunc(metarVisMiles) + ' miles') : (metarVisMilesRaw + ' miles');
+      metarVisStrUs  = visibUnlimited ? ('> ' + Math.trunc(metarVisMiles) + ' ' + T('miles')) : (metarVisMilesRaw + ' ' + T('miles'));
       metarVisStrInt = visibUnlimited ? '> 9,999 m' : (metarVisibility.toLocaleString('en-GB') + ' m');
       var metarVisNm = (metarVisMiles * 0.868976).toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
       metarVisStrNm  = (visibUnlimited ? '> ' : '') + metarVisNm + ' NM';
@@ -552,10 +549,10 @@ body{
     var skyIcon, skyDesc;
     if (cond) {
       skyIcon = isDay ? cond[0] : cond[1];
-      skyDesc = cond[2];
+      skyDesc = T(cond[2]);
     } else {
       skyIcon = 'not-available.svg';
-      skyDesc = 'Data Offline';
+      skyDesc = T('Data Offline');
     }
 
     var metdist1, metdist2, metunit1, metunit2;
@@ -590,9 +587,7 @@ body{
     if (metarTime) {
       var td = new Date(metarTime);
       if (!isNaN(td.getTime())) {
-        var p = stationParts(td);
-        document.getElementById('reportTimeLine').textContent =
-          (+p.day) + ordinalSuffix(+p.day) + ' ' + p.month + ' ' + p.hour + ':' + p.minute;
+        document.getElementById('reportTimeLine').textContent = reportTimeText(td);
       }
     }
 
@@ -636,13 +631,13 @@ body{
       if (showTemp){
         B.thermometer(el('metarThermometer'), { c: metarTemperatureC, unit: F ? 'F' : 'C' });
         el('metarThermometer').setAttribute('viewBox', '32 0 125 175');
-        el('metarThermometer').setAttribute('aria-label', 'Temperature ' + (F ? metarTemperatureF + '\u00B0F' : metarTemperatureC + '\u00B0C'));
+        el('metarThermometer').setAttribute('aria-label', T('Temperature') + ' ' + (F ? metarTemperatureF + '\u00B0F' : metarTemperatureC + '\u00B0C'));
       }
       el('metarHygrometer').style.display = showHum ? '' : 'none';
       if (showHum){
         B.dial(el('metarHygrometer'), { min: 0, max: 100, major: 10, minor: 2, value: metarHumidity, text: metarHumidity + '%', unit: '% RH',
           bands: [[0, 30, '#ff6347'], [30, 70, '#2e8b57'], [70, 100, '#007fff']] });
-        el('metarHygrometer').setAttribute('aria-label', 'Humidity ' + metarHumidity + '%');
+        el('metarHygrometer').setAttribute('aria-label', T('Humidity') + ' ' + metarHumidity + '%');
       }
       el('dewpointLine').textContent = metarDewpointC === '' ? '\u2014' : (F ? metarDewpointF + ' \u00B0F' : metarDewpointC + ' \u00B0C');
 
@@ -653,14 +648,14 @@ body{
         'kts': [[40, 5, 1], [80, 10, 2], [160, 20, 4]], 'm/s': [[20, 2, .5], [40, 5, 1], [80, 10, 2]] }[kind];
       var r = scale.filter(function(x){ return speed <= x[0] * .95; })[0] || scale[2];
       B.dial(el('metarWindDial'), { min: 0, max: r[0], major: r[1], minor: r[2], value: speed, text: String(Math.round(speed)), unit: kind, bands: windBandsByLegacyUnit[kind] });
-      el('metarWindDial').setAttribute('aria-label', 'Wind speed ' + Math.round(speed) + ' ' + kind);
+      el('metarWindDial').setAttribute('aria-label', T('Wind Speed') + ' ' + Math.round(speed) + ' ' + kind);
 
       // no direction in a calm or a variable wind (VRB)
       var known = typeof d.wdir === 'number' && metarWindSpeedKts > 0;
       var name = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(metarWindDir / 22.5) % 16];
-      var label = known ? name + ' ' + metarWindDir + '\u00B0' : metarWindSpeedKts > 0 ? 'VRB' : 'Calm';
+      var label = known ? T(name) + ' ' + metarWindDir + '\u00B0' : metarWindSpeedKts > 0 ? 'VRB' : T('Calm');
       B.compass(el('metarCompass'), { deg: known ? metarWindDir : null, text: label });
-      el('metarCompass').setAttribute('aria-label', 'Wind direction ' + label);
+      el('metarCompass').setAttribute('aria-label', T('Wind Direction') + ' ' + label);
     }
   });
 })();

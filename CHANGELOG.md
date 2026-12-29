@@ -1,5 +1,13 @@
-## Unreleased
+## 4.0.2 — 29 December 2026
 
+- The METAR window follows the dashboard's language: headings, labels, the
+  guides, the sky description, compass point and report time (it was English
+  only). modalMetar.html Brass 1.3.0, Classic 1.0.4; 44 new phrases in every
+  language file.
+- Analemma window (modalMeeusLive.html 1.2.1): nothing cut off at the bottom
+  any more. The page measured itself once, before its figures and font were
+  in, and came out short; it now measures again as its content changes,
+  includes long figures in its width, and scrolls if the window is too short.
 - The DivumWX logo sits in front of the station name in the header, on every
   page. At one or two cards per row (where the menu button appears) only its
   round emblem shows (new img/divumwxLogoRound.svg). siteHeader.js 1.3.0,

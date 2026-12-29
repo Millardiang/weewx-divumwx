@@ -1,8 +1,11 @@
 <img width="725" height="200" alt="divumwxLogo2" src="https://github.com/user-attachments/assets/fa15080e-df4d-4666-a72d-5737383c1fb6" />
 
-# Welcome to the DivumWX skin for WeeWX Version 4.0.1
+# Welcome to the DivumWX skin for WeeWX Version 4.0.2
 Copyright :copyright: 2026 Ian Millard and Sean Balfour, [GNU GENERAL PUBLIC LICENSE Version 3](LICENSE)
  
+# What's new in 4.0.2
+The METAR window now follows the dashboard's language, the Analemma window no longer cuts off its bottom lines, the DivumWX logo sits in front of the station name (just its round emblem on narrow screens), the footer logo links to GitHub, and the WeeWX logo in the footer is redrawn to the real logo's proportions. See the [CHANGELOG](CHANGELOG.md).
+
 # What's new in 4.0.1
 Security updates: forecast keys are kept out of the log, the installer no longer marks web files executable or follows links when setting permissions, and the pages no longer load Bootstrap from an outside site. Also every year of the Climate Report in charts, and the menu button only on one and two column screens. See the [CHANGELOG](CHANGELOG.md).
 
