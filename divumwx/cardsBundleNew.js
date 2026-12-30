@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 2.5.2
+# cardsBundleNew.js version 2.6.0
+#  2.6.0: battery card: brass battery outlines and positive terminals.
 #  2.5.2: String.slice in place of the deprecated substr (same result).
 #  2.5.1: a MeteoAlarm warning with no level shows the yellow icon
 #         (meteoalarm_<symbol>_2.svg; the level-less copies are gone).
@@ -13557,9 +13558,11 @@ try {
     var g = '<g transform="translate(' + x + ',' + y + ')">' +
       '<title>' + esc(codeOf(s) + (s.name ? ' \u00b7 ' + s.name : '') + (kindOf(s) ? ' \u00b7 ' + kindOf(s) : '') +
         ': ' + readingOf(s)) + '</title>' +
-      '<rect x="8" y="-4" width="8" height="5" rx="1.5" fill="var(--bs-border-color,#999)"/>' +
-      '<rect x="0.75" y="0.75" width="' + (w - 1.5) + '" height="' + (h - 1.5) + '" rx="4" fill="none" ' +
-        'stroke="' + (s.low ? COLOURS.low : 'var(--bs-secondary-color,#888)') + '" stroke-width="1.5"' +
+      // brass: the positive terminal and the case outline (low batteries
+      // keep their red fill and "!", and a lost sensor its dashed outline)
+      '<rect x="8" y="-4" width="8" height="5" rx="1.5" fill="url(#ecoBattBrassCap)" stroke="#7A5220" stroke-opacity=".55" stroke-width=".5"/>' +
+      '<rect x="1" y="1" width="' + (w - 2) + '" height="' + (h - 2) + '" rx="4" fill="none" ' +
+        'stroke="url(#ecoBattBrass)" stroke-width="2"' +
         (s.nosignal ? ' stroke-dasharray="3 2" opacity=".6"' : '') + '/>' +
       '<rect x="' + pad + '" y="' + (h - pad - fh) + '" width="' + (w - 2 * pad) + '" height="' + fh + '" rx="2" fill="' + s.colour + '"/>';
     if (s.dc) {   // a lightning bolt: on mains/DC power
@@ -13575,9 +13578,18 @@ try {
     return g + '</g>';
   }
 
+  // the brass gradients the batteries use (one set per drawing)
+  var BRASS_DEFS = '<defs>' +
+    '<linearGradient id="ecoBattBrass" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="#F8DC93"/><stop offset=".35" stop-color="#D9A84A"/>' +
+      '<stop offset=".65" stop-color="#A9762C"/><stop offset="1" stop-color="#E9C46F"/></linearGradient>' +
+    '<linearGradient id="ecoBattBrassCap" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#F8DC93"/><stop offset=".6" stop-color="#C9963E"/><stop offset="1" stop-color="#8F6220"/></linearGradient>' +
+    '</defs>';
+
   function drawImage(list){
     if (!list.length) {
-      leftPane.innerHTML = '<svg viewBox="-4 -8 40 64" width="40%" height="70%" role="img" aria-label="' + esc(T('Battery')) + '">' +
+      leftPane.innerHTML = '<svg viewBox="-4 -8 40 64" width="40%" height="70%" role="img" aria-label="' + esc(T('Battery')) + '">' + BRASS_DEFS +
         batteryIcon(4, 0, { fill: 0, colour: COLOURS.none, model: '', ch: 0, low: false, dc: false, binary: true, value: 0 })
           .replace(/<title>[\s\S]*?<\/title>/, '').replace(/<text[\s\S]*?<\/text>/g, '') + '</svg>';
       return;
@@ -13588,7 +13600,7 @@ try {
     var cw = 34, ch = 66;
     var vbW = cols * cw, vbH = rows * ch;
     var out = '<svg viewBox="-5 -8 ' + (vbW + 4) + ' ' + (vbH + 4) + '" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" ' +
-      'role="img" aria-label="' + esc(T('Sensor Batteries')) + '">';
+      'role="img" aria-label="' + esc(T('Sensor Batteries')) + '">' + BRASS_DEFS;
     list.forEach(function(s, i){
       var r = Math.floor(i / cols), c = i % cols;
       var inRow = Math.min(cols, n - r * cols);                 // centre a short last row
