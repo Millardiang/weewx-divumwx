@@ -1,6 +1,9 @@
 /*
 ##############################################################################################
-# siteHeader.js version 1.3.0
+# siteHeader.js version 1.4.0
+#  1.4.0: on pages whose <body> has data-climate-span (the dashboard and the
+#         Climate Report), "<Y> Years and <M> Months of Climate Data" on the
+#         title line, counted from archive.json's station_since.
 #  1.3.0: the DivumWX logo in front of the station name (img/divumwxLogo2.svg),
 #         or just its round emblem (img/divumwxLogoRound.svg) at one or two
 #         cards per row (header.css switches them).
@@ -67,6 +70,50 @@ function addSiteLogo(){
   title.insertBefore(wrap, title.firstChild);
 }
 
+// "<Y> Years and <M> Months of Climate Data", from the first record to now,
+// in whole months, in the station's time zone.
+function climateSpanText(sinceMs){
+  var tz = (window.StationTime && StationTime.getTZ) ? StationTime.getTZ() : undefined;
+  var ymd = function(ms){
+    var p = {};
+    try {
+      new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: 'numeric', day: 'numeric' })
+        .formatToParts(new Date(ms)).forEach(function(x){ p[x.type] = +x.value; });
+    } catch (e) { var d = new Date(ms); p = { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate() }; }
+    return p;
+  };
+  var a = ymd(sinceMs), b = ymd(Date.now());
+  var months = (b.year - a.year) * 12 + (b.month - a.month) - (b.day < a.day ? 1 : 0);
+  if (!(months >= 0)) return '';
+  var y = Math.floor(months / 12), m = months % 12;
+  var T = function(k){ return window.DivumWXI18N ? DivumWXI18N.t(k) : k; };
+  var lang = (window.DivumWXI18N && DivumWXI18N.getLanguage && DivumWXI18N.getLanguage()) || 'en';
+  var one = function(n){
+    try { return new Intl.PluralRules(String(lang).replace('_', '-')).select(n) === 'one'; } catch (e) { return n === 1; }
+  };
+  var years = T(one(y) ? '{N} Year' : '{N} Years').replace('{N}', y);
+  var mons = T(one(m) ? '{N} Month' : '{N} Months').replace('{N}', m);
+  if (y === 0) return T('{X} of Climate Data').replace('{X}', mons);
+  return T('{Y} and {M} of Climate Data').replace('{Y}', years).replace('{M}', mons);
+}
+
+function addClimateSpan(title, data){
+  if (!document.body || !document.body.hasAttribute('data-climate-span')) return;
+  var since = data && data.meta && data.meta.station_since;
+  if (typeof since !== 'number' || title.querySelector('.site-climate-span')) return;
+  var text = climateSpanText(since);
+  if (!text) return;
+  var span = document.createElement('span');
+  span.className = 'site-climate-span';
+  span.textContent = text;
+  title.appendChild(span);
+  // reworded when the language strings arrive, or the language changes
+  window.addEventListener('i18nready', function(){
+    var t = climateSpanText(since);
+    if (t) span.textContent = t;
+  });
+}
+
 function addStationFlag(){
   var title = document.querySelector('.site-title');
   var brand = title && title.querySelector('.brand-text');
@@ -75,6 +122,7 @@ function addStationFlag(){
   fetch(base + 'jsondata/archive.json?_=' + Date.now(), { cache: 'no-store' })
     .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(function(data){
+      addClimateSpan(title, data);
       var cc = data && data.meta && data.meta.country_code;
       if (typeof cc !== 'string' || !/^[a-z]{2}$/.test(cc) || title.querySelector('.site-flag')) return;
       var img = document.createElement('img');

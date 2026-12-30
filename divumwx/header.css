@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# header.css version 1.4.0
+# header.css version 1.5.0
+#  1.5.0: "<Y> Years and <M> Months of Climate Data" on the title line (hidden on phones).
 #  1.4.0: the DivumWX logo in front of the station name (the round emblem
 #         alone at one or two cards per row).
 #  1.3.0: no Collapse all button; its look, a button that reads as a nav
@@ -166,6 +167,21 @@ html[data-bs-theme="dark"] body.season-summer header, html[data-bs-theme="dark"]
 }
 .site-logo-full { height: 2.2em; }
 .site-logo-round { height: 2em; display: none !important; }
+/* "<Y> Years and <M> Months of Climate Data" on the title line of the
+   dashboard and the Climate Report (siteHeader.js adds it) */
+.site-climate-span {
+  margin-left: .9em;
+  font-size: .62em;
+  font-weight: 400;
+  font-variant-caps: normal;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  color: var(--bs-secondary-color, #9aa7c0);
+  align-self: center;
+}
+@media (max-width: 576px) {
+  .site-climate-span { display: none; }
+}
 @media (max-width: 976px) {
   .site-logo-full { display: none !important; }
   .site-logo-round { display: block !important; }

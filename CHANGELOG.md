@@ -1,3 +1,13 @@
+## Unreleased
+
+- The dashboard and the Climate Report show how much data the station holds
+  on the title line, after the station's name and flag: "36 Years and 9
+  Months of Climate Data", counted in whole months from the first record
+  (archive.json's station_since) in the station's time zone, and worded in
+  the dashboard's language. Hidden on phones, where there is no room.
+  siteHeader.js 1.4.0, header.css (Brass 1.5.0, Classic 1.4.0); six new
+  phrases in every language file.
+
 ## 4.0.2 — 29 December 2026
 
 - The METAR window follows the dashboard's language: headings, labels, the
