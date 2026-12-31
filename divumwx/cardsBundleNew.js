@@ -1,6 +1,8 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 2.6.0
+# cardsBundleNew.js version 2.6.1
+#  2.6.1: Soil card: a WH52's temperature as weewx-ecowittGateway names it
+#         (soilmTemp<n>) is found, not only WeeWX's soilTemp<n>.
 #  2.6.0: battery card: brass battery outlines and positive terminals.
 #  2.5.2: String.slice in place of the deprecated substr (same result).
 #  2.5.1: a MeteoAlarm warning with no level shows the yellow icon
@@ -13155,7 +13157,19 @@ try {
     var list = ms && Array.isArray(ms.sensors) ? ms.sensors : (ms && ms.moisture ? [ms] : []);
     if (!list.length) list = [{ channel: 1, moisture: 'soilMoist1', temp: 'soilTemp1', ec: 'soilEC1', name: null }];
     list = list.map(function(f, k){ return { channel: f.channel != null ? f.channel : k + 1, moisture: f.moisture, temp: f.temp, ec: f.ec, name: f.name || null }; });
-    return list.concat(liveSensors(list, loop));
+    return list.concat(liveSensors(list, loop)).map(function(f){ return wh52Temp(f, loop); });
+  }
+  // weewx-ecowittGateway names a WH52's soil temperature soilmTemp<n>, not
+  // WeeWX's soilTemp<n>: use that name when it is the one with a reading
+  // (a soil_temp_field set in weewx.conf arrives as a different name, and
+  // is left alone). Remembered once seen, like the other fields.
+  var mTempSeen = {};
+  function wh52Temp(f, loop){
+    var o = (loop && loop.observations) || {};
+    var alt = 'soilmTemp' + f.channel;
+    if (num(o[alt]) !== null) mTempSeen[alt] = 1;
+    if (f.temp === 'soilTemp' + f.channel && mTempSeen[alt] && num(o[f.temp]) === null) f.temp = alt;
+    return f;
   }
   // Sensors reporting in loop.json that soil_channels doesn't list: a
   // soilMoist<n> with a value (moisture is what every WH51/WH52 sends, so

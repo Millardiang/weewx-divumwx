@@ -3924,6 +3924,10 @@ schema = [('dateTime',          'INTEGER NOT NULL UNIQUE PRIMARY KEY'),
 schema += [('soilEC%d' % _n, 'REAL') for _n in range(1, 9)]
 schema += [('soilMoist%d' % _n, 'REAL') for _n in range(5, 9)]
 schema += [('soilTemp%d' % _n, 'REAL') for _n in range(5, 9)]
+# The WH52's soil temperature as weewx-ecowittGateway names it (soilmTemp<n>,
+# beside soilMoist<n> and soilEC<n>), channels 1-8: kept here, as WeeWX's
+# schema hasn't the name, for the Soil card's highs, lows and chart.
+schema += [('soilmTemp%d' % _n, 'REAL') for _n in range(1, 9)]
 # Cloud history (the Cloud & Visibility chart): the estimated cloud base,
 # above sea level, and the nearest airport's METAR visibility, saved beside
 # cloudcover each archive interval. Added to an existing extras database at
@@ -3953,6 +3957,10 @@ for _n in range(1, 9):
 for _n in range(5, 9):
     weewx.units.obs_group_dict['soilMoist%d' % _n] = 'group_percent'   # Ecowitt moisture is a %
     weewx.units.obs_group_dict['soilTemp%d' % _n] = 'group_temperature'
+# a temperature, converted like soilTemp (loop.json, the extras database);
+# setdefault: a driver that registers the names itself is left alone
+for _n in range(1, 17):
+    weewx.units.obs_group_dict.setdefault('soilmTemp%d' % _n, 'group_temperature')
 # WeeWX knows cloudbase (group_altitude); visibility is a distance: miles in
 # US units, km in metric.
 weewx.units.obs_group_dict.setdefault('visibility', 'group_distance')

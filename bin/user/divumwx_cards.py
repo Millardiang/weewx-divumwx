@@ -188,6 +188,7 @@ import json
 import logging
 import os.path
 import re
+import time
 
 import configobj
 
@@ -434,6 +435,33 @@ class DivumwxCards(SearchList):
         SearchList.__init__(self, generator)
 
     @staticmethod
+    def _soil_temp_field(sensor, configured, db_lookup, extras_binding):
+        """The temperature field for one Soil card sensor. A soil_temp_field
+        set in weewx.conf is used as it is; otherwise soilTemp<n>, WeeWX's own
+        name, unless only soilmTemp<n> (weewx-ecowittGateway's name for the
+        WH52's temperature, kept in the extras database) has had a reading in
+        the last 7 days."""
+        field = sensor['temp']
+        alt = 'soilmTemp%d' % sensor['channel']
+        if configured or field != 'soilTemp%d' % sensor['channel']:
+            return field
+
+        def has_data(name, binding):
+            try:
+                mgr = db_lookup(binding)
+                if name not in mgr.sqlkeys:
+                    return False
+                row = mgr.getSql('SELECT 1 FROM %s WHERE dateTime > ? AND %s IS NOT NULL LIMIT 1'
+                                 % (mgr.table_name, name), (int(time.time()) - 7 * 86400,))
+                return row is not None
+            except Exception:
+                return False
+        if not has_data(field, DivumwxCards._soil_binding(field, extras_binding)) and \
+                has_data(alt, DivumwxCards._soil_binding(alt, extras_binding)):
+            return alt
+        return field
+
+    @staticmethod
     def _soil_binding(field, extras_binding):
         """The database a Soil card field is kept in: DivumWX's extras database
         for the columns its schema has (soilEC1-8, soilMoist5-8, soilTemp5-8),
@@ -660,6 +688,12 @@ class DivumwxCards(SearchList):
             extras_binding = EXTRAS_BINDING if extras_database_exists(self.generator.config_dict) else 'wx_binding'
         except Exception:
             extras_binding = 'wx_binding'
+        # each Soil card sensor's temperature under the name that has the
+        # readings (soilTemp<n>, or the WH52's soilmTemp<n>), unless
+        # soil_temp_field says
+        configured_temp = bool(str(cards_section.get('soil_temp_field', '') or '').strip())
+        for s in soil:
+            s['temp'] = self._soil_temp_field(s, configured_temp, db_lookup, extras_binding)
         page_background = str(cards_section.get('page_background', '') or '').strip().lower()
         if page_background not in ('seasonal', 'solid'):
             page_background = 'seasonal'

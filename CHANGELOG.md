@@ -1,5 +1,16 @@
 ## Unreleased
 
+- Soil card: the WH52's soil temperature shows with weewx-ecowittGateway, which
+  names it soilmTemp<n> (beside soilMoist<n> and soilEC<n>); the card only
+  looked for WeeWX's soilTemp<n>, so the temperature was missing. The card
+  uses soilmTemp<n> whenever that is the field with a reading
+  (cardsBundleNew.js 2.6.1); the extras database keeps soilmTemp1-8 (added at
+  WeeWX's next start), converted like any temperature; and the report uses
+  soilmTemp<n> for the highs, lows and chart when only it has had readings in
+  the last 7 days. A soil_temp_field set in weewx.conf still decides.
+- Battery card (cardsBundleNew.js 2.6.0): the battery outlines and positive
+  terminals are brass. A low battery still shows its red level and "!", and
+  a sensor that has gone quiet its dashed outline.
 - The dashboard and the Climate Report show how much data the station holds
   on the title line, after the station's name and flag: "36 Years and 9
   Months of Climate Data", counted in whole months from the first record
