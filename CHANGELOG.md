@@ -4,7 +4,7 @@ The rest of the Brass and Enamel dashboard: the cards that were still in
 the 3.x style are brass instruments now, each the size of the round dials
 where it is one (167px across, like the Sun & Moon). Movement is still only
 live: flashes, pulses and flowing pipes, all turned off by Reduce Motion.
-Classic keeps its own cards. brassInstruments.js 1.5.0, cardsBundleNew.js
+Classic keeps its own cards. brassInstruments.js 1.5.1, cardsBundleNew.js
 2.8.0; one new phrase ("Ideal") in every language file.
 
 - Earth Daylight: the globe, with its day and night and the sun and moon,
@@ -51,8 +51,13 @@ Classic keeps its own cards. brassInstruments.js 1.5.0, cardsBundleNew.js
   boxes were: PV into the inverter, the grid above, the battery below, and
   the Essential and Non-Essential circuits on the right. The Non-Essential
   gauge and its pipe appear only when the inverter reports both circuits
-  (an EV charger, say); otherwise there is one Total Load gauge. Gold dashes
-  run along each pipe the way the power moves, faster for more power.
+  (an EV charger, say); otherwise there is one Total Load gauge. Dashes run
+  along each pipe the way the power moves, faster for more power, coloured
+  by where it comes from as on the Flow Diagram: PV orange, the grid red,
+  the battery green, the inverter blue. An idle gauge dims its lettering.
+  (brassInstruments.js 1.5.1, cardsBundleNew.js 2.8.1.)
+  An idle gauge stays solid, its figures in the soft ink, and each line of
+  lettering is fitted to the gauge's face.
 - Soil: the probe in turned brass with copper electrodes, its head a brass
   case with an enamel window whose lamp shows the moisture band's colour,
   and the moisture gauge a glass tube with brass caps.
@@ -64,6 +69,12 @@ Classic keeps its own cards. brassInstruments.js 1.5.0, cardsBundleNew.js
   beside it are unchanged.
 - The round dials' needles swing to each new reading, with a small
   overshoot, instead of jumping.
+- The DivumWX favicon and Apple touch icon, the round emblem of the logo,
+  replace the old ones (favicon.ico at 16-64 px, a new favicon.svg for sharp
+  tabs, apple-touch-icon.png at 180 px), and the dashboard's pages now link
+  them: the main page never did, so browsers showed the web server's own
+  icon. Classic uses the same icons, shared with Brass, and its pages link
+  them too.
 
 - Soil card: the WH52's soil temperature shows with weewx-ecowittGateway, which
   names it soilmTemp<n> (beside soilMoist<n> and soilEC<n>); the card only

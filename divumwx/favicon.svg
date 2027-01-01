@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<!--
+  DivumWX logo. Divum (Latin): the sky, the open sky; sub divo, under the open sky.
+  Copyright (C) 2026 Ian Millard. GPLv3.
+  Lettering: Cinzel (SIL Open Font License 1.1), converted to outlines.
+-->
+<title>DivumWX</title>
+<defs>
+  <linearGradient id="dwBrass" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#F8DC93"/><stop offset=".35" stop-color="#D9A84A"/>
+    <stop offset=".65" stop-color="#A9762C"/><stop offset="1" stop-color="#E9C46F"/>
+  </linearGradient>
+  <linearGradient id="dwBrassText" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#E6B95A"/><stop offset=".55" stop-color="#B9872F"/><stop offset="1" stop-color="#8F6220"/>
+  </linearGradient>
+  <radialGradient id="dwSky" cx=".5" cy="1" r="1">
+    <stop offset="0" stop-color="#8EC3EA"/><stop offset=".38" stop-color="#2F6FBF"/>
+    <stop offset=".75" stop-color="#173E7A"/><stop offset="1" stop-color="#0C1F44"/>
+  </radialGradient>
+  <radialGradient id="dwSun" cx=".5" cy=".5" r=".5">
+    <stop offset="0" stop-color="#FFF4D2"/><stop offset=".55" stop-color="#F3C65E"/><stop offset="1" stop-color="#E39A2E"/>
+  </radialGradient>
+  <linearGradient id="dwLand" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#26332F"/><stop offset="1" stop-color="#101614"/>
+  </linearGradient>
+</defs>
+  <clipPath id="dwFClip"><circle cx="32" cy="32" r="26.66"/></clipPath>
+  <circle cx="32" cy="32" r="31.00" fill="url(#dwBrass)"/>
+  <circle cx="32" cy="32" r="28.83" fill="none" stroke="#7A5220" stroke-opacity=".55" stroke-width="0.62"/>
+  <circle cx="32" cy="32" r="27.43" fill="#4A2110"/>
+  <g clip-path="url(#dwFClip)">
+  <rect x="5.34" y="5.34" width="53.32" height="53.32" fill="url(#dwSky)"/>
+  <path d="M11.21,43.73 A20.79,19.76 0 0 1 52.79,43.73" fill="none" stroke="#F8DC93" stroke-opacity=".55" stroke-width="1.24"/>
+  <path d="M42.13,16.32 L42.64,17.63 L43.94,18.14 L42.64,18.64 L42.13,19.95 L41.62,18.64 L40.32,18.14 L41.62,17.63Z" fill="#FBF3DC"/>
+  <circle cx="32" cy="43.73" r="7.20" fill="url(#dwSun)"/>
+  <path d="M5.34,43.73 C18.67,42.13 41.33,45.06 58.66,42.93 L58.66,58.66 L5.34,58.66Z" fill="url(#dwLand)"/>
+  <path d="M5.34,43.73 C18.67,42.13 41.33,45.06 58.66,42.93" fill="none" stroke="#F3C65E" stroke-opacity=".55" stroke-width="0.93"/>
+  <ellipse cx="27.20" cy="18.14" rx="16.53" ry="8.00" fill="#FFFFFF" fill-opacity="0.06"/>
+  </g>
+</svg>

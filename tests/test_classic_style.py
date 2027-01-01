@@ -60,7 +60,7 @@ check(not set(M['classic']) & set(M['shared']), 'no file is both Classic\'s own 
 changed = [f for f, h in M['shared'].items()
            if not os.path.isfile(os.path.join(ROOT, 'divumwx', f))
            or hashlib.sha256(open(os.path.join(ROOT, 'divumwx', f), 'rb').read()).hexdigest() != h]
-check(not changed, 'every shared file in divumwx/ is still as it was in 3.2.0 %s' % changed[:5])
+check(not changed, 'every shared file in divumwx/ is still as Classic was checked with (classic.json) %s' % changed[:5])
 dup = [f for f in M['classic'] if os.path.isfile(os.path.join(ROOT, 'divumwx', f))
        and open(os.path.join(ROOT, 'divumwx', f), 'rb').read() == open(os.path.join(CL, f), 'rb').read()]
 check(not dup, 'no Classic file is a copy of the Brass one %s' % dup[:5])
