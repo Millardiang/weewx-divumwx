@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<!--
+##############################################################################################
+# index.html version 4.1.0
+#  4.1.0: the rest of the cards in Brass and Enamel (cardsBundleNew.js 2.8.0, brassInstruments.js 1.5.0).
+#  next release: "<Y> Years and <M> Months of Climate Data" on the title line
+#         (<body data-climate-span>; siteHeader.js adds it).
+#  4.0.2: the footer's WeeWX logo redrawn to the real logo's proportions and weight, shown 50% larger (36px high).
+#  4.0.2: the footer logo links to the DivumWX repository on GitHub.
+#  4.0.1: the new DivumWX logo in the footer, at twice the size (48px high).
+#  4.0.1: the menu button (and the menu it opens) only with one or two cards per row; with three or more the links are in the header.
+#  4.0.0: a click on a card opens its modal again: the cards that expanded
+#         across the grid (DivumWX-3) are gone, with Collapse all; the list
+#         of expanded cards kept in the browser is cleared.
+#  4.0.0: DivumWX Brass and Enamel: the arc gauge cards removed for the brass
+#         instruments; weather icons from brass/ (live/ animated, still/ not).
+#  3.2.0: dragged card order kept in the browser (Reset card order in the
+#         menu); the Aneroid Barometer card (aneroidDial.js).
+#  3.1.0: cards hidden from visitors on a public address (public_hidden_cards);
+#         a row of cards that doesn't fill the width is centred, the footer as
+#         wide as the last row; up to 7 cards a row on a wide enough screen;
+#         the second wind pair's mounts.
+#  Copyright (C) 2026 Ian Millard, Sean Balfour
+#  GPLv3
+##############################################################################################
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script src="sharedData.js?v=1.1.0"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DivumWX Brass and Enamel</title>
+<link rel="stylesheet" href="header.css?v=1.5.0">
+<script src="seasonalBackground.js?v=1.1.0"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --light-body: #EFECE2;     --dark-body: #0A0F22;      --light-bg: #EFECE2;
+  --light-card: #FFFFFF;     --light-text: #1D2C4E;     --dark-bg: #FFFFFF;        --dark-card: #111834;
+  --dark-text: #E9E4D4;      --card-width: 315px;
+  --card-height: 195px;
+  --card-bg: var(--light-card);
+
+  --bs-body-color: var(--light-text);
+  --bs-secondary-color: #5C6672;     --bs-tertiary-bg: var(--dark-bg);
+  --bs-border-color: #C9CFD8;        --bw-accent: #B45309;              --bw-good: #39a239;
+  --bw-sky: #4a90d9;
+    --card-outline-color: var(--bs-border-color);
+
+    --col-6: #000000;
+}
+
+body.light {
+  background: var(--light-body);
+  color: var(--light-text);
+}
+
+body.dark {
+  background: var(--dark-body);
+  color: var(--dark-text);
+  --bs-body-color: var(--dark-text);
+  --bs-secondary-color: #8B93B8;     --bs-border-color: #2A3358;        --card-outline-color: #465180;     --bw-accent: #D3A94C;              --dark-bg: #111834;                --card-bg: #111834;                --col-6: #FFFFFF;                }
+
+body {
+  margin: 0;
+  font-family: 'Lexend', system-ui, sans-serif;
+  transition: background 0.3s, color 0.3s;
+  overflow-x: hidden;
+}
+.mono {
+  font-family: 'Lexend', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.wrapper {
+  display: grid;
+  justify-content: center;
+  grid-template-columns: repeat(auto-fit, var(--card-width));
+  gap: 4px;
+  margin: 10px auto;
+  max-width: calc(var(--card-width) * 7 + 4px * 6);   /* up to 7 cards a row on wide screens */
+}
+
+.site-header-include {
+  display: contents;
+}
+
+footer {
+  grid-column: 1 / -1;
+  background: var(--dark-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: 5px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-sizing: border-box;
+  transition: background 0.3s;
+  min-height: var(--header-height);
+  z-index: 1100;
+  position: relative;
+  justify-content: space-between;
+}
+/* One or two cards per row: a compact footer with just the DivumWX version
+   and the site visitor line (siteHeader.js), no logos, credits or system
+   details. */
+footer.footer-compact {
+  justify-content: center;
+  min-height: 0;
+  padding: 6px 10px;
+}
+footer.footer-compact .footer-left,
+footer.footer-compact .footer-right,
+footer.footer-compact .footer-credit,
+footer.footer-compact .footer-sysinfo {
+  display: none;
+}
+footer.footer-compact .footer-center {
+  flex: 1 1 auto;
+}
+.footer-left, .footer-right {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.footer-right {
+  justify-content: flex-end;
+}
+.footer-center {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+  min-width: 0;
+}
+.footer-credit {
+  font-size: 13px;
+  font-weight: 600;
+}
+.footer-version {
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.75;
+}
+.footer-logo {
+  height: 48px;
+  width: auto;
+  display: block;
+}
+.footer-weewx-link {
+  display: flex;
+  align-items: center;
+}
+.footer-weewx-icon {
+  height: 36px;
+  width: auto;
+  display: block;
+}
+
+.alertbar-mount {
+  grid-column: 1 / -1;
+  display: none;
+  margin-top: -4px;
+}
+.alertbar-mount.has-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.alertbar {
+  border-radius: 5px;
+  padding: 10px 20px;
+  font-weight: 500;
+  font-size: 12px;
+  box-sizing: border-box;
+}
+.alertbar a:link, .alertbar a:visited { color: inherit; text-decoration: underline; }
+.alertbar a:hover { color: #0645ad; text-decoration: underline; }
+.alertbar a:active { color: green; text-decoration: underline; }
+.alertbar .alert-inner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.alertbar .alert-icon {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+.alertbar .alert-headline {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.alertbar .alert-more { display: none; margin-top: 8px; }
+.alertbar .alert-more p { margin: 0; }
+.alertbar .alert-read {
+  display: inline-block;
+  vertical-align: baseline;
+  margin-left: 10px;
+  border: none;
+  background: rgba(0,0,0,0.08);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.alertbar-festival .alert-headline { align-self: center; }
+.alertbar .alert-less-btn {
+  display: inline-block;
+  margin-left: 0;
+  margin-top: 8px;
+}
+
+.card {
+  position: relative;
+  width: var(--card-width);
+  height: var(--card-height);
+  box-sizing: border-box;
+  border-radius: 5px;
+  background: var(--light-card);
+  border-top: 20px solid var(--dark-bg);
+  border-bottom: 18px solid var(--dark-bg);
+  transition: background 0.3s, border-color 0.3s;
+  user-select: none;
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--bs-border-color);
+  pointer-events: none;
+}
+
+.card::after {
+  content: '';
+  position: absolute;
+  top: -20px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border: 1px solid var(--card-outline-color);
+  border-radius: 5px;
+  pointer-events: none;
+}
+
+.card a:hover,
+.card a:focus,
+.card a:focus-visible {
+  color: var(--bw-accent) !important;
+  transition: color 0.15s ease;
+}
+
+#cardHoverTip {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  background: var(--card-bg);
+  color: var(--bs-body-color);
+  border: 1px solid var(--card-outline-color);
+  border-radius: 5px;
+  padding: 6px 10px;
+  font-size: 10.5px;
+  line-height: 1.6;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+}
+#cardHoverTip.visible {
+  opacity: 1;
+}
+body.dark .card {
+  background: var(--card-bg);
+  border-color: var(--dark-bg);
+}
+
+@media (max-width: 660px) {
+  .wrapper {
+    grid-template-columns: 1fr;
+    max-width: 100%;
+    padding: 0 10px;
+    box-sizing: border-box;
+  }
+  .card {
+    width: 100%;
+  }
+}
+
+.dragging {
+  opacity: 0.5;
+  transform: scale(0.95);
+}
+
+.chart-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  box-sizing: border-box;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s;
+  z-index: 1200;
+}
+.chart-modal-overlay.open {
+  opacity: 1;
+  visibility: visible;
+}
+.chart-modal-box {
+  background: var(--light-card);
+  border: 1px solid var(--bs-border-color);
+  border-radius: 8px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  max-width: 1400px;
+  max-height: 92vh;
+  overflow: hidden;
+  transform: scale(0.97);
+  opacity: 0;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.chart-modal-overlay.open .chart-modal-box {
+  transform: scale(1);
+  opacity: 1;
+}
+body.dark .chart-modal-box {
+  background: var(--card-bg);
+}
+.chart-modal-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  background: var(--dark-bg);
+  border-bottom: 1px solid var(--bs-border-color);
+}
+body.dark .chart-modal-header {
+  background: var(--dark-bg);
+}
+body.dark.season-winter .chart-modal-header, body.dark.season-spring .chart-modal-header,
+body.dark.season-summer .chart-modal-header, body.dark.season-autumn .chart-modal-header {
+  background: var(--dark-bg);
+}
+.chart-modal-title {
+  font-family: 'Lexend', system-ui, sans-serif;
+  font-variant-caps: small-caps;
+  letter-spacing: .04em;
+  font-weight: 600;
+  font-size: 1rem;
+  color: var(--light-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.dark .chart-modal-title {
+  color: var(--dark-text);
+}
+.chart-modal-close {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s;
+}
+.chart-modal-close:hover,
+.chart-modal-close:focus {
+  color: #fff;
+  background: #e74c3c;
+}
+.chart-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.chart-modal-iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+  background: var(--light-body);
+}
+body.dark .chart-modal-iframe {
+  background: var(--dark-body);
+}
+@media (max-width: 600px) {
+  .chart-modal-overlay { padding: 0; }
+  .chart-modal-box { max-width: none; max-height: none; border-radius: 0; }
+}
+
+.card-not-enabled {
+  display: none !important;
+}
+/* Weather fact cards: hidden until fillLastRow shows them to fill the last
+   row of cards. */
+.wrapper > .card-fact { display: none; cursor: default; }
+.wrapper > .card-fact.card-fact-on { display: block; }
+/* Cards the station shows only on its own network ([DivumWXCards]
+   public_hidden_cards; see CARD VISIBILITY below). */
+.card-public-hidden {
+  display: none !important;
+}
+/* Minimal mode (the navbar's "Minimal" switch): the cards whose picture is
+   their content (forecast, sky, maps, webcams, the power flow, batteries)
+   and the Moon phase (the Solar Dial gives the Sun and Moon) are hidden; the rest show their main value large
+   in place of their graphic (minimalHero.js in cardsBundleNew.js). */
+body.minimal-mode .wrapper > [data-card-id="cardForecast"],
+body.minimal-mode .wrapper > [data-card-id="cardEarthDaylight"],
+body.minimal-mode .wrapper > [data-card-id="cardMoonPhase"],
+body.minimal-mode .wrapper > [data-card-id="cardGeocentric"],
+body.minimal-mode .wrapper > [data-card-id="cardSolarEnergyFlow"],
+body.minimal-mode .wrapper > [data-card-id="cardStationImage"],
+body.minimal-mode .wrapper > [data-card-id="cardWindyRadar"],
+body.minimal-mode .wrapper > [data-card-id="cardEcowittBatteries"],
+body.minimal-mode .wrapper > [data-card-id^="cardWebcam"] {
+  display: none !important;
+}
+</style>
+</head>
+<body class="dark" data-climate-span>
+<script>
+// ==== MINIMAL MODE ====
+// The navbar's "Minimal" switch shows each card's current value, large, in
+// place of its graphic (minimalHero.js in cardsBundleNew.js). The choice is
+// kept in this browser, like the theme, and applied here before the cards
+// draw, so they don't flash their graphics first.
+(function(){
+  var KEY = 'dashboardMinimal';
+  function stored(){ try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
+  function apply(on){
+    document.body.classList.toggle('minimal-mode', on);
+    var b = document.getElementById('minimalToggle');
+    if (b) b.setAttribute('aria-checked', on ? 'true' : 'false');
+    // the hero values size themselves to the card once they show
+    window.dispatchEvent(new CustomEvent('minimalmodechange', { detail: { on: on } }));
+  }
+  apply(stored());
+  document.addEventListener('click', function(e){
+    if (!e.target.closest || !e.target.closest('#minimalToggle')) return;
+    var on = !document.body.classList.contains('minimal-mode');
+    try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (err) {}
+    apply(on);
+  });
+  window.addEventListener('storage', function(e){ if (e.key === KEY) apply(stored()); });
+  // The navbar is loaded after this script: show the switch once it is in place.
+  function reveal(){
+    var b = document.getElementById('minimalToggle');
+    if (!b) return false;
+    b.hidden = false;
+    apply(stored());
+    return true;
+  }
+  if (!reveal()) {
+    var mo = new MutationObserver(function(){ if (reveal()) mo.disconnect(); });
+    mo.observe(document.documentElement, { childList: true, subtree: true });
+  }
+})();
+</script>
+<script>
+// ==== THEME HANDLING ====
+const STATION_LAT = 51.94;
+const STATION_LON = -0.987;
+const THEME_KEY = 'dashboardThemeMode';
+const THEME_ICONS = { auto: '\u{1F313}', light: '\u2600\uFE0F', dark: '\u{1F319}' };
+const THEME_ORDER = ['dark', 'light', 'auto'];
+
+const SEASON_ICONS = { winter: '\u2744\uFE0F', spring: '\u{1F338}', summer: '\u{1F33B}', autumn: '\u{1F342}' };
+const SEASON_CLASSES = ['season-winter', 'season-spring', 'season-summer', 'season-autumn'];
+const NORTHERN_SEASON_BY_MONTH = [
+  'winter', 'winter', 'spring', 'spring', 'spring', 'summer',
+  'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'
+];
+const SEASON_SWAP_SOUTH = { winter: 'summer', summer: 'winter', spring: 'autumn', autumn: 'spring' };
+function getMeteorologicalSeason(date, lat) {
+  const season = NORTHERN_SEASON_BY_MONTH[date.getMonth()];
+  return (lat >= 0) ? season : SEASON_SWAP_SOUTH[season];
+}
+function seasonLabel(season) {
+  if (season === 'autumn' && (localStorage.getItem('dashboardUnitSystem') || 'uk') === 'us') return 'Fall';
+  return season.charAt(0).toUpperCase() + season.slice(1);
+}
+
+let lastIsDay = null;
+const LOOP_JSON_URL_FOR_THEME = './jsondata/loop.json';
+const THEME_ISDAY_POLL_MS = 60 * 1000;
+
+function getSunTimes(date, lat, lon) {
+  const rad = Math.PI / 180;
+  const msPerDay = 86400000;
+  const J1970 = 2440588, J2000 = 2451545;
+  const toJulian = d => d.valueOf() / msPerDay - 0.5 + J1970;
+  const fromJulian = j => new Date((j + 0.5 - J1970) * msPerDay);
+  const toDays = d => toJulian(d) - J2000;
+
+  const obliquity = rad * 23.4397;
+  const meanAnomaly = d => rad * (357.5291 + 0.98560028 * d);
+  const eclipticLon = M => {
+    const C = rad * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+    const perihelion = rad * 102.9372;
+    return M + C + perihelion + Math.PI;
+  };
+  const declination = L => Math.asin(Math.sin(L) * Math.sin(obliquity));
+  const julianCycle = (d, lw) => Math.round(d - 0.0009 - lw / (2 * Math.PI));
+  const approxTransit = (Ht, lw, n) => 0.0009 + (Ht + lw) / (2 * Math.PI) + n;
+  const solarTransitJ = (ds, M, L) => J2000 + ds + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
+  const hourAngle = (h, phi, dec) => Math.acos((Math.sin(h) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec)));
+
+  const lw = rad * -lon, phi = rad * lat;
+  const d = toDays(date);
+  const n = julianCycle(d, lw);
+  const ds = approxTransit(0, lw, n);
+  const M = meanAnomaly(ds);
+  const L = eclipticLon(M);
+  const dec = declination(L);
+  const Jnoon = solarTransitJ(ds, M, L);
+
+  const h0 = -0.833 * rad;
+  const H = hourAngle(h0, phi, dec);
+  if (isNaN(H)) return null;
+
+  const Jset = solarTransitJ(approxTransit(H, lw, n), M, L);
+  const Jrise = Jnoon - (Jset - Jnoon);
+  return { sunrise: fromJulian(Jrise), sunset: fromJulian(Jset) };
+}
+
+function getThemeMode() {
+  const stored = localStorage.getItem(THEME_KEY);
+  return THEME_ORDER.includes(stored) ? stored : 'dark';
+}
+
+function effectiveTheme(mode) {
+  if (mode === 'light' || mode === 'dark') return mode;
+  if (mode === 'seasonal') return 'light';
+  if (lastIsDay != null) return lastIsDay ? 'light' : 'dark';
+  const now = new Date();
+  const sun = getSunTimes(now, STATION_LAT, STATION_LON);
+  if (!sun) return 'light';
+  return (now >= sun.sunrise && now < sun.sunset) ? 'light' : 'dark';
+}
+
+let lastAppliedTheme = null;
+function applyDashboardTheme() {
+  const mode = getThemeMode();
+  const resolved = effectiveTheme(mode);
+  document.body.classList.remove('light', 'dark');
+  document.body.classList.add(resolved);
+
+  const currentSeason = null;
+
+  if (resolved !== lastAppliedTheme) {
+    lastAppliedTheme = resolved;
+    window.dispatchEvent(new CustomEvent('themechange', { detail: { theme: resolved, season: currentSeason } }));
+  }
+  const btn = document.getElementById('themeToggle');
+  if (!btn) return;
+  if (mode === 'seasonal') {
+    btn.textContent = SEASON_ICONS[currentSeason];
+    btn.title = 'Seasonal (' + seasonLabel(currentSeason) + ')';
+  } else {
+    btn.textContent = THEME_ICONS[mode];
+    btn.title = mode === 'auto' ? ('Auto (currently ' + resolved + ')') : mode.charAt(0).toUpperCase() + mode.slice(1);
+  }
+}
+
+function pollIsDayForTheme() {
+  fetch(LOOP_JSON_URL_FOR_THEME + ((LOOP_JSON_URL_FOR_THEME).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), { cache: 'no-store' })
+    .then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+    .then(j => {
+      const o = (j && j.observations) || {};
+      if (o.isDay != null) {
+        lastIsDay = o.isDay;
+        if (getThemeMode() === 'auto') applyDashboardTheme();
+      }
+    })
+    .catch(e => console.warn('dashboard: loop.json poll (theme) failed —', e.message));
+}
+
+applyDashboardTheme();
+pollIsDayForTheme();
+setInterval(pollIsDayForTheme, THEME_ISDAY_POLL_MS);
+
+setInterval(() => {
+  const m = getThemeMode();
+  if (m === 'auto' || m === 'seasonal') applyDashboardTheme();
+}, 60 * 1000);
+</script>
+
+<div id="cardHoverTip"></div>
+
+<div class="chart-modal-overlay" id="chartModalOverlay" role="dialog" aria-modal="true" aria-labelledby="chartModalTitle">
+  <div class="chart-modal-box" id="chartModalBox">
+    <div class="chart-modal-header">
+      <span class="chart-modal-title" id="chartModalTitle"></span>
+      <button type="button" class="chart-modal-close" id="chartModalClose" aria-label="Close">&times;</button>
+    </div>
+    <div class="chart-modal-body">
+      <iframe id="chartModalIframe" class="chart-modal-iframe" title="Chart" src="about:blank"></iframe>
+    </div>
+  </div>
+</div>
+
+<div class="wrapper">
+  <div class="site-header-include" w3-include-html="navbar.html"></div>
+  <div id="alertBarMount" class="alertbar-mount"></div>
+
+  <div id="stationTimeClock" data-card-id="cardClockOutlook" class="card fixed" draggable="false"></div>
+  <div id="currentModule" data-card-id="cardCurrent" class="card" draggable="true"></div>
+  <div id="forecastCard4" data-card-id="cardForecast" class="card" draggable="true"></div>
+  <div id="thermometerCard3" data-card-id="cardTemperature" class="card" draggable="true"></div>
+  <div id="indoorTempCard31" data-card-id="cardIndoorTemp" class="card" draggable="true"></div>
+  <div id="soilCard33" data-card-id="cardSoil" class="card" draggable="true"></div>
+  <div id="windInstrumentCard37" data-card-id="cardWindInstrument" class="card" draggable="true"></div>
+  <div id="windPiezoCard38" data-card-id="cardWindPiezo" class="card" draggable="true"></div>
+  <div id="aneroidCard36" data-card-id="cardAneroid" class="card" draggable="true"></div>
+  <div id="rainCard8" data-card-id="cardPiezoRain" class="card" draggable="true"></div>
+  <div id="tippingRainCard9" data-card-id="cardTippingRain" class="card" draggable="true"></div>
+  <div id="pyranometerCard40" data-card-id="cardPyranometer" class="card" draggable="true"></div>
+  <div id="solarEnergyCard26" data-card-id="cardSolarEnergy" class="card" draggable="true"></div>
+  <div id="solarEnergyFlowCard27" data-card-id="cardSolarEnergyFlow" class="card" draggable="true"></div>
+  <div id="uvMeterCard41" data-card-id="cardUvMeter" class="card" draggable="true"></div>
+  <div id="hygrometerCard39" data-card-id="cardHygrometer" class="card" draggable="true"></div>
+  <div id="earthCard13" data-card-id="cardEarthDaylight" class="card" draggable="true"></div>
+  <div id="solarDialCard14" data-card-id="cardSolarDial" class="card" draggable="true"></div>
+  <div id="geocentricCard15" data-card-id="cardGeocentric" class="card" draggable="true"></div>
+  <div id="moonPhaseCard16" data-card-id="cardMoonPhase" class="card" draggable="true"></div>
+  <div id="lightningCard17" data-card-id="cardLightning" class="card" draggable="true"></div>
+  <div id="boltekLightningCard27" data-card-id="cardBoltekLightning" class="card" draggable="true"></div>
+  <div id="pollenCard18" data-card-id="cardPollen" class="card" draggable="true"></div>
+  <div id="greenhouseGasCard19" data-card-id="cardGreenhouseGas" class="card" draggable="true"></div>
+  <div id="airqualityCard20" data-card-id="cardAirquality" class="card" draggable="true"></div>
+  <div id="vpdCard21" data-card-id="cardVapourPressureDeficit" class="card" draggable="true"></div>
+  <div id="etCard22" data-card-id="cardEvapoTranspiration" class="card" draggable="true"></div>
+  <div id="earthquakeCard23" data-card-id="cardEarthquake" class="card" draggable="true"></div>
+  <div id="windyRadarCard26" data-card-id="cardWindyRadar" class="card" draggable="true"></div>
+  <div id="webcamCard24" data-card-id="cardWebcam" class="card" draggable="true"></div>
+  <div id="webcam2Card28" data-card-id="cardWebcam2" class="card" draggable="true"></div>
+  <div id="webcam3Card29" data-card-id="cardWebcam3" class="card" draggable="true"></div>
+  <div id="webcam4Card30" data-card-id="cardWebcam4" class="card" draggable="true"></div>
+  <div id="stationImageCard25" data-card-id="cardStationImage" class="card fixed" draggable="false"></div>
+  <div id="ecowittBatteryCard32" data-card-id="cardEcowittBatteries" class="card" draggable="true"></div>
+  <!-- Weather fact cards (cardFacts.js, shared with Classic): shown only to fill the last row (fillLastRow) -->
+  <div id="factCard1" class="card card-fact" draggable="false"></div>
+  <div id="factCard2" class="card card-fact" draggable="false"></div>
+  <div id="factCard3" class="card card-fact" draggable="false"></div>
+  <div id="factCard4" class="card card-fact" draggable="false"></div>
+  <div id="factCard5" class="card card-fact" draggable="false"></div>
+  <div id="factCard6" class="card card-fact" draggable="false"></div>
+  <div id="factCard7" class="card card-fact" draggable="false"></div>
+  <div id="factCard8" class="card card-fact" draggable="false"></div>
+  <div id="factCard9" class="card card-fact" draggable="false"></div>
+  <div id="factCard10" class="card card-fact" draggable="false"></div>
+  <div id="factCard11" class="card card-fact" draggable="false"></div>
+  <div id="factCard12" class="card card-fact" draggable="false"></div>
+  <div id="factCard13" class="card card-fact" draggable="false"></div>
+  <div id="factCard14" class="card card-fact" draggable="false"></div>
+  <footer>
+    <div class="footer-left">
+      <a href="https://github.com/Millardiang/weewx-divumwx" title="DivumWX on GitHub" target="_blank" rel="noopener" class="footer-weewx-link">
+        <img src="./img/divumwxLogo2.svg" alt="DivumWX" class="footer-logo">
+      </a>
+    </div>
+    <div class="footer-center">
+      <div class="footer-credit">Charts, Heatmaps, Gauges and Card Images D3 rendered &middot; <a href="brassIcons.html" class="footer-icons-link">Brass and Enamel Weather Icons</a></div>
+      <div class="footer-version mono">DivumWX Brass and Enamel ver <span id="footerDivumwxVer">4.1.0</span><span class="footer-sysinfo"> &middot; WeeWX ver <span id="footerWeewxVer">x.x.x</span>, Python ver <span id="footerPyVer">y.y.y</span>, OS version <span id="footerOsVer">z.z.z &middot; Brass and Enamel Weather Icons</span></span></div>
+    </div>
+    <div class="footer-right">
+      <a href="http://weewx.com" title="WeeWX Weather Software" target="_blank" rel="noopener" class="footer-weewx-link">
+                <svg class="footer-weewx-icon" viewBox="0 0 44.911 21.418" width="44.911pt" height="21.418pt" version="1.1" role="img" aria-label="WeeWX">
+                  <path fill="#009485" stroke="#009485" stroke-width="0.350" stroke-linejoin="miter" d="M 8.149020239541203,0.42970780352518545 C 8.488130839943596,0.24130466418847993 8.887189752290475,0.1659434311188302 9.277599405700087,0.17585938283852093 C 9.734220627526,0.180392389338951 10.200087608905537,0.31808246178951394 10.54516321547156,0.6090448731984497 C 10.894414326352123,0.898307367505917 11.104084293003734,1.3136440881078213 11.195945387923643,1.7400300120545236 C 11.268121962503571,2.056773841272074 11.272595717126295,2.382583683490484 11.26782371219539,2.7052770837398485 C 10.138648045420144,2.7061270224586793 9.009174128336715,2.703860519208464 7.879700211253287,2.706410335364956 C 7.891928473888729,3.0452525712721026 7.973947308638648,3.3925941943675557 8.182424274057533,3.6733572844879427 C 8.339900436777377,3.8912249094148623 8.578798933630777,4.054129830524068 8.846627710377787,4.125524682905841 C 9.082841954457553,4.189553399724415 9.333670463638214,4.185870331942816 9.574656712648883,4.150172905751929 C 9.823397469672274,4.110509098873166 10.070646975154755,4.014466023645305 10.24929890975549,3.8407952120975777 C 10.332510745738135,3.7620342241526052 10.393652058915348,3.6657078360184667 10.451810869010744,3.5696647607906047 C 10.704428880040496,3.5696647607906047 10.956748640762063,3.56824819625922 11.209366651791813,3.5705146995094355 C 11.118996808412811,3.8764926382884646 10.940046623503898,4.161222109096728 10.681165356002335,4.36520740161608 C 10.310141972624521,4.665235769363294 9.818028964125007,4.7947097675318275 9.338442468569118,4.81170854190844 C 8.793539155521476,4.838339955098467 8.220898563812952,4.693850372897259 7.814979894377896,4.335459546457007 C 7.380429195357417,3.9612031972652506 7.1650924728503576,3.407893091306506 7.1099161658367755,2.863365685442346 C 7.052353856357741,2.2757747178241 7.120354926623129,1.6561693917965665 7.427254493741916,1.1334570797157255 C 7.596958919097203,0.8441946024070326 7.845401425812412,0.594595914978328 8.149020239541203,0.42970780352518473 M 8.266829111272905,1.1929527900338701 C 8.021369107639511,1.4448179637140153 7.908630491146895,1.7864933286839306 7.878805460328742,2.1230690613408627 C 8.743134853438796,2.126468816216185 9.60716599624067,2.1233523742471396 10.471197139042543,2.124485625872247 C 10.458372375790738,1.7550455960871973 10.33758100097722,1.3694567306443657 10.046786950500234,1.1107920472135753 C 9.560937198472532,0.679023161048838 8.708239567381558,0.7223700357092004 8.266829111272905,1.1929527900338703 L 8.266829111272905,1.1929527900338701"/><path fill="#009485" stroke="#009485" stroke-width="0.350" stroke-linejoin="miter" d="M 13.278627289955221,0.42970780352518545 C 13.618036140665794,0.24130466418847993 14.017095053012673,0.1659434311188302 14.407504706422285,0.17585938283852093 C 14.870985685336374,0.180392389338951 15.344010674112269,0.32261546828994403 15.690577532219198,0.6220772668871859 C 16.030881133854315,0.9107731353820998 16.23518259495866,1.3201602849521892 16.325850688645843,1.7400300120545236 C 16.39802726322577,2.056773841272074 16.402501017848493,2.382583683490484 16.39772901291759,2.7052770837398485 C 15.268553346142344,2.7061270224586793 14.139079429058915,2.703860519208464 13.009605511975487,2.706410335364956 C 13.021833774610927,3.0452525712721026 13.103852609360848,3.3928775072738326 13.312627825087914,3.673640597394219 C 13.469805737499577,3.8912249094148623 13.708704234352977,4.054129830524067 13.976533011099985,4.125524682905841 C 14.212747255179751,4.189553399724415 14.463575764360414,4.185870331942816 14.704562013371083,4.150172905751929 C 14.953302770394474,4.110509098873166 15.200552275876955,4.014466023645305 15.379204210477688,3.8407952120975777 C 15.462416046460334,3.7620342241526052 15.523557359637547,3.6657078360184667 15.581716169732942,3.5696647607906047 C 15.834334180762694,3.5696647607906047 16.08665394148426,3.56824819625922 16.33927195251401,3.5705146995094355 C 16.24890210913501,3.8764926382884646 16.069951924226096,4.161222109096728 15.811070656724533,4.36520740161608 C 15.44004727334672,4.665235769363294 14.947934264847206,4.794993080438103 14.468347769291316,4.81170854190844 C 13.923444456243674,4.838339955098467 13.35080386453515,4.693850372897259 12.944885195100097,4.335459546457007 C 12.510334496079619,3.9612031972652506 12.294997773572558,3.407893091306506 12.239821466558977,2.863365685442346 C 12.182259157079944,2.2757747178241 12.25026022734533,1.6558860788902896 12.557159794464118,1.1334570797157255 C 12.727162470127587,0.8441946024070326 12.975306726534614,0.594595914978328 13.278627289955221,0.42970780352518473 M 13.396734411995105,1.1929527900338701 C 13.151274408361711,1.4445346508077384 13.038535791869096,1.7864933286839306 13.008710761050942,2.1230690613408627 C 13.873040154160996,2.126468816216185 14.737071296962869,2.1233523742471396 15.601102439764741,2.124485625872247 C 15.588277676512936,1.7550455960871973 15.467486301699418,1.3694567306443657 15.176394000914252,1.1105087343072984 C 14.690842499194732,0.679023161048838 13.838144868103758,0.7223700357092004 13.396734411995103,1.1929527900338706"/><path fill="#009485" stroke="#009485" stroke-width="0.350" stroke-linejoin="miter" d="M 0.175,0.25518699659604693 C 0.4311970147279284,0.2543370578772163 0.6876922797640384,0.25377043206466254 0.9441875448001482,0.25547030950232386 C 1.2543678653089325,1.4521840992772148 1.5630569342768086,2.6491811282970272 1.874430256018319,3.8456115315042854 C 1.9251328084091779,3.832295824909272 1.9483963324473368,3.7912154534991247 1.958238592617327,3.745318762682271 C 2.299735195485171,2.5814693436968534 2.6418282989693775,1.4176199247114367 2.986009154610856,0.2546203707834938 C 3.229083155778797,0.2549036836897707 3.471858906638557,0.2537704320646632 3.714932907806498,0.25547030950232447 C 4.066570021152514,1.4524674121834922 4.417014133265804,2.6500310670158576 4.77282675092636,3.846178157316839 C 4.820248549927223,3.830312634565334 4.842915573349019,3.7909321405928478 4.851266581978101,3.746168701401101 C 5.152797643549621,2.5820359695094073 5.452539203272052,1.4173366118051594 5.756158017000843,0.25377043206466315 C 6.010565529879682,0.25575362240860133 6.264973042758521,0.2534871191583863 6.519380555637361,0.25518699659604754 C 6.082145603843248,1.7468295218051686 5.638050894960959,3.2367720959152724 5.202307194707754,4.728697860369315 C 4.943127676898011,4.732947553963468 4.684246409396448,4.730681050713254 4.425066891586705,4.730397737806976 C 4.104149559983386,3.670807468331451 3.780846225914615,2.6120671375747553 3.4593323936949334,1.5530434939117832 C 3.430103863493144,1.460400173559244 3.4086298413040743,1.3652070370502127 3.3692608006241134,1.275680158666719 C 3.3561377870641262,1.275680158666719 3.3298917599441524,1.275396845760442 3.3167687463841653,1.2751135328541654 C 3.2791892075532934,1.362373907987444 3.2574169350560425,1.4547339154337064 3.2290831557787976,1.5448274196297538 C 2.9081658241754784,2.6069675052617716 2.5851607404148895,3.668824277987512 2.2645416591197516,4.730964363619529 C 2.0080463940836415,4.730964363619529 1.7512528787393504,4.730964363619529 1.4944593633950591,4.730964363619529 C 1.0545401588273118,3.2390385991654878 0.614024453643202,1.7473961476177216 0.17499999999999977,0.255186996596046"/>
+                  <path fill="var(--col-6)" d="M0.000,6.418 L3.690,6.418 L4.238,11.537 L4.881,6.418 L7.262,6.418 L8.000,11.537 L8.690,6.418 L12.262,6.418 L10.357,21.418 L7.024,21.418 L6.095,16.299 L5.119,21.418 L1.786,21.418 Z M12.500,6.418 L16.310,6.418 L16.810,8.680 L17.286,6.418 L21.310,6.418 L18.952,13.799 L21.310,21.418 L17.500,21.418 L16.810,18.680 L16.095,21.418 L12.500,21.418 L14.667,13.799 Z"/>
+                  <path fill="#009485" d="M 35.32252380952383,9.755659059598198 C 35.58452380952383,9.755159059598197 35.84652380952383,9.754659059598197 36.10852380952383,9.756159059598197 C 36.10802380952383,10.205659059598197 36.11352380952384,10.655159059598198 36.10502380952383,11.104159059598196 C 36.243023809523834,10.954659059598196 36.39702380952383,10.798659059598197 36.60602380952383,10.759159059598197 C 36.93552380952383,10.695159059598197 37.320523809523834,10.706159059598196 37.58602380952382,10.938159059598197 C 37.809523809523824,11.132659059598197 37.884023809523825,11.441159059598197 37.88302380952382,11.726659059598196 C 37.88252380952382,12.322659059598196 37.88302380952382,12.918659059598196 37.88252380952382,13.514659259598195 C 37.616023809523824,13.515659259598195 37.34952380952382,13.515659259598195 37.083523809523825,13.514659259598195 C 37.08102380952383,12.984659059598195 37.08402380952383,12.454659059598196 37.08302380952382,11.924659059598195 C 37.08552380952382,11.759659059598196 37.03752380952382,11.578159059598194 36.897023809523816,11.477159059598195 C 36.678523809523824,11.315159059598194 36.336523809523825,11.403159059598195 36.20402380952382,11.634159059598195 C 36.12152380952382,11.766159059598195 36.116023809523824,11.926159059598195 36.11752380952382,12.077159059598195 C 36.12102380952382,12.556659059598195 36.11852380952382,13.036159059598194 36.11952380952383,13.516159259598195 C 35.85352380952382,13.514659259598195 35.58802380952382,13.515159259598196 35.32252380952383,13.515659259598195 C 35.32302380952383,12.262659059598194 35.32252380952383,11.009159059598195 35.32252380952383,9.755659059598194 L 35.32252380952383,9.755659059598198"/><path fill="#009485" d="M 33.39652380952383,10.142159059598196 C 33.66252380952383,10.142159059598196 33.92902380952383,10.142159059598196 34.195523809523834,10.142159059598196 C 34.195523809523834,10.363159059598196 34.19602380952384,10.584159059598196 34.19702380952383,10.805659059598197 C 34.384023809523825,10.805159059598196 34.57102380952384,10.805159059598196 34.759023809523825,10.806159059598198 C 34.75952380952383,11.008659059598196 34.75952380952383,11.211659059598198 34.75852380952382,11.414659059598197 C 34.57102380952382,11.415159059598198 34.38352380952382,11.415159059598198 34.196523809523825,11.415659059598196 C 34.196523809523825,11.788159059598197 34.19452380952383,12.160159059598197 34.195523809523834,12.532659059598197 C 34.19752380952383,12.648659059598197 34.20402380952383,12.789659059598197 34.312023809523836,12.860659059598197 C 34.44352380952384,12.947159059598196 34.61102380952383,12.904159059598197 34.75902380952384,12.908159059598196 C 34.75902380952384,13.105159059598195 34.75902380952384,13.301659259598196 34.761023809523834,13.498659259598195 C 34.49402380952384,13.537659259598195 34.22102380952384,13.546659259598195 33.954523809523835,13.503159259598196 C 33.78602380952384,13.473659259598195 33.61202380952383,13.401659259598196 33.51352380952383,13.255159259598196 C 33.40752380952384,13.102159059598197 33.40052380952383,12.908659059598197 33.39552380952384,12.729659059598196 C 33.395023809523835,12.291659059598196 33.39702380952383,11.853659059598197 33.39552380952384,11.415659059598196 C 33.258023809523834,11.415659059598196 33.12052380952383,11.414659059598197 32.98352380952383,11.414659059598197 C 32.98202380952384,11.211659059598198 32.98202380952384,11.008659059598198 32.98302380952383,10.806159059598198 C 33.12002380952383,10.806159059598198 33.25752380952383,10.804659059598198 33.395023809523835,10.805159059598196 C 33.39552380952384,10.584159059598196 33.396023809523825,10.363159059598196 33.39652380952383,10.142159059598196 L 33.39652380952383,10.142159059598196"/><path fill="#009485" d="M 27.503023809523835,10.936659059598197 C 27.820023809523835,10.717659059598198 28.229523809523837,10.690159059598198 28.601023809523834,10.741659059598197 C 28.94552380952383,10.785659059598196 29.270523809523834,10.993159059598197 29.433023809523835,11.303659059598196 C 29.607523809523837,11.622659059598197 29.617523809523835,11.996659059598196 29.609523809523832,12.351159059598196 C 28.989023809523832,12.354159059598196 28.368523809523833,12.349159059598195 27.748523809523835,12.353659059598195 C 27.78352380952383,12.532159059598195 27.822523809523833,12.729159059598196 27.973023809523834,12.849159059598195 C 28.235523809523837,13.072659059598195 28.673523809523832,12.998659059598195 28.856523809523832,12.707659059598194 C 29.105023809523832,12.703659059598195 29.35302380952383,12.703659059598195 29.60152380952383,12.708659059598194 C 29.54202380952383,12.967159059598194 29.40502380952383,13.214159059598193 29.17602380952383,13.358659259598193 C 28.87552380952383,13.563659259598193 28.49452380952383,13.597159259598193 28.141023809523833,13.575659259598194 C 27.79802380952383,13.555659259598194 27.449023809523833,13.411159259598193 27.240523809523832,13.129659059598193 C 26.97802380952383,12.792659059598193 26.943523809523835,12.341159059598192 26.977023809523832,11.930659059598193 C 27.00352380952383,11.546659059598193 27.180023809523835,11.159159059598194 27.503023809523835,10.936659059598194 M 27.995523809523835,11.427159059598194 C 27.857523809523837,11.522659059598194 27.805023809523835,11.687659059598195 27.755023809523838,11.839159059598195 C 28.113523809523837,11.844159059598196 28.472023809523836,11.843159059598195 28.830523809523836,11.839659059598196 C 28.78802380952384,11.697159059598196 28.751023809523833,11.539159059598196 28.628023809523835,11.442659059598196 C 28.454523809523838,11.286159059598196 28.176023809523837,11.279159059598195 27.995523809523835,11.427159059598196 L 27.995523809523835,11.427159059598194"/><path fill="#009485" d="M 30.228523809523832,11.167159059598198 C 30.382523809523835,10.940659059598197 30.642523809523833,10.809159059598198 30.906023809523834,10.758159059598198 C 31.192023809523835,10.704159059598197 31.490023809523837,10.703159059598198 31.775523809523836,10.765659059598198 C 31.999023809523838,10.817659059598197 32.21752380952384,10.933659059598199 32.34652380952383,11.129659059598197 C 32.45552380952384,11.288659059598197 32.48402380952383,11.487159059598198 32.48402380952383,11.676159059598197 C 32.481523809523836,12.289159059598196 32.48352380952383,12.901659059598197 32.48202380952384,13.514659259598197 C 32.22502380952383,13.515659259598197 31.967523809523836,13.514659259598197 31.71052380952383,13.515659259598197 C 31.709523809523834,13.431659259598197 31.709523809523834,13.347659259598197 31.709523809523834,13.263659259598196 C 31.412523809523837,13.564659259598196 30.94852380952383,13.630159259598196 30.554523809523833,13.514159259598197 C 30.288023809523832,13.436159259598197 30.06602380952383,13.205659059598197 30.019523809523836,12.929159059598197 C 29.98302380952384,12.694659059598196 29.998523809523835,12.430159059598196 30.15702380952384,12.240659059598197 C 30.320023809523835,12.045659059598197 30.574523809523836,11.956159059598198 30.819023809523838,11.917159059598198 C 31.111523809523835,11.879159059598198 31.40702380952384,11.873659059598198 31.701523809523838,11.853659059598199 C 31.689523809523838,11.7191590595982 31.71252380952384,11.563159059598199 31.61552380952384,11.454659059598198 C 31.48502380952384,11.328659059598198 31.28352380952384,11.319159059598197 31.116023809523842,11.357159059598198 C 30.989523809523842,11.382659059598197 30.90452380952384,11.485159059598198 30.824523809523843,11.576659059598198 C 30.580523809523843,11.580159059598198 30.337023809523846,11.581159059598198 30.09352380952384,11.573159059598197 C 30.119523809523844,11.433159059598196 30.143023809523843,11.285659059598197 30.22852380952384,11.167159059598198 M 30.95652380952384,12.447159059598198 C 30.808523809523837,12.502159059598197 30.73002380952384,12.707159059598197 30.84352380952384,12.832159059598197 C 31.03352380952384,13.066159059598197 31.41902380952384,12.989659059598198 31.59452380952384,12.775159059598197 C 31.701023809523836,12.661159059598196 31.69002380952384,12.495659059598196 31.704523809523838,12.351159059598197 C 31.455523809523836,12.377659059598198 31.19302380952384,12.354159059598198 30.95652380952384,12.447159059598198"/><path fill="#009485" d="M 38.95252380952384,10.936659059598197 C 39.270023809523835,10.717659059598198 39.67952380952383,10.690159059598198 40.05102380952384,10.741659059598197 C 40.39552380952384,10.785659059598196 40.72052380952384,10.993159059598197 40.883023809523834,11.303659059598196 C 41.05752380952384,11.622659059598197 41.067523809523834,11.996659059598196 41.05952380952384,12.351159059598196 C 40.43902380952383,12.354159059598196 39.81852380952384,12.349159059598195 39.198523809523834,12.353659059598195 C 39.23352380952383,12.532159059598195 39.27252380952383,12.728659059598195 39.42252380952384,12.849159059598195 C 39.68552380952383,13.072659059598195 40.12352380952383,12.999159059598195 40.30652380952384,12.707659059598194 C 40.55502380952383,12.703659059598195 40.803023809523836,12.703659059598195 41.05202380952383,12.708659059598194 C 40.99202380952383,12.967159059598194 40.85502380952383,13.214659059598194 40.62602380952383,13.359159259598194 C 40.32502380952383,13.563659259598193 39.94452380952383,13.597159259598193 39.59102380952383,13.575659259598194 C 39.24802380952383,13.555659259598194 38.89902380952384,13.411159259598193 38.69002380952384,13.129159059598193 C 38.428023809523836,12.792659059598192 38.39352380952383,12.341659059598193 38.42702380952383,11.931159059598192 C 38.45352380952383,11.546659059598193 38.630023809523834,11.159659059598193 38.95252380952384,10.936659059598192 M 39.445523809523834,11.427159059598193 C 39.30752380952384,11.522159059598193 39.255023809523834,11.687659059598193 39.20502380952384,11.839159059598193 C 39.56352380952384,11.844159059598194 39.922023809523836,11.843159059598193 40.28052380952384,11.839659059598194 C 40.23802380952384,11.697659059598195 40.20102380952383,11.539159059598195 40.07802380952384,11.442659059598194 C 39.90452380952384,11.286159059598194 39.62602380952384,11.279159059598193 39.445523809523834,11.427159059598194 L 39.445523809523834,11.427159059598193"/><path fill="#009485" d="M 42.73552380952384,10.807659059598198 C 42.95202380952384,10.705159059598197 43.19952380952384,10.744159059598196 43.430523809523834,10.757659059598197 C 43.433523809523834,10.995159059598198 43.433523809523834,11.233159059598197 43.430523809523834,11.470659059598196 C 43.28752380952383,11.450659059598197 43.14452380952383,11.423659059598195 43.00052380952384,11.429159059598197 C 42.81102380952383,11.442659059598197 42.62252380952384,11.542659059598197 42.525023809523844,11.709159059598196 C 42.448023809523846,11.834159059598196 42.44602380952384,11.986159059598195 42.444523809523844,12.128159059598197 C 42.44652380952384,12.590659059598197 42.44652380952384,13.053159059598197 42.445523809523834,13.515159259598196 C 42.17902380952384,13.515159259598196 41.91252380952383,13.515159259598196 41.64652380952384,13.515159259598196 C 41.645023809523835,12.603159059598196 41.64602380952384,11.691159059598196 41.64602380952384,10.778659059598196 C 41.904023809523835,10.778159059598195 42.16202380952383,10.778159059598195 42.42052380952384,10.779159059598197 C 42.41852380952383,10.878659059598196 42.41652380952384,10.977659059598196 42.41452380952384,11.077159059598195 C 42.50852380952384,10.973659059598194 42.60452380952384,10.865159059598195 42.73552380952384,10.807659059598196 L 42.73552380952384,10.807659059598198"/><path fill="#009485" d="M 22.677023809523835,10.779659059598197 C 22.950023809523834,10.778159059598197 23.223023809523834,10.778159059598197 23.496023809523834,10.779159059598197 C 23.623023809523833,11.393659059598198 23.752023809523834,12.007659059598197 23.877023809523834,12.622659059598197 C 24.020523809523834,12.007659059598197 24.177523809523834,11.395659059598197 24.323523809523834,10.780659059598197 C 24.578523809523833,10.777659059598196 24.834023809523835,10.778159059598195 25.089523809523836,10.778659059598198 C 25.241523809523837,11.393159059598197 25.393523809523835,12.007659059598197 25.541023809523836,12.623159059598196 C 25.663523809523834,12.008159059598196 25.795023809523837,11.395159059598196 25.921023809523835,10.781159059598195 C 26.187523809523835,10.777159059598196 26.454023809523836,10.776659059598195 26.720523809523836,10.781659059598194 C 26.491023809523835,11.695659059598196 26.240523809523836,12.604159059598196 25.999523809523836,13.515159259598194 C 25.717023809523837,13.515159259598194 25.434523809523835,13.515159259598194 25.152023809523836,13.515659259598195 C 25.001023809523836,12.929659059598196 24.852523809523838,12.343659059598195 24.694523809523837,11.759659059598194 C 24.540523809523837,12.344159059598194 24.394523809523836,12.930659059598193 24.241023809523835,13.515159259598194 C 23.962523809523834,13.515159259598194 23.684023809523836,13.515159259598194 23.405523809523835,13.515159259598194 C 23.162523809523833,12.603159059598196 22.917023809523833,11.692159059598197 22.677023809523835,10.779659059598197"/><path fill="var(--col-6)" d="M 29.18802380952383,14.417659259598198 C 29.50952380952383,14.166659259598198 29.95152380952383,14.225659259598197 30.33202380952383,14.249659259598198 C 30.33252380952383,14.434159259598198 30.33252380952383,14.618659259598198 30.333023809523826,14.803159259598198 C 30.15802380952383,14.806659259598199 29.94802380952383,14.755159259598198 29.810523809523826,14.893659259598198 C 29.712523809523827,15.0046592595982 29.745023809523826,15.169159259598198 29.726023809523827,15.305159259598199 C 29.916023809523825,15.3201592595982 30.12402380952383,15.271159259598198 30.30402380952383,15.329659259598198 C 30.31852380952383,15.524159259598198 30.306523809523828,15.719659259598199 30.30852380952383,15.914659259598197 C 30.12102380952383,15.915159259598198 29.93352380952383,15.915159259598198 29.746523809523833,15.915159259598198 C 29.745023809523833,16.615159259598197 29.747023809523835,17.315159259598197 29.745523809523835,18.0156592595982 C 29.483523809523835,18.0151592595982 29.221523809523834,18.0151592595982 28.959523809523834,18.0151592595982 C 28.95902380952383,17.315159259598197 28.960023809523836,16.615659259598196 28.95902380952383,15.915659259598199 C 28.81302380952383,15.9161592595982 28.66702380952383,15.914159259598199 28.52152380952383,15.915659259598199 C 28.52302380952383,15.712159259598199 28.52302380952383,15.508659259598199 28.52252380952383,15.305159259598199 C 28.667523809523832,15.306159259598198 28.81302380952383,15.304659259598198 28.95852380952383,15.305159259598199 C 28.95452380952383,15.000159259598199 28.925023809523832,14.633159259598198 29.18802380952383,14.4176592595982 L 29.18802380952383,14.417659259598198"/><path fill="var(--col-6)" d="M 31.046523809523837,14.641659259598198 C 31.312523809523835,14.642159259598198 31.579023809523836,14.642159259598198 31.845523809523836,14.641659259598198 C 31.845523809523836,14.863159259598199 31.84602380952384,15.084159259598199 31.846523809523834,15.305659259598198 C 32.03402380952383,15.305159259598197 32.22102380952383,15.305159259598197 32.40902380952383,15.305659259598198 C 32.40902380952383,15.508659259598197 32.40902380952383,15.711659259598198 32.40902380952383,15.915159259598198 C 32.22102380952383,15.915159259598198 32.03352380952383,15.915159259598198 31.846523809523834,15.915659259598199 C 31.846523809523834,16.2876592595982 31.845023809523834,16.6601592595982 31.845523809523836,17.032659259598198 C 31.846523809523834,17.148659259598197 31.854023809523834,17.2896592595982 31.962523809523834,17.3606592595982 C 32.09352380952383,17.447659259598197 32.261023809523834,17.404659259598198 32.40902380952383,17.4071592595982 C 32.40902380952383,17.6051592595982 32.40902380952383,17.8031592595982 32.410023809523835,18.001159259598197 C 32.06002380952383,18.0381592595982 31.68202380952383,18.072659259598197 31.353523809523832,17.920659259598196 C 31.133523809523833,17.816659259598197 31.050023809523832,17.5611592595982 31.049023809523835,17.333159259598197 C 31.040523809523837,16.860659259598197 31.049023809523835,16.388159259598197 31.045523809523832,15.915659259598197 C 30.90802380952383,15.915659259598197 30.770523809523834,15.914659259598197 30.63302380952383,15.915159259598196 C 30.63252380952383,15.711659259598196 30.63252380952383,15.508659259598197 30.63302380952383,15.305659259598196 C 30.77002380952383,15.305659259598196 30.907523809523834,15.305159259598195 31.045523809523832,15.305659259598196 C 31.046023809523835,15.084159259598195 31.046023809523835,14.863159259598195 31.04652380952383,14.641659259598196 L 31.046523809523837,14.641659259598198"/><path fill="var(--col-6)" d="M 23.316523809523833,15.263659259598198 C 23.602023809523832,15.203159259598198 23.89952380952383,15.204659259598198 24.186523809523834,15.259159259598198 C 24.411023809523833,15.303659259598197 24.635523809523836,15.411159259598197 24.773023809523835,15.601159259598198 C 24.871523809523836,15.735159259598198 24.901023809523835,15.903159259598198 24.933023809523835,16.063159259598198 C 24.685023809523834,16.066659259598197 24.437523809523835,16.066159259598198 24.190023809523836,16.063659259598197 C 24.075023809523838,15.781659259598198 23.687523809523835,15.713159259598198 23.45602380952384,15.888659259598198 C 23.39652380952384,15.930159259598197 23.356023809523837,15.997659259598198 23.357023809523838,16.071159259598197 C 23.391023809523837,16.1801592595982 23.503523809523838,16.230659259598198 23.604023809523838,16.2621592595982 C 23.91752380952384,16.357659259598197 24.25152380952384,16.380659259598197 24.555523809523837,16.508659259598197 C 24.72402380952384,16.579159259598196 24.87802380952384,16.704659259598195 24.93902380952384,16.881659259598194 C 25.035523809523838,17.173159259598194 24.98102380952384,17.525659259598196 24.758023809523838,17.746659259598196 C 24.52002380952384,17.9821592595982 24.17502380952384,18.072659259598197 23.848023809523838,18.079159259598196 C 23.487023809523837,18.090159259598195 23.095023809523838,18.054659259598196 22.801023809523837,17.823159259598196 C 22.618523809523836,17.681659259598195 22.541023809523836,17.452659259598196 22.509523809523838,17.2321592595982 C 22.76952380952384,17.226659259598197 23.030023809523836,17.227659259598198 23.290523809523837,17.230659259598198 C 23.417023809523837,17.517159259598195 23.805023809523835,17.578159259598195 24.059023809523836,17.4331592595982 C 24.138023809523837,17.3871592595982 24.209023809523835,17.292159259598197 24.175523809523835,17.197159259598195 C 24.138023809523833,17.104659259598197 24.038523809523834,17.065159259598197 23.951523809523835,17.036659259598196 C 23.671523809523833,16.953159259598195 23.377023809523834,16.924659259598194 23.102523809523834,16.822159259598195 C 22.902523809523835,16.746159259598194 22.711523809523836,16.6071592595982 22.635023809523833,16.401159259598195 C 22.55952380952383,16.1906592595982 22.56252380952383,15.948659259598196 22.65552380952383,15.744159259598197 C 22.780023809523833,15.487659259598196 23.044023809523832,15.323659259598196 23.316523809523833,15.263659259598198"/><path fill="var(--col-6)" d="M 26.366523809523834,15.263159259598197 C 26.830023809523833,15.172159259598198 27.37102380952383,15.203659259598197 27.736523809523835,15.537159259598196 C 28.080023809523833,15.845659259598197 28.176523809523832,16.335159259598196 28.14952380952383,16.778159259598198 C 28.138023809523833,17.165659259598193 27.994023809523828,17.570659259598195 27.681023809523833,17.815659259598196 C 27.377523809523833,18.059659259598195 26.96652380952383,18.102659259598198 26.59102380952383,18.073659259598195 C 26.25052380952383,18.051659259598196 25.90902380952383,17.900659259598196 25.69852380952383,17.626159259598197 C 25.50252380952383,17.371159259598194 25.41952380952383,17.0446592595982 25.41802380952383,16.726659259598197 C 25.40702380952383,16.4196592595982 25.44752380952383,16.102659259598198 25.60002380952383,15.831159259598197 C 25.75652380952383,15.541159259598198 26.04652380952383,15.333659259598196 26.36652380952383,15.263159259598197 M 26.57052380952383,15.909659259598197 C 26.428023809523832,15.978159259598197 26.34302380952383,16.1221592595982 26.29002380952383,16.265159259598196 C 26.20952380952383,16.515659259598195 26.21252380952383,16.792159259598193 26.292523809523832,17.042659259598196 C 26.344023809523833,17.203659259598197 26.45752380952383,17.352159259598196 26.61952380952383,17.413659259598198 C 26.77702380952383,17.477659259598198 26.96802380952383,17.440159259598197 27.09402380952383,17.326659259598195 C 27.23852380952383,17.202659259598196 27.29952380952383,17.010159259598197 27.32352380952383,16.827159259598197 C 27.351023809523834,16.575159259598195 27.33102380952383,16.302659259598197 27.188523809523833,16.0851592595982 C 27.065023809523833,15.883659259598199 26.781523809523836,15.787159259598198 26.570523809523834,15.909659259598198 L 26.57052380952383,15.909659259598197"/><path fill="var(--col-6)" d="M 37.27852380952383,15.667159259598197 C 37.44052380952384,15.428659259598197 37.71902380952383,15.296659259598197 37.99702380952384,15.250659259598198 C 38.28302380952384,15.203659259598197 38.58002380952384,15.204659259598198 38.862523809523836,15.275159259598198 C 39.09502380952384,15.334659259598197 39.31652380952383,15.472159259598197 39.43252380952383,15.688159259598198 C 39.52052380952384,15.852159259598197 39.53652380952383,16.042659259598196 39.53402380952383,16.226159259598198 C 39.53002380952384,16.822659259598197 39.53552380952384,17.4196592595982 39.53052380952383,18.0166592595982 C 39.273023809523835,18.014659259598197 39.01552380952383,18.0156592595982 38.75852380952384,18.014659259598197 C 38.75852380952384,17.926159259598197 38.76052380952383,17.838659259598195 38.76252380952383,17.751159259598197 C 38.440523809523825,18.101659259598197 37.88352380952384,18.150159259598198 37.46552380952383,17.957159259598196 C 37.06052380952383,17.762659259598195 36.94652380952384,17.214659259598196 37.14352380952383,16.835159259598196 C 37.28052380952383,16.586159259598197 37.56652380952383,16.471159259598195 37.83302380952384,16.423159259598194 C 38.13702380952384,16.378159259598196 38.44502380952383,16.375659259598194 38.75152380952383,16.353659259598196 C 38.740023809523834,16.210659259598195 38.76452380952384,16.034659259598193 38.64152380952383,15.932159259598196 C 38.404023809523835,15.760159259598195 38.03052380952384,15.821659259598196 37.87652380952383,16.077159259598197 C 37.63252380952383,16.079659259598195 37.38852380952383,16.081159259598195 37.14452380952383,16.073659259598195 C 37.16852380952383,15.933159259598195 37.19302380952384,15.785659259598194 37.27852380952383,15.667159259598195 M 38.00602380952384,16.947159259598195 C 37.85852380952383,17.002659259598197 37.78002380952384,17.207159259598193 37.89352380952384,17.331659259598194 C 38.08352380952384,17.566159259598194 38.46902380952383,17.48965925959819 38.64452380952383,17.275159259598194 C 38.75102380952383,17.161159259598193 38.74102380952384,16.995159259598196 38.75402380952383,16.850659259598196 C 38.505023809523834,16.878659259598194 38.24252380952383,16.853659259598196 38.00602380952384,16.947159259598195"/><path fill="var(--col-6)" d="M 41.33502380952383,15.308159259598197 C 41.55202380952383,15.204659259598197 41.800023809523836,15.243659259598196 42.03102380952383,15.258159259598196 C 42.03352380952383,15.495659259598197 42.03352380952383,15.733159259598196 42.03002380952384,15.971159259598195 C 41.88702380952384,15.951659259598195 41.74402380952384,15.922159259598196 41.59952380952383,15.929159259598196 C 41.41052380952384,15.943659259598196 41.22202380952383,16.042659259598196 41.12502380952384,16.209159259598195 C 41.04752380952384,16.334159259598195 41.04552380952383,16.486159259598196 41.04452380952384,16.628159259598196 C 41.047023809523836,17.090659259598198 41.04602380952383,17.553159259598196 41.04552380952383,18.015659259598195 C 40.779023809523835,18.015159259598192 40.51252380952383,18.015159259598192 40.246523809523836,18.015659259598195 C 40.24552380952383,17.103159259598193 40.246023809523834,16.191159259598194 40.246023809523834,15.278659259598195 C 40.50402380952383,15.278659259598195 40.762023809523825,15.278159259598194 41.02052380952384,15.279159259598195 C 41.01852380952383,15.379159259598195 41.017023809523835,15.479159259598195 41.01452380952384,15.579159259598196 C 41.10702380952384,15.474159259598196 41.20352380952383,15.365159259598196 41.33502380952383,15.308159259598195 L 41.33502380952383,15.308159259598197"/><path fill="var(--col-6)" d="M 42.69302380952384,15.524659259598197 C 42.90802380952384,15.322659259598197 43.20552380952384,15.235159259598197 43.49552380952383,15.222159259598197 C 43.80402380952384,15.207659259598197 44.133023809523834,15.247659259598196 44.39302380952384,15.427659259598197 C 44.60702380952384,15.568659259598197 44.75702380952383,15.793159259598198 44.83052380952384,16.037159259598198 C 44.91402380952384,16.300159259598196 44.91352380952384,16.578659259598197 44.90952380952383,16.8516592595982 C 44.28902380952384,16.8536592595982 43.669023809523836,16.8491592595982 43.04852380952384,16.8536592595982 C 43.082523809523835,17.0321592595982 43.12252380952384,17.2286592595982 43.27252380952383,17.3491592595982 C 43.53402380952383,17.5716592595982 43.97502380952383,17.501159259598197 44.15452380952384,17.2076592595982 C 44.40352380952383,17.2041592595982 44.65252380952383,17.203659259598197 44.90152380952384,17.208159259598197 C 44.84252380952384,17.467159259598198 44.704523809523835,17.714159259598198 44.47602380952384,17.8586592595982 C 44.175023809523836,18.063659259598197 43.79452380952384,18.0971592595982 43.44102380952384,18.075659259598197 C 43.09802380952384,18.0556592595982 42.749023809523834,17.9111592595982 42.54052380952383,17.6296592595982 C 42.28852380952384,17.3071592595982 42.24702380952384,16.876159259598197 42.273023809523835,16.4811592595982 C 42.29052380952383,16.1266592595982 42.42352380952384,15.764659259598199 42.69302380952384,15.524659259598199 M 43.26752380952384,15.950159259598198 C 43.14602380952384,16.045659259598196 43.102523809523845,16.199159259598197 43.055523809523834,16.339159259598198 C 43.41352380952384,16.3441592595982 43.772023809523844,16.3426592595982 44.130023809523834,16.340159259598195 C 44.08802380952383,16.185159259598198 44.04052380952383,16.0151592595982 43.900023809523844,15.920159259598197 C 43.71602380952385,15.774659259598197 43.43752380952384,15.791659259598196 43.26752380952384,15.950159259598196 L 43.26752380952384,15.950159259598198"/><path fill="var(--col-6)" d="M 32.77702380952384,15.279159259598197 C 33.050023809523836,15.278159259598198 33.32302380952383,15.278659259598196 33.59652380952383,15.279159259598197 C 33.722523809523835,15.893659259598197 33.85202380952383,16.508159259598195 33.97752380952383,17.123159259598197 C 34.12002380952383,16.507159259598197 34.27802380952383,15.895159259598197 34.42352380952383,15.280159259598197 C 34.67852380952384,15.277659259598197 34.934023809523836,15.278159259598196 35.189523809523834,15.278659259598196 C 35.341523809523835,15.893659259598197 35.494023809523824,16.508159259598195 35.64102380952383,17.124159259598194 C 35.76352380952383,16.508659259598197 35.895023809523835,15.895159259598197 36.02152380952383,15.280659259598195 C 36.28752380952383,15.277659259598195 36.55402380952383,15.276659259598196 36.820523809523834,15.281159259598196 C 36.591523809523835,16.195659259598195 36.34002380952383,17.104159259598198 36.09952380952383,18.015659259598195 C 35.81702380952383,18.015159259598196 35.53452380952383,18.015159259598196 35.252023809523834,18.015659259598195 C 35.10152380952384,17.4286592595982 34.95102380952383,16.841659259598195 34.79452380952384,16.2561592595982 C 34.642023809523835,16.842159259598198 34.49402380952384,17.429659259598196 34.341523809523835,18.015659259598195 C 34.062523809523825,18.015159259598196 33.78402380952383,18.015159259598196 33.50552380952384,18.015159259598196 C 33.26252380952383,17.103159259598193 33.01752380952384,16.191659259598197 32.77702380952384,15.279159259598195 L 32.77702380952384,15.279159259598197"/>
+                </svg>
+      </a>
+    </div>
+  </footer>
+</div>
+
+<script src="units.js?v=1.0.2"></script>
+<script src="stationTime.js?v=1.0.0"></script>
+<script src="siteHeader.js?v=1.4.0"></script>
+<script>
+
+window.addEventListener('storage', e => {
+  if (e.key === THEME_KEY) applyDashboardTheme();
+});
+
+// ==== MENU HANDLING ====
+
+// ==== CHART MODAL ====
+const chartModalOverlay = document.getElementById('chartModalOverlay');
+const chartModalBox = document.getElementById('chartModalBox');
+const chartModalTitle = document.getElementById('chartModalTitle');
+const chartModalIframe = document.getElementById('chartModalIframe');
+const chartModalClose = document.getElementById('chartModalClose');
+let chartModalLastFocused = null;
+
+function chartModalOpen(link) {
+  const rawUrl = link.getAttribute('href');
+  if (!rawUrl || rawUrl === '#') return;
+
+  const url = rawUrl + (rawUrl.indexOf('?') > -1 ? '&' : '?') + '_=' + Date.now();
+
+  chartModalLastFocused = document.activeElement;
+  chartModalTitle.textContent = link.getAttribute('data-title') || link.getAttribute('data-modal') || '';
+
+  const w = parseInt(link.getAttribute('data-modal-width'), 10);
+  chartModalBox.style.maxWidth = w ? w + 'px' : '';
+
+  const h = parseInt(link.getAttribute('data-modal-height'), 10);
+  if (h) {
+    const headerEl = chartModalBox.querySelector('.chart-modal-header');
+    const headerH = headerEl ? headerEl.offsetHeight : 0;
+    chartModalBox.style.height = (h + headerH) + 'px';
+    chartModalBox.style.maxHeight = (h + headerH) + 'px';
+  } else {
+    chartModalBox.style.height = '';
+    chartModalBox.style.maxHeight = '';
+  }
+  chartModalBox.style.width = '';
+
+  chartModalIframe.src = url;
+  document.body.style.overflow = 'hidden';
+  chartModalOverlay.classList.add('open');
+  chartModalClose.focus();
+}
+
+function chartModalClose_() {
+  chartModalOverlay.classList.remove('open');
+  document.body.style.overflow = '';
+  chartModalIframe.src = 'about:blank';
+  chartModalBox.style.height = '';
+  chartModalBox.style.maxHeight = '';
+  chartModalBox.style.width = '';
+  if (chartModalLastFocused && typeof chartModalLastFocused.focus === 'function') {
+    chartModalLastFocused.focus();
+  }
+}
+
+window.addEventListener('message', (e) => {
+  if (!e.data || e.data.type !== 'chartModalContentHeight') return;
+  if (!chartModalOverlay.classList.contains('open')) return;
+  // only the modal's own page sizes the modal
+  if (e.source !== chartModalIframe.contentWindow) return;
+  const headerEl = chartModalBox.querySelector('.chart-modal-header');
+  const headerH = headerEl ? headerEl.offsetHeight : 0;
+  const target = Math.min(e.data.height + headerH, window.innerHeight * 0.92);
+  chartModalBox.style.height = target + 'px';
+  if (typeof e.data.width === 'number' && e.data.width > 0) {
+    // The modal reports its body width, which excludes the iframe's own
+    // vertical scrollbar. On browsers with classic (non-overlay) scrollbars,
+    // e.g. Windows, sizing the box to that width shrank the iframe, which
+    // shrank the body, which shrank the box again - collapsing tall modals
+    // (Solar Dial, Earth Daylight) to a thin strip. Add the gutter back.
+    let gutter = 0;
+    try {
+      const fw = chartModalIframe.contentWindow;
+      if (fw && fw.document && fw.document.documentElement) {
+        gutter = Math.max(0, fw.innerWidth - fw.document.documentElement.clientWidth);
+      }
+    } catch (err) { gutter = 0; }
+    const maxW = window.innerWidth * 0.96;
+    const targetW = Math.min(Math.max(e.data.width + gutter, Math.min(320, maxW)), maxW);
+    chartModalBox.style.width = targetW + 'px';
+    chartModalBox.style.maxWidth = targetW + 'px';
+  }
+});
+
+// the cards once expanded across the grid were kept in the browser
+try { localStorage.removeItem('divumwxExpandedCards'); } catch (err) {}
+
+document.addEventListener('click', (e) => {
+  const link = e.target.closest('a[data-type="iframe"]');
+  if (!link) return;
+  const url = link.getAttribute('href');
+  if (!url || url === '#') return;
+  e.preventDefault();
+  chartModalOpen(link);
+});
+chartModalClose.addEventListener('click', chartModalClose_);
+chartModalOverlay.addEventListener('click', (e) => {
+  if (e.target === chartModalOverlay) chartModalClose_();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (chartModalOverlay.classList.contains('open')) chartModalClose_();
+});
+
+// ==== DRAG & DROP CARDS ====
+const cards = document.querySelectorAll('.card:not(.fixed)');
+const wrapper = document.querySelector('.wrapper');
+
+cards.forEach(card => {
+  card.addEventListener('dragstart', () => {
+    card.classList.add('dragging');
+    cardHoverTip.classList.remove('visible');
+  });
+  card.addEventListener('dragend', () => {
+    card.classList.remove('dragging');
+    cardOrderSave();
+  });
+});
+
+wrapper.addEventListener('dragover', e => {
+  e.preventDefault();
+  const dragging = document.querySelector('.dragging');
+  if (!dragging) return;
+
+  const afterElement = getDragAfterElement(wrapper, e.clientX, e.clientY);
+  if (afterElement == null) {
+    const fixedCards = wrapper.querySelectorAll('.card.fixed');
+    const lastFixed = fixedCards.length ? fixedCards[fixedCards.length - 1] : null;
+    wrapper.insertBefore(dragging, lastFixed || wrapper.querySelector(':scope > .card-fact') || wrapper.querySelector('footer'));
+  } else {
+    wrapper.insertBefore(dragging, afterElement);
+  }
+});
+
+function getDragAfterElement(container, x, y) {
+  // the closed cards only: the open rows stay together at the top
+  const draggableElements = [...container.querySelectorAll(':scope > .card:not(.dragging):not(.fixed):not(.card-fact)')];
+  if (!draggableElements.length) return null;
+
+  const rows = [];
+  draggableElements
+    .slice()
+    .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+    .forEach(el => {
+      const box = el.getBoundingClientRect();
+      const centerY = box.top + box.height / 2;
+      let row = rows.find(r => Math.abs(r.centerY - centerY) < box.height / 2);
+      if (!row) {
+        row = { centerY: centerY, elements: [] };
+        rows.push(row);
+      }
+      row.elements.push(el);
+    });
+
+  let targetRow = rows[0];
+  let minDist = Infinity;
+  rows.forEach(row => {
+    const dist = Math.abs(row.centerY - y);
+    if (dist < minDist) { minDist = dist; targetRow = row; }
+  });
+
+  const withinRow = targetRow.elements.reduce((closest, child) => {
+    const box = child.getBoundingClientRect();
+    const offset = x - box.left - box.width / 2;
+    if (offset < 0 && offset > closest.offset) {
+      return { offset: offset, element: child };
+    } else {
+      return closest;
+    }
+  }, { offset: Number.NEGATIVE_INFINITY });
+
+  if (withinRow.element) return withinRow.element;
+
+  const lastInRow = targetRow.elements[targetRow.elements.length - 1];
+  return lastInRow.nextElementSibling;
+}
+
+// ==== SAVED CARD ORDER ====
+// The order cards are dragged into is kept in this browser and put back on
+// the next visit. Only the draggable cards move: the fixed ones (the clock,
+// the station image) keep their places, and an open card is counted at its
+// slot among the closed cards. A card added later (a new card, or one turned
+// on in weewx.conf) goes in after the card it follows in the default order.
+// The navbar's "Reset card order" goes back to the default.
+var CARD_ORDER_KEY = 'divumwxCardOrder';
+function cardOrderEntries() {
+  return [...wrapper.children].filter(el => el.dataset.cardId && (
+    el.classList.contains('card') && !el.classList.contains('fixed')));
+}
+const CARD_ORDER_DEFAULT = cardOrderEntries().map(el => el.dataset.cardId);
+function cardOrderSaved() {
+  try { const v = JSON.parse(localStorage.getItem(CARD_ORDER_KEY) || 'null'); return Array.isArray(v) ? v : null; }
+  catch (err) { return null; }
+}
+function cardOrderApply(ids) {
+  const entries = cardOrderEntries();
+  const rank = new Map(ids.map((id, i) => [id, i]));
+  let prev = -1;
+  const keyed = entries.map((el, i) => {
+    const id = el.dataset.cardId;
+    const k = rank.has(id) ? (prev = rank.get(id)) : prev + 0.5;
+    return { el, k, i };
+  });
+  keyed.sort((a, b) => a.k - b.k || a.i - b.i);
+  // each draggable card takes the place of the one before it in the new order
+  const marks = entries.map(el => { const m = document.createComment(''); el.before(m); return m; });
+  marks.forEach((m, i) => m.replaceWith(keyed[i].el));
+}
+function cardOrderSave() {
+  const ids = cardOrderEntries().map(el => el.dataset.cardId);
+  try {
+    if (ids.join() === CARD_ORDER_DEFAULT.join()) localStorage.removeItem(CARD_ORDER_KEY);
+    else localStorage.setItem(CARD_ORDER_KEY, JSON.stringify(ids));
+  } catch (err) {}
+  cardOrderSyncMenu();
+}
+function cardOrderReset() {
+  cardOrderApply(CARD_ORDER_DEFAULT);
+  try { localStorage.removeItem(CARD_ORDER_KEY); } catch (err) {}
+  cardOrderSyncMenu();
+  centreIncompleteRows();
+}
+// The navbar's "Reset card order" shows while the order differs from the default.
+function cardOrderSyncMenu() {
+  const b = document.getElementById('resetCardOrderBtn');
+  if (b) b.hidden = !cardOrderSaved();
+}
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#resetCardOrderBtn')) return;
+  e.preventDefault();
+  cardOrderReset();
+});
+(function () {
+  const saved = cardOrderSaved();
+  if (saved) cardOrderApply(saved);
+  if (document.getElementById('resetCardOrderBtn')) return cardOrderSyncMenu();
+  const mo = new MutationObserver(() => {
+    if (document.getElementById('resetCardOrderBtn')) { mo.disconnect(); cardOrderSyncMenu(); }
+  });
+  mo.observe(document.documentElement, { childList: true, subtree: true });
+})();
+// Another tab of the dashboard saved or reset its order: follow it.
+window.addEventListener('storage', (e) => {
+  if (e.key !== CARD_ORDER_KEY) return;
+  cardOrderApply(cardOrderSaved() || CARD_ORDER_DEFAULT);
+  cardOrderSyncMenu();
+  centreIncompleteRows();
+});
+
+// ==== CARD HOVER TOOLTIP ====
+const cardHoverTip = document.getElementById('cardHoverTip');
+let cardHoverTipTimer = null;
+document.querySelectorAll('.card').forEach(card => {
+  card.addEventListener('mouseenter', (e) => {
+    const link = card.querySelector('a.card-whole-link');
+    const lines = [];
+    if (link) {
+      const chartType = link.getAttribute('data-modal') || 'chart';
+      lines.push(chartType === 'Timelapse'
+        ? 'Click to view timelapse'
+        : 'Click and release to open ' + chartType + ' charts');
+    }
+    if (card.getAttribute('draggable') === 'true') {
+      lines.push('Click and hold to drag and drop cards into preferred position');
+    }
+    if (!lines.length) return;
+    cardHoverTip.innerHTML = lines.join('<br>');
+    cardHoverTip.style.left = (e.clientX + 14) + 'px';
+    cardHoverTip.style.top = (e.clientY + 14) + 'px';
+    cardHoverTip.classList.add('visible');
+    clearTimeout(cardHoverTipTimer);
+    cardHoverTipTimer = setTimeout(() => {
+      cardHoverTip.classList.remove('visible');
+    }, 10000);
+  });
+  card.addEventListener('mousemove', (e) => {
+    cardHoverTip.style.left = (e.clientX + 14) + 'px';
+    cardHoverTip.style.top = (e.clientY + 14) + 'px';
+  });
+  card.addEventListener('mouseleave', () => {
+    cardHoverTip.classList.remove('visible');
+    clearTimeout(cardHoverTipTimer);
+  });
+});
+
+// ==== RESPONSIVE HELPERS ====
+function cardsPerRow() {
+  const cards = document.querySelectorAll('.card:not(.card-not-enabled):not(.card-public-hidden)');
+  if (!cards.length) return 0;
+  const wrapperWidth = wrapper.clientWidth;
+  const cardWidth = parseInt(getComputedStyle(cards[0]).width);
+  const gap = 4;
+  return Math.floor((wrapperWidth + gap) / (cardWidth + gap));
+}
+
+// ==== HIDE INCOMPLETE ROWS ====
+
+function hideIncompleteRow() {
+  document.querySelectorAll('.card:not(.card-not-enabled):not(.card-public-hidden):not(.card-fact)').forEach(c => c.style.display = 'block');
+  centreIncompleteRows();
+}
+
+// ==== FILL THE LAST ROW ====
+// The weather fact cards (#factCard1-14, cardFacts.js) fill the last row of
+// cards, so every row is complete whatever the screen width: as many as
+// the row is short of (none when it's full, or one card a row on a phone),
+// chosen at random, and chosen again every 30 minutes. They come after every other card
+// and aren't dragged or saved in the card order.
+let factOrder = null, factOrderAt = 0;
+const FACT_REDRAW_MS = 30 * 60 * 1000;
+function fillLastRow() {
+  const facts = [...wrapper.querySelectorAll(':scope > .card-fact')];
+  if (!facts.length) return;
+  const cards = [...wrapper.querySelectorAll(':scope > .card:not(.card-fact)')]
+    .filter(c => getComputedStyle(c).display !== 'none');
+  const cols = getComputedStyle(wrapper).gridTemplateColumns.split(' ').filter(v => parseFloat(v) > 0).length;
+  const need = cols < 2 ? 0 : Math.min(facts.length, (cols - cards.length % cols) % cols);
+  // a random order, drawn on loading and again every 30 minutes: between
+  // times the same cards stay as the width changes, and more are taken
+  // from the same order when needed
+  if (!factOrder || factOrder.length !== facts.length || Date.now() - factOrderAt >= FACT_REDRAW_MS) {
+    factOrderAt = Date.now();
+    factOrder = facts.map((f, i) => i);
+    for (let i = factOrder.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [factOrder[i], factOrder[j]] = [factOrder[j], factOrder[i]];
+    }
+  }
+  const on = new Set();
+  for (let i = 0; i < need; i++) on.add(facts[factOrder[i]]);
+  // (only a real change: the grid's MutationObserver calls this again)
+  facts.forEach(f => { if (f.classList.contains('card-fact-on') !== on.has(f)) f.classList.toggle('card-fact-on', on.has(f)); });
+}
+window.fillLastRow = fillLastRow;
+// a new random choice of fact cards every 30 minutes
+setInterval(fillLastRow, FACT_REDRAW_MS);
+
+// ==== CENTRE INCOMPLETE ROWS ====
+// A row with fewer cards than the grid has columns (usually the last one)
+// is centred as a group. The cards keep their grid places and are only
+// moved across with the CSS translate property, so dragging
+// and the card order are unchanged (transform stays free for .dragging).
+function centreIncompleteRows() {
+  fillLastRow();
+  const cards = [...wrapper.querySelectorAll(':scope > .card')]
+    .filter(c => c.offsetParent !== null && getComputedStyle(c).display !== 'none');
+  const want = new Map(cards.map(c => [c, '']));
+  const cols = getComputedStyle(wrapper).gridTemplateColumns.split(' ').filter(Boolean).length;
+  if (cols < 2 || !cards.length) {
+    want.forEach((v, c) => { if (c.style.translate) c.style.translate = ''; });
+    fitFooter(null);
+    return;
+  }
+  const gap = parseFloat(getComputedStyle(wrapper).columnGap) || 0;
+  const rows = new Map();
+  cards.forEach(c => {
+    const top = Math.round(c.offsetTop);
+    if (!rows.has(top)) rows.set(top, []);
+    rows.get(top).push(c);
+  });
+  rows.forEach(row => {
+    if (row.length >= cols) return;
+    const step = row[0].offsetWidth + gap;
+    const shift = (cols - row.length) * step / 2;
+    row.forEach(c => want.set(c, shift.toFixed(1) + 'px 0'));
+  });
+  want.forEach((v, c) => { if (c.style.translate !== v) c.style.translate = v; });
+  // the footer as wide as the last row
+  let lastTop = -Infinity;
+  rows.forEach((row, top) => { if (top > lastTop) lastTop = top; });
+  const last = rows.get(lastTop);
+  fitFooter(last.length < cols ? { count: last.length, width: last.length * (last[0].offsetWidth + gap) - gap } : null);
+}
+
+// The footer spans the last row of cards, centred under it: the grid's
+// full width when that row is full. With one or two cards in it, the
+// compact footer (see updateFooterVisibility).
+var footerLastRowCards = null;
+function fitFooter(last) {
+  const footerEl = document.querySelector('footer');
+  if (!footerEl) return;
+  const width = last ? last.width.toFixed(1) + 'px' : '';
+  if (footerEl.style.width !== width) footerEl.style.width = width;
+  const justify = last ? 'center' : '';
+  if (footerEl.style.justifySelf !== justify) footerEl.style.justifySelf = justify;
+  footerLastRowCards = last ? last.count : null;
+  updateFooterVisibility();
+}
+// Again whenever the grid changes: cards shown or hidden, a card opened or
+// closed (its row), minimal mode, a new width.
+(function () {
+  let queued = false;
+  const again = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; centreIncompleteRows(); });
+  };
+  // (not style: centreIncompleteRows sets it)
+  new MutationObserver(again).observe(wrapper, { childList: true, attributes: true, attributeFilter: ['class'], subtree: true });
+  new MutationObserver(again).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  if (window.ResizeObserver) new ResizeObserver(again).observe(wrapper);
+})();
+
+// ==== FOOTER VISIBILITY ====
+function updateFooterVisibility() {
+  const footerEl = document.querySelector('footer');
+  if (!footerEl) return;
+  // One or two cards per row: the compact footer (DivumWX version and the
+  // visitor line only), instead of hiding it.
+  footerEl.classList.toggle('footer-compact', cardsPerRow() <= 2 ||
+    (typeof footerLastRowCards === 'number' && footerLastRowCards <= 2));
+}
+
+// ==== NAVBAR COLLAPSE ====
+function updateNavCollapse() {
+  const navbar = document.getElementById('navbar');
+  const navWrap = document.querySelector('.nav-wrap');
+  const menuInner = document.querySelector('.menu-inner');
+  const menuBtn = document.getElementById('menuBtn');
+  if (!navbar || !navWrap || !menuInner || !menuBtn) return;
+
+  const collapsed = cardsPerRow() <= 2;
+  if (collapsed && navbar.parentElement !== menuInner) {
+    navbar.classList.add('site-nav--menu');
+    menuInner.appendChild(navbar);
+  } else if (!collapsed && navbar.parentElement !== navWrap) {
+    navbar.classList.remove('site-nav--menu');
+    navWrap.insertBefore(navbar, menuBtn);
+  }
+  menuBtn.style.display = collapsed ? 'flex' : 'none';
+}
+
+// ==== SITE TITLE ====
+const ARCHIVE_JSON_URL = './jsondata/archive.json';
+function setStationTitle() {
+  fetch(ARCHIVE_JSON_URL + ((ARCHIVE_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), { cache: 'no-store' })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(data => {
+      const loc = data && data.meta && data.meta.station_location;
+      const el = document.querySelector('.brand-text');
+      if (loc && el) el.textContent = loc;
+      const dvmVer = data && data.meta && data.meta.divumwx_version;
+      const dvmEl = document.getElementById('footerDivumwxVer');
+      if (dvmVer && dvmEl) dvmEl.textContent = dvmVer;
+      const weewxVer = data && data.meta && data.meta.software_version;
+      const weewxEl = document.getElementById('footerWeewxVer');
+      if (weewxVer && weewxEl) weewxEl.textContent = weewxVer;
+      const pyVer = data && data.meta && data.meta.python_version;
+      const pyEl = document.getElementById('footerPyVer');
+      if (pyVer && pyEl) pyEl.textContent = pyVer;
+      const osVer = data && data.meta && data.meta.os_version;
+      const osEl = document.getElementById('footerOsVer');
+      if (osVer && osEl) osEl.textContent = osVer;
+    })
+    .catch(e => console.warn('dashboard: station_location fetch failed —', e.message));
+}
+
+window.addEventListener('resize', hideIncompleteRow);
+window.addEventListener('resize', updateNavCollapse);
+window.addEventListener('resize', updateFooterVisibility);
+includeHTML(() => {
+  document.getElementById('menuBtn').onclick = () => {
+    document.body.classList.toggle('menu-open');
+  };
+  document.getElementById('themeToggle').onclick = () => {
+    const next = THEME_ORDER[(THEME_ORDER.indexOf(getThemeMode()) + 1) % THEME_ORDER.length];
+    localStorage.setItem(THEME_KEY, next);
+    applyDashboardTheme();
+  };
+  applyDashboardTheme();
+  populateUnitSelector();
+  broadcastUnitSystem();
+  populateLanguageSelector();
+  translateNavbar();
+  updateNavCollapse();
+  setStationTitle();
+});
+window.addEventListener('load', hideIncompleteRow);
+window.addEventListener('load', updateFooterVisibility);
+</script>
+<script>
+// ==== CARD VISIBILITY (replaces the old dynamic-script-loader approach) ====
+(function(){
+  // Cards hidden from visitors on a public address: the station's own
+  // figures (indoor temperature, solar energy) and the Windy map. On the
+  // station's own machine or local network (the same test as debug.html),
+  // or in a browser opted in with localStorage divumwxShowAll = 1, every
+  // enabled card shows. archive.json's meta.public_hidden_cards
+  // ([DivumWXCards] public_hidden_cards) replaces this default list; an
+  // empty list hides none. Hiding is only for the page: the figures are
+  // still in loop.json and archive.json.
+  var PUBLIC_HIDDEN_DEFAULT = ['cardIndoorTemp', 'cardSolarEnergy', 'cardSolarEnergyFlow', 'cardWindyRadar'];
+  function storageGet(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function isLocalHost(h){
+    h = String(h || '').toLowerCase().replace(/^\[|\]$/g, '');
+    if (!h || h === 'localhost' || h === '::1' || h.endsWith('.localhost')) return true;
+    if (/\.(local|lan|home|internal|home\.arpa)$/.test(h) || h.indexOf('.') === -1 && h.indexOf(':') === -1) return true;
+    var m = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(h);
+    if (m){
+      var a = +m[1], b = +m[2];
+      return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
+    }
+    return /^f[cd][0-9a-f]{2}:/.test(h) || /^fe80:/.test(h);
+  }
+  var showAll = isLocalHost(location.hostname) || location.protocol === 'file:' || storageGet('divumwxShowAll') === '1';
+  function applyPublicHidden(list){
+    if (showAll) return;
+    document.querySelectorAll('.card[data-card-id]').forEach(function(el){
+      el.classList.toggle('card-public-hidden', list.indexOf(el.dataset.cardId) !== -1);
+    });
+  }
+  applyPublicHidden(PUBLIC_HIDDEN_DEFAULT);
+  window.DivumWXPublicView = !showAll;
+
+  fetch('./jsondata/archive.json' + '?_=' + Date.now(), { cache: 'no-store' })
+    .then(function(r){ return r.ok ? r.text() : null; })
+    .then(function(text){
+      // If archive.json isn't valid JSON (one bad value in the report), still
+      // find the card list in it rather than falling back to showing every card.
+      if (!text) return null;
+      try { return JSON.parse(text); } catch (e) {}
+      var m = text.match(/"enabled_cards"\s*:\s*(\[[^\]]*\])/);
+      try { return m ? { meta: { enabled_cards: JSON.parse(m[1]) } } : null; } catch (e) { return null; }
+    })
+    .then(function(data){
+      var hidden = data && data.meta && data.meta.public_hidden_cards;
+      if (Array.isArray(hidden)) applyPublicHidden(hidden);
+      var enabled = data && data.meta && data.meta.enabled_cards;
+      if (!Array.isArray(enabled) || enabled.length === 0){
+        if (typeof hideIncompleteRow === 'function') hideIncompleteRow();
+        if (typeof updateFooterVisibility === 'function') updateFooterVisibility();
+        return;
+      }
+      document.querySelectorAll('.card[data-card-id]').forEach(function(el){
+        if (enabled.indexOf(el.dataset.cardId) === -1) el.classList.add('card-not-enabled');
+      });
+      if (typeof hideIncompleteRow === 'function') hideIncompleteRow();
+      if (typeof updateFooterVisibility === 'function') updateFooterVisibility();
+    })
+    .catch(function(){ });
+})();
+</script>
+<script src="js/d3.7.9.0.min.js"></script>
+<script src="js/d3-geo-projection.4.0.0.min.js"></script>
+<script src="js/topojson.3.0.2.min.js"></script>
+<script src="aneroidDial.js?v=1.1.0"></script>
+<script src="brassInstruments.js?v=1.5.1"></script>
+<script src="cardsBundleNew.js?v=2.8.1"></script>
+<script src="cardFacts.js?v=1.3.0"></script>
+</body>
+</html>

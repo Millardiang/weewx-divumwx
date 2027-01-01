@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<!--
+##############################################################################################
+# modalMetar.html version 1.3.0
+#  1.3.0: in the dashboard's language: the headings, labels, guides, sky
+#         description, compass point and report time (cardI18n.js); it was
+#         English only.
+#  1.2.0: brass and enamel thermometer, hygrometer, wind dial and compass
+#         (brassInstruments.js), drawn again when the theme changes.
+#  1.1.0: animated Brass and Enamel icons (current report).
+#  1.0.3: the wind arrow points outwards at the bearing; WSW (236-259 degrees) was shown as West. The cards stretch
+#         across the width (wider modal).
+#  Copyright (C) 2026 Ian Millard, Sean Balfour
+#  GPLv3
+##############################################################################################
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script src="sharedData.js?v=1.1.0"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
+<title>Nearby METAR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+:root, [data-theme="light"]{
+  --bw-accent:#B45309;
+  --bw-good:#5BBB8A;
+  --bw-danger:#E36B57;
+  --bw-amber:#D97706;
+  --bw-radius:14px;
+  --bw-radius-sm:10px;
+  --bw-shadow:0 1px 2px rgba(0,0,0,0.12), 0 8px 20px -8px rgba(0,0,0,0.25);
+  --bs-body-bg:#EFECE2;
+  --bs-body-color:#1D2C4E;
+  --bs-secondary-color:#5C6672;
+  --bs-card-bg:#FFFFFF;
+  --bs-tertiary-bg:#F4F1E9;
+  --bs-border-color:#C9CFD8;
+}
+[data-theme="dark"]{
+  --bw-accent:#D3A94C;
+  --bw-good:#5BBB8A;
+  --bw-danger:#E36B57;
+  --bw-amber:#D97706;
+  --bw-shadow:0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -8px rgba(0,0,0,0.5);
+  --bs-body-bg:#0A0F22;
+  --bs-body-color:#E9E4D4;
+  --bs-secondary-color:#8B93B8;
+  --bs-card-bg:#111834;
+  --bs-tertiary-bg:#161F3C;
+  --bs-border-color:#2A3358;
+}
+
+:root[data-season="winter"]{ --bs-body-bg:#e9f2ec; --bs-card-bg:#f4f9f6; }
+:root[data-season="spring"]{ --bs-body-bg:#eef7e3; --bs-card-bg:#f5faef; }
+:root[data-season="summer"]{ --bs-body-bg:#fff6d9; --bs-card-bg:#fffbef; }
+:root[data-season="autumn"]{ --bs-body-bg:#f2e6d8; --bs-card-bg:#f8f0e7; }
+
+*{ box-sizing:border-box; }
+html, body{ margin:0; padding:0; }
+body{
+  background:var(--bs-body-bg);
+  color:var(--bs-body-color);
+  font-family:'Lexend', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size:13.5px;
+  line-height:1.5;
+  transition:background-color .2s, color .2s;
+}
+
+.metar-page{ padding:18px 20px 26px; max-width:1400px; margin:0 auto; }
+
+.metar-toolbar{ display:flex; justify-content:flex-end; margin-bottom:4px; }
+.metar-toolbar-btn{
+  font-size:11px; font-weight:700; text-decoration:none;
+  padding:5px 12px; border-radius:999px;
+  border:1px solid var(--bs-border-color); background:var(--bs-tertiary-bg);
+  color:var(--bs-body-color); cursor:pointer; font-family:inherit;
+}
+.metar-toolbar-btn:hover{ border-color:var(--bw-accent); color:var(--bw-accent); }
+
+.metar-section{ margin-bottom:30px; }
+.metar-section:last-child{ margin-bottom:0; }
+.metar-section-title{
+  font-family:'Lexend', system-ui, sans-serif;
+  font-variant-caps:small-caps;
+  letter-spacing:.04em;
+  font-size:20px;
+  font-weight:700;
+  margin:0 0 4px;
+}
+.metar-section-sub{
+  color:var(--bs-secondary-color);
+  font-size:12px;
+  margin:0 0 14px;
+}
+
+.metar-grid{
+  display:grid;
+  /* auto-fit: a section's cards stretch across the width (in the wider
+     modal, a row of four no longer leaves an empty fifth column) */
+  grid-template-columns:repeat(auto-fit, minmax(230px, 1fr));
+  gap:12px;
+}
+.metar-card{
+  background:var(--bs-card-bg);
+  border-radius:var(--bw-radius-sm);
+  box-shadow:var(--bw-shadow);
+  padding:16px;
+}
+.metar-card-title{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.03em;
+  text-transform:uppercase;
+  color:var(--bs-secondary-color);
+  margin:0 0 10px;
+}
+.metar-card-title svg{ flex-shrink:0; opacity:.8; }
+.metar-card p{ margin:0 0 8px; }
+.metar-card p:last-child{ margin-bottom:0; }
+.metar-card a{ color:var(--bw-accent); text-decoration:none; }
+.metar-card a:hover{ text-decoration:underline; }
+
+.metar-card.metar-wide{ grid-column:span 2; }
+@media (max-width:560px){ .metar-card.metar-wide{ grid-column:span 1; } }
+
+.metar-accent{ color:var(--bw-accent); font-weight:700; }
+.metar-credit{ font-size:11px; color:var(--bs-secondary-color); }
+.metar-updated{ font-size:11px; color:var(--bs-secondary-color); font-style:italic; margin-top:10px; }
+
+/* ---- Data rows (station info, pressure/visibility) ---- */
+.metar-datarows{ display:flex; flex-direction:column; gap:0; }
+.metar-datarow{
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding:7px 0; border-bottom:1px solid var(--bs-border-color); font-size:12.5px;
+}
+.metar-datarow:last-child{ border-bottom:0; padding-bottom:0; }
+.metar-datarow:first-child{ padding-top:0; }
+.metar-datarow-label{ color:var(--bs-secondary-color); }
+.metar-datarow-value{ font-weight:600; text-align:right; }
+
+/* ---- Sky condition hero (icon + description) ---- */
+.metar-sky-hero{ display:flex; align-items:center; gap:14px; margin-bottom:10px; }
+.metar-sky-icon{ width:52px; height:52px; flex-shrink:0; }
+.metar-sky-desc{ font-size:15px; font-weight:700; }
+
+/* ---- Raw METAR text block ---- */
+.metar-raw{
+  font-family:'Lexend', system-ui, sans-serif;
+  font-size:11.5px; line-height:1.6; word-break:break-all;
+  background:var(--bs-tertiary-bg); border-radius:8px; padding:10px 12px;
+}
+
+.metar-widget-row{ display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; }
+.metar-brass{ width:172px; height:172px; display:block; }
+#metarThermometer{ width:128px; }
+#metarThermometer{ height:179px; }
+.metar-brass text{ font-family:'Lexend', system-ui, sans-serif; }
+.metar-under{ margin-top:12px; border-top:1px solid var(--bs-border-color); padding-top:7px; }
+</style>
+</head>
+<body>
+
+<script src="cardI18n.js?v=1.1.0" data-sync></script>
+<script src="stationTime.js?v=1.0.0"></script>
+<script src="units.js?v=1.0.2"></script>
+<script>
+(function(){
+  function fromParentTheme(){
+    try {
+      var b = window.parent && window.parent.document && window.parent.document.body;
+      if (b && (b.classList.contains('dark') || b.classList.contains('light'))) {
+        return b.classList.contains('dark') ? 'dark' : 'light';
+      }
+    } catch (e) {}
+    return null;
+  }
+  function applyTheme(){
+    var resolved = fromParentTheme();
+    if (!resolved) {
+      var mode = localStorage.getItem('dashboardThemeMode') || 'dark';
+      resolved = mode === 'light' ? 'light' : mode === 'dark' ? 'dark'
+        : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    }
+    document.documentElement.setAttribute('data-theme', resolved);
+    document.documentElement.setAttribute('data-bs-theme', resolved);   // read by aneroidDial.js's palette
+    window.dispatchEvent(new Event('themechange'));
+    return resolved;
+  }
+  applyTheme();
+  try {
+    var __pb = window.parent && window.parent.document && window.parent.document.body;
+    if (__pb) new MutationObserver(applyTheme).observe(__pb, { attributes: true, attributeFilter: ['class'] });
+  } catch (e) {}
+})();
+</script>
+
+<div class="metar-page">
+
+  <div class="metar-toolbar">
+    <button type="button" class="metar-toolbar-btn" id="openCloudChartBtn" data-i18n-text="Cloud Chart">Cloud Chart</button>
+  </div>
+
+  <section class="metar-section">
+    <h2 class="metar-section-title" data-i18n-text="Current Conditions">Current Conditions</h2>
+    <p class="metar-section-sub" data-i18n-text="Live surface observation from the nearest reporting airport.">Live surface observation from the nearest reporting airport.</p>
+    <div class="metar-grid">
+
+      <div class="metar-card">
+        <div class="metar-card-title">
+          <svg viewBox="0 0 32 32" width="12" height="12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="6.25%"><circle cx="16" cy="16" r="14"/></svg>
+          <span data-i18n-text="Sky & Visibility">Sky &amp; Visibility</span>
+        </div>
+        <div class="metar-sky-hero">
+          <img class="metar-sky-icon" id="skyIcon" src="" alt="Weather icon" data-i18n-attr="alt:Weather icon">
+          <div class="metar-sky-desc" id="skyDesc"></div>
+        </div>
+        <div class="metar-datarows">
+          <div class="metar-datarow"><span class="metar-datarow-label" data-i18n-text="Pressure">Pressure</span><span class="metar-datarow-value" id="pressureLine">&mdash;</span></div>
+          <div class="metar-datarow"><span class="metar-datarow-label" data-i18n-text="Visibility">Visibility</span><span class="metar-datarow-value" id="visibilityLine">&mdash;</span></div>
+        </div>
+      </div>
+
+      <div class="metar-card">
+        <div class="metar-card-title">
+          <svg viewBox="0 0 32 32" width="12" height="12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="6.25%"><rect x="12" y="4" width="8" height="20" rx="4"/><circle cx="16" cy="26" r="4"/></svg>
+          <span data-i18n-text="Temperature & Humidity">Temperature &amp; Humidity</span>
+        </div>
+        <div class="metar-widget-row">
+          <svg id="metarThermometer" class="metar-brass" role="img"></svg>
+          <svg id="metarHygrometer" class="metar-brass" role="img"></svg>
+        </div>
+        <div class="metar-datarows metar-under">
+          <div class="metar-datarow"><span class="metar-datarow-label" data-i18n-text="Dew Point">Dew Point</span><span class="metar-datarow-value" id="dewpointLine">&mdash;</span></div>
+        </div>
+      </div>
+
+      <div class="metar-card">
+        <div class="metar-card-title" data-i18n-text="Guide — Reading METAR">Guide &mdash; Reading METAR</div>
+        <p data-i18n-html="Raw *METAR* is the most common format in the world for the transmission of observational weather data. It's highly standardised through the International Civil Aviation Organization (ICAO), which allows it to be understood throughout most of the world." data-i18n-accent="metar-accent">Raw <span class="metar-accent">METAR</span> is the most common format in the world for the transmission of observational weather data. It's highly standardised through the International Civil Aviation Organization (ICAO), which allows it to be understood throughout most of the world.</p>
+      </div>
+
+      <div class="metar-card">
+        <div class="metar-card-title">&copy; <span data-i18n-text="Information">Information</span></div>
+        <p class="metar-credit"><span data-i18n-text="Data provided by">Data provided by</span> <a href="https://aviationweather.gov/" target="_blank" rel="noopener">Aviation Weather Center</a>.</p>
+        <div class="metar-updated"><span data-i18n-text="Report time:">Report time:</span> <span id="reportTimeLine">&mdash;</span></div>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="metar-section">
+    <h2 class="metar-section-title" data-i18n-text="Wind">Wind</h2>
+    <p class="metar-section-sub" data-i18n-text="Surface wind speed and direction, as reported in the raw observation.">Surface wind speed and direction, as reported in the raw observation.</p>
+    <div class="metar-grid">
+
+      <div class="metar-card">
+        <div class="metar-card-title">
+          <svg viewBox="0 0 32 32" width="12" height="12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="6.25%"><path d="M4 10 H22 a4 4 0 1 0 -4 -4"/><path d="M4 22 H24 a4 4 0 1 1 -4 4"/></svg>
+          <span data-i18n-text="Wind Speed">Wind Speed</span>
+        </div>
+        <div class="metar-widget-row"><svg id="metarWindDial" class="metar-brass" role="img"></svg></div>
+      </div>
+
+      <div class="metar-card">
+        <div class="metar-card-title">
+          <svg viewBox="0 0 32 32" width="12" height="12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="6.25%"><circle cx="16" cy="16" r="14"/><path d="M16 6 L16 26 M6 16 L26 16"/></svg>
+          <span data-i18n-text="Wind Direction">Wind Direction</span>
+        </div>
+        <div class="metar-widget-row"><svg id="metarCompass" class="metar-brass" role="img"></svg></div>
+      </div>
+
+      <div class="metar-card">
+        <div class="metar-card-title" data-i18n-text="Guide — Wind Reporting">Guide &mdash; Wind Reporting</div>
+        <p data-i18n-html="METAR wind is reported in *knots*, as a direction measured in degrees *true* (not magnetic) that the wind is blowing from. This page converts it to the dashboard's own preferred wind unit alongside the original." data-i18n-accent="metar-accent">METAR wind is reported in <span class="metar-accent">knots</span>, as a direction measured in degrees <span class="metar-accent">true</span> (not magnetic) that the wind is blowing from. This page converts it to the dashboard's own preferred wind unit alongside the original.</p>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="metar-section">
+    <h2 class="metar-section-title" data-i18n-text="Station & Report">Station &amp; Report</h2>
+    <p class="metar-section-sub" data-i18n-text="Which airport this observation came from, and the raw text it was decoded from.">Which airport this observation came from, and the raw text it was decoded from.</p>
+    <div class="metar-grid">
+
+      <div class="metar-card">
+        <div class="metar-card-title">
+          <svg viewBox="0 0 32 32" width="12" height="12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="6.25%"><path d="M4 28 L28 28 M6 28 L6 12 L16 6 L26 12 L26 28"/></svg>
+          <span data-i18n-text="Airport Data">Airport Data</span>
+        </div>
+        <div class="metar-datarows">
+          <div class="metar-datarow"><span class="metar-datarow-label" data-i18n-text="Station">Station</span><span class="metar-datarow-value" id="stationIdText">&mdash;</span></div>
+          <div class="metar-datarow"><span class="metar-datarow-label" data-i18n-text="Location">Location</span><span class="metar-datarow-value" id="locationLine">&mdash;</span></div>
+        </div>
+      </div>
+
+      <div class="metar-card metar-wide">
+        <div class="metar-card-title" data-i18n-text="Raw METAR">Raw METAR</div>
+        <div class="metar-raw" id="rawMetarLine">&mdash;</div>
+      </div>
+
+      <div class="metar-card">
+        <div class="metar-card-title">&copy; <span data-i18n-text="Information">Information</span></div>
+        <p class="metar-credit"><span data-i18n-text="Guide:">Guide:</span> <a href="https://en.wikipedia.org/wiki/METAR" target="_blank" rel="noopener">METAR &ndash; Wikipedia</a></p>
+      </div>
+
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function(){
+
+  var T = function(k){ return window.DivumWXI18N ? DivumWXI18N.t(k) : k; };
+  function loadScript(src){
+    return new Promise(function(resolve, reject){
+      var s = document.createElement('script');
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = function(){ reject(new Error('failed to load ' + src)); };
+      document.body.appendChild(s);
+    });
+  }
+
+  document.getElementById('openCloudChartBtn').addEventListener('click', function(){
+    try {
+      var p = window.parent;
+      if (!p || typeof p.chartModalOpen !== 'function') return;
+      var a = p.document.createElement('a');
+      a.href = 'charts-d3.html?type=cloud&embed=1';
+      a.setAttribute('data-title', T('Cloud & Visibility Chart & Records'));
+      a.setAttribute('data-modal-width', '1400px');
+      a.setAttribute('data-modal-height', '700px');
+      p.chartModalOpen(a);
+    } catch (e) {
+      console.warn('modalMetar: could not open Cloud Chart —', e.message);
+    }
+  });
+
+  function getSunTimes(date, lat, lon){
+    var rad = Math.PI / 180;
+    var msPerDay = 86400000;
+    var J1970 = 2440588, J2000 = 2451545;
+    var toJulian = function(d){ return d.valueOf() / msPerDay - 0.5 + J1970; };
+    var fromJulian = function(j){ return new Date((j + 0.5 - J1970) * msPerDay); };
+    var toDays = function(d){ return toJulian(d) - J2000; };
+    var obliquity = rad * 23.4397;
+    var meanAnomaly = function(d){ return rad * (357.5291 + 0.98560028 * d); };
+    var eclipticLon = function(M){
+      var C = rad * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+      var perihelion = rad * 102.9372;
+      return M + C + perihelion + Math.PI;
+    };
+    var declination = function(L){ return Math.asin(Math.sin(L) * Math.sin(obliquity)); };
+    var julianCycle = function(d, lw){ return Math.round(d - 0.0009 - lw / (2 * Math.PI)); };
+    var approxTransit = function(Ht, lw, n){ return 0.0009 + (Ht + lw) / (2 * Math.PI) + n; };
+    var solarTransitJ = function(ds, M, L){ return J2000 + ds + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L); };
+    var hourAngle = function(h, phi, dec){ return Math.acos((Math.sin(h) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec))); };
+
+    var lw = rad * -lon, phi = rad * lat;
+    var d = toDays(date);
+    var n = julianCycle(d, lw);
+    var ds = approxTransit(0, lw, n);
+    var M = meanAnomaly(ds);
+    var L = eclipticLon(M);
+    var dec = declination(L);
+    var Jnoon = solarTransitJ(ds, M, L);
+    var h0 = -0.833 * rad;
+    var H = hourAngle(h0, phi, dec);
+    if (isNaN(H)) return null;
+    var Jset = solarTransitJ(approxTransit(H, lw, n), M, L);
+    var Jrise = Jnoon - (Jset - Jnoon);
+    return { sunrise: fromJulian(Jrise), sunset: fromJulian(Jset) };
+  }
+
+  function haversineKm(lat1, lon1, lat2, lon2){
+    var R = 6371;
+    var toRad = function(d){ return d * Math.PI / 180; };
+    var dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  // the report time in the station's time zone, worded in the chosen language
+  function reportTimeText(date){
+    var tz = (window.StationTime && StationTime.getTZ) ? StationTime.getTZ() : undefined;
+    var lang = (window.DivumWXI18N && DivumWXI18N.getLanguage && DivumWXI18N.getLanguage()) || 'en';
+    var opts = { timeZone: tz, hourCycle: 'h23', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
+    try { return new Intl.DateTimeFormat(String(lang).replace('_', '-'), opts).format(date); }
+    catch (e) { return new Intl.DateTimeFormat('en-GB', opts).format(date); }
+  }
+
+  var unitKey = localStorage.getItem('dashboardUnitSystem') || 'uk';
+  var units = (typeof SYSTEMS !== 'undefined' && SYSTEMS[unitKey]) ? SYSTEMS[unitKey] : { temp: 'C', wind: 'mph', rain: 'mm' };
+  var pressureUnit = 'hPa';
+  var distancePrimary = (units.dist === 'nm') ? 'nm' : 'km';
+  var visibilityMode = (unitKey === 'us') ? 'us' : (units.vis === 'nm' ? 'nm' : 'international');
+
+  var CONDITIONS = {
+    '-SHRA':   ['rain.svg',                      'rain.svg',                      'Light Rain Showers'],
+    'SHRA':    ['rain.svg',                      'rain.svg',                      'Light Rain Showers'],
+    '+SHRA':   ['extreme-rain.svg',              'extreme-night-rain.svg',        'Heavy Rain Showers'],
+    '-RA':     ['rain.svg',                      'rain.svg',                      'Light Rain Showers'],
+    '+RA':     ['overcast-rain.svg',             'overcast-rain.svg',             'Moderate Rain Showers'],
+    'RA':      ['overcast-rain.svg',              'overcast-rain.svg',            'Light Rain Showers'],
+    'SQ':      ['extreme-rain.svg',              'extreme-rain.svg',              'Rain Squall Showers'],
+    '-SN':     ['snow.svg',                      'snow.svg',                      'Light Snow Showers'],
+    '+SN':     ['snow.svg',                      'snow.svg',                      'Moderate Snow Showers'],
+    'SN':      ['snow.svg',                      'snow.svg',                      'Snow Showers'],
+    'SG':      ['snow.svg',                      'snow.svg',                      'Snow Grains'],
+    'SNINCR':  ['snow.svg',                      'snow.svg',                      'Snow Showers'],
+    'IP':      ['sleet.svg',                     'sleet.svg',                     'Sleet Showers'],
+    'IC':      ['extreme-day-hail.svg',          'extreme-day-hail.svg',          'Ice Crystals'],
+    'PL':      ['extreme-day-hail.svg',          'extreme-day-hail.svg',          'Ice Pellets'],
+    'GR':      ['hail.svg',                      'hail.svg',                      'Hail and Rain Conditions'],
+    'GS':      ['hail.svg',                      'hail.svg',                      'Hail Conditions'],
+    'HZ':      ['haze-day.svg',                  'haze-night.svg',                'Hazy Conditions'],
+    'BCFG':    ['fog-day.svg',                   'fog-night.svg',                 'Foggy Conditions'],
+    'FG':      ['fog-day.svg',                   'fog-night.svg',                 'Foggy Conditions'],
+    'NFG':     ['fog-night.svg',                 'fog-night.svg',                 'Foggy Conditions'],
+    'BR':      ['mist.svg',                      'mist.svg',                      'Misty Conditions'],
+    'NBR':     ['mist.svg',                      'mist.svg',                      'Misty Conditions'],
+    'TS':      ['thunderstorms.svg',             'thunderstorms.svg',             'Thunderstorm Conditions'],
+    '-TS':     ['thunderstorms.svg',             'thunderstorms.svg',             'Thunderstorm Conditions'],
+    '+TS':     ['thunderstorms-day-extreme.svg', 'thunderstorms-day-extreme.svg', 'Heavy Thunderstorms'],
+    'TSRA':    ['thunderstorms.svg',             'thunderstorms.svg',             'Thunderstorm Conditions'],
+    'SCTTSRA': ['thunderstorms-day.svg',         'thunderstorms-day.svg',         'Scattered Thunderstorms'],
+    'NTSRA':   ['thunderstorms-day.svg',         'thunderstorms-day.svg',         'Scattered Thunderstorms'],
+    'DS':      ['dust-day.svg',                  'dust-night.svg',                'Dust Storm Conditions'],
+    'DU':      ['dust-day.svg',                  'dust-night.svg',                'Widespread Dust Conditions'],
+    'PO':      ['dust-day.svg',                  'dust-night.svg',                'Dust-Sand Whirls Conditions'],
+    'SA':      ['dust-day.svg',                  'dust-night.svg',                'Dust-Sand Conditions'],
+    'SS':      ['dust-day.svg',                  'dust-night.svg',                'Sandstorm Conditions'],
+    'VA':      ['dust-day.svg',                  'dust-night.svg',                'Volcanic Ash Conditions'],
+    '+FC':     ['tornado.svg',                   'tornado.svg',                   'Tornado / Water Spout'],
+    'SKC':     ['clear-day.svg',                 'clear-night.svg',               'Clear Conditions'],
+    'CLR':     ['clear-day.svg',                 'clear-night.svg',               'Clear Conditions'],
+    'CAVOK':   ['clear-day.svg',                 'clear-night.svg',               'Clear Conditions'],
+    'FEW':     ['partly-cloudy-day.svg',         'partly-cloudy-night.svg',       'Partly Cloudy Conditions'],
+    'SCT':     ['partly-cloudy-day.svg',         'partly-cloudy-night.svg',       'Mostly Scattered Clouds'],
+    'BKN':     ['overcast-day.svg',              'overcast-night.svg',            'Mostly Cloudy Conditions'],
+    'OVC':     ['overcast-day.svg',              'overcast-night.svg',            'Overcast Conditions'],
+    'OVX':     ['overcast-day.svg',              'overcast-night.svg',            'Overcast Conditions']
+  };
+
+  var windBandsByLegacyUnit = {
+    'm/s':  [[0,1,'#85a3aa'],[1,2,'#7e98bb'],[2,3,'#6e90d0'],[3,5,'#0f94a7'],
+              [5,8,'#39a239'],[8,11,'#c2863e'],[11,14,'#c8420d'],[14,17,'#d20032'],
+              [17,21,'#af5088'],[21,24,'#754a92'],[24,28,'#754a92'],[28,33,'#45698d'],
+              [33,36,'#c1fc77'],[36,Infinity,'#f1ff6c']],
+    'km/h': [[0,3.6,'#85a3aa'],[3.6,7.2,'#7e98bb'],[7.2,10.8,'#6e90d0'],[10.8,18,'#0f94a7'],
+              [18,28.8,'#39a239'],[28.8,39.6,'#c2863e'],[39.6,50.4,'#c8420d'],[50.4,61.2,'#d20032'],
+              [61.2,75.6,'#af5088'],[75.6,86.4,'#754a92'],[86.4,100.8,'#754a92'],[100.8,118.8,'#45698d'],
+              [118.8,129.6,'#c1fc77'],[129.6,Infinity,'#f1ff6c']],
+    'mph':  [[0,2.24,'#85a3aa'],[2.24,4.47,'#7e98bb'],[4.47,6.71,'#6e90d0'],[6.71,11.18,'#0f94a7'],
+              [11.18,17.9,'#39a239'],[17.9,24.61,'#c2863e'],[24.61,31.32,'#c8420d'],[31.32,38.03,'#d20032'],
+              [38.03,46.98,'#af5088'],[46.98,53.69,'#754a92'],[53.69,62.63,'#754a92'],[62.63,73.82,'#45698d'],
+              [73.82,80.53,'#c1fc77'],[80.53,Infinity,'#f1ff6c']],
+    'kts':  [[0,1.94,'#85a3aa'],[1.94,3.89,'#7e98bb'],[3.89,5.83,'#6e90d0'],[5.83,9.72,'#0f94a7'],
+              [9.72,15.55,'#39a239'],[15.55,21.38,'#c2863e'],[21.38,27.21,'#c8420d'],[27.21,33.05,'#d20032'],
+              [33.05,40.82,'#af5088'],[40.82,46.65,'#754a92'],[46.65,54.43,'#754a92'],[54.43,64.15,'#45698d'],
+              [64.15,69.98,'#c1fc77'],[69.98,Infinity,'#f1ff6c']]
+  };
+
+  var WIND_UNIT_TO_LEGACY = { mph: 'mph', kmh: 'km/h', kt: 'kts', ms: 'm/s' };
+
+  function num(x, fallback){ return (typeof x === 'number' && !isNaN(x)) ? x : (fallback !== undefined ? fallback : ''); }
+
+  function fetchJson(url){
+    return fetch(url + (url.indexOf('?') > -1 ? '&' : '?') + '_=' + Date.now(), { cache: 'no-store' })
+      .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+
+  Promise.allSettled([
+    fetchJson('./jsondata/me.txt'),
+    fetchJson('./jsondata/archive.json'),
+    fetchJson('./jsondata/loop.json')
+  ]).then(function(results){
+    var meResult = results[0], archResult = results[1], loopResult = results[2];
+    if (meResult.status === 'rejected') console.warn('modalMetar: me.txt fetch failed —', meResult.reason.message);
+    if (archResult.status === 'rejected') console.warn('modalMetar: archive.json fetch failed —', archResult.reason.message);
+    if (loopResult.status === 'rejected') console.warn('modalMetar: loop.json fetch failed —', loopResult.reason.message);
+
+    var me = meResult.status === 'fulfilled' ? meResult.value : [];
+    var arch = archResult.status === 'fulfilled' ? archResult.value : {};
+    var loop = loopResult.status === 'fulfilled' ? loopResult.value : {};
+    var meta = arch.meta || {};
+    var d = (me && me[0]) ? me[0] : {};
+
+    var stationLat = num(meta.latitude, 51.94), stationLon = num(meta.longitude, -0.987);
+
+    var metarStationId   = d.icaoId || '';
+    var metarStationName = d.name || '';
+    var metarLat         = num(d.lat, 0), metarLon = num(d.lon, 0);
+    var airport1dist     = Math.round(haversineKm(stationLat, stationLon, metarLat, metarLon));
+    var metarTime          = d.reportTime || '';
+    var metarRaw            = d.rawOb || '';
+    var metarTemperatureC = (typeof d.temp === 'number') ? d.temp : '';
+    var metarTemperatureF = metarTemperatureC !== '' ? Math.round((metarTemperatureC * 9 / 5 + 32) * 10) / 10 : '';
+    var metarDewpointC    = (typeof d.dewp === 'number') ? d.dewp : '';
+    var metarDewpointF    = metarDewpointC !== '' ? Math.round((metarDewpointC * 9 / 5 + 32) * 10) / 10 : '';
+    var metarHumidity = '';
+    if (metarTemperatureC !== '' && metarDewpointC !== ''){
+      metarHumidity = Math.round(
+        100 * Math.exp((17.625 * metarDewpointC) / (243.04 + metarDewpointC))
+            / Math.exp((17.625 * metarTemperatureC) / (243.04 + metarTemperatureC))
+      );
+    }
+    var metarWindDir       = num(d.wdir, 0);
+    var metarWindSpeedKts  = num(d.wspd, 0);
+    var metarWindSpeedMph  = Math.round(metarWindSpeedKts * 1.15078 * 10) / 10;
+    var metarWindSpeedKmh  = Math.round(metarWindSpeedKts * 1.852 * 10) / 10;
+    var metarWindSpeedMs   = Math.round(metarWindSpeedKts * 0.514444 * 10) / 10;
+
+    var metarVisMilesRaw = (d.visib !== undefined && d.visib !== null) ? String(d.visib) : '';
+    var visibUnlimited   = metarVisMilesRaw !== '' && metarVisMilesRaw.indexOf('+') !== -1;
+    var metarVisMiles    = metarVisMilesRaw !== '' ? parseFloat(metarVisMilesRaw) : '';
+    var metarVisibility  = metarVisMiles !== '' ? Math.round(metarVisMiles * 1609.34) : '';
+    var metarVisStrUs = '', metarVisStrInt = '', metarVisStrNm = '';
+    if (metarVisMilesRaw !== ''){
+      metarVisStrUs  = visibUnlimited ? ('> ' + Math.trunc(metarVisMiles) + ' ' + T('miles')) : (metarVisMilesRaw + ' ' + T('miles'));
+      metarVisStrInt = visibUnlimited ? '> 9,999 m' : (metarVisibility.toLocaleString('en-GB') + ' m');
+      var metarVisNm = (metarVisMiles * 0.868976).toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      metarVisStrNm  = (visibUnlimited ? '> ' : '') + metarVisNm + ' NM';
+    }
+
+    var metarPressureMb = (typeof d.altim === 'number') ? d.altim : '';
+    var metarPressureHg = metarPressureMb !== '' ? Math.round(metarPressureMb * 0.02953 * 100) / 100 : '';
+    var metarClouds = d.cover || '';
+
+    var isDay = (loop.observations && loop.observations.isDay === 1);
+    if (loopResult.status !== 'fulfilled' || loop.observations === undefined || loop.observations.isDay === undefined){
+      var sun = getSunTimes(new Date(), stationLat, stationLon);
+      if (sun) {
+        var now = new Date();
+        isDay = (now >= sun.sunrise && now < sun.sunset);
+      } else {
+        isDay = true;
+      }
+    }
+    var cond = CONDITIONS[metarClouds];
+    var skyIcon, skyDesc;
+    if (cond) {
+      skyIcon = isDay ? cond[0] : cond[1];
+      skyDesc = T(cond[2]);
+    } else {
+      skyIcon = 'not-available.svg';
+      skyDesc = T('Data Offline');
+    }
+
+    var metdist1, metdist2, metunit1, metunit2;
+    if (distancePrimary === 'nm') {
+      metdist1 = (airport1dist * 0.539957).toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      metdist2 = airport1dist.toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      metunit1 = 'NM'; metunit2 = 'km';
+    } else if (distancePrimary === 'km') {
+      metdist1 = airport1dist.toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      metdist2 = (airport1dist / 1.609).toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      metunit1 = 'km'; metunit2 = 'mi';
+    } else {
+      metdist1 = (airport1dist / 1.609).toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      metdist2 = airport1dist.toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      metunit1 = 'mi'; metunit2 = 'km';
+    }
+
+    document.getElementById('skyIcon').src = 'brass/live/' + skyIcon;
+    document.getElementById('skyDesc').textContent = skyDesc;
+
+    var pressureLine = ['mbar', 'hPa', 'kPa'].indexOf(pressureUnit) !== -1
+      ? (metarPressureMb + ' ' + pressureUnit + ' \u2013 ' + metarPressureHg + ' inHg')
+      : (metarPressureHg + ' inHg \u2013 ' + metarPressureMb + ' mbar');
+    document.getElementById('pressureLine').textContent = pressureLine;
+    document.getElementById('visibilityLine').textContent = visibilityMode === 'us' ? metarVisStrUs : (visibilityMode === 'nm' ? metarVisStrNm : metarVisStrInt);
+
+    document.getElementById('stationIdText').textContent = metarStationId || '\u2014';
+    var locHtml = (metarStationName || '\u2014') + ' &mdash; <span class="metar-accent">' + metdist1 + '</span> ' + metunit1 +
+      ' (' + metdist2 + ' ' + metunit2 + ')';
+    document.getElementById('locationLine').innerHTML = locHtml;
+    document.getElementById('rawMetarLine').textContent = metarRaw || '\u2014';
+    if (metarTime) {
+      var td = new Date(metarTime);
+      if (!isNaN(td.getTime())) {
+        document.getElementById('reportTimeLine').textContent = reportTimeText(td);
+      }
+    }
+
+    loadScript('js/d3.7.9.0.min.js').then(function(){
+      return loadScript('aneroidDial.js?v=1.1.0');
+    }).then(function(){
+      return loadScript('brassInstruments.js?v=1.5.1');
+    }).then(function(){
+      renderInstruments();
+      window.addEventListener('themechange', renderInstruments);
+      reportSizeSoon();
+    }).catch(function(e){
+      console.warn('modalMetar: instruments failed to load —', e.message);
+      reportSizeSoon();
+    });
+
+    function reportSize(){
+      var pageEl = document.querySelector('.metar-page');
+      var w = pageEl ? Math.ceil(pageEl.getBoundingClientRect().width) : Math.ceil(document.body.scrollWidth);
+      var h = Math.ceil(document.body.scrollHeight);
+      window.parent.postMessage({ type: 'chartModalContentHeight', height: h, width: w }, '*');
+    }
+
+    function reportSizeSoon(){
+      reportSize();
+      setTimeout(reportSize, 200);
+      setTimeout(reportSize, 800);
+    }
+    if (window.ResizeObserver) {
+      new ResizeObserver(function(){ reportSize(); }).observe(document.body);
+    } else {
+      window.addEventListener('resize', reportSize);
+    }
+
+    // ---- The instruments (brassInstruments.js) ----
+    function el(id){ return document.getElementById(id); }
+    function renderInstruments(){
+      var B = window.DivumWXBrass, F = units.temp === 'F';
+      var showTemp = metarTemperatureC !== '', showHum = metarHumidity !== '';
+      el('metarThermometer').style.display = showTemp ? '' : 'none';
+      if (showTemp){
+        B.thermometer(el('metarThermometer'), { c: metarTemperatureC, unit: F ? 'F' : 'C' });
+        el('metarThermometer').setAttribute('viewBox', '32 0 125 175');
+        el('metarThermometer').setAttribute('aria-label', T('Temperature') + ' ' + (F ? metarTemperatureF + '\u00B0F' : metarTemperatureC + '\u00B0C'));
+      }
+      el('metarHygrometer').style.display = showHum ? '' : 'none';
+      if (showHum){
+        B.dial(el('metarHygrometer'), { min: 0, max: 100, major: 10, minor: 2, value: metarHumidity, text: metarHumidity + '%', unit: '% RH',
+          bands: [[0, 30, '#ff6347'], [30, 70, '#2e8b57'], [70, 100, '#007fff']] });
+        el('metarHygrometer').setAttribute('aria-label', T('Humidity') + ' ' + metarHumidity + '%');
+      }
+      el('dewpointLine').textContent = metarDewpointC === '' ? '\u2014' : (F ? metarDewpointF + ' \u00B0F' : metarDewpointC + ' \u00B0C');
+
+      var kind = WIND_UNIT_TO_LEGACY[units.wind] || 'km/h';
+      var speed = { 'mph': metarWindSpeedMph, 'km/h': metarWindSpeedKmh, 'kts': metarWindSpeedKts, 'm/s': metarWindSpeedMs }[kind];
+      // the scale's full range steps up in a gale
+      var scale = { 'mph': [[40, 5, 1], [80, 10, 2], [160, 20, 4]], 'km/h': [[60, 10, 2], [120, 20, 4], [240, 40, 8]],
+        'kts': [[40, 5, 1], [80, 10, 2], [160, 20, 4]], 'm/s': [[20, 2, .5], [40, 5, 1], [80, 10, 2]] }[kind];
+      var r = scale.filter(function(x){ return speed <= x[0] * .95; })[0] || scale[2];
+      B.dial(el('metarWindDial'), { min: 0, max: r[0], major: r[1], minor: r[2], value: speed, text: String(Math.round(speed)), unit: kind, bands: windBandsByLegacyUnit[kind] });
+      el('metarWindDial').setAttribute('aria-label', T('Wind Speed') + ' ' + Math.round(speed) + ' ' + kind);
+
+      // no direction in a calm or a variable wind (VRB)
+      var known = typeof d.wdir === 'number' && metarWindSpeedKts > 0;
+      var name = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(metarWindDir / 22.5) % 16];
+      var label = known ? T(name) + ' ' + metarWindDir + '\u00B0' : metarWindSpeedKts > 0 ? 'VRB' : T('Calm');
+      B.compass(el('metarCompass'), { deg: known ? metarWindDir : null, text: label });
+      el('metarCompass').setAttribute('aria-label', T('Wind Direction') + ' ' + label);
+    }
+  });
+})();
+</script>
+
+<script>
+(function applySeasonFromParent(){
+  function apply(){
+    try {
+      var b = window.parent && window.parent.document && window.parent.document.body;
+      var m = b && /season-(winter|spring|summer|autumn)/.exec(b.className);
+      if (m) document.documentElement.setAttribute('data-season', m[1]);
+      else document.documentElement.removeAttribute('data-season');
+    } catch (e) {}
+  }
+  apply();
+  try {
+    var pb = window.parent && window.parent.document && window.parent.document.body;
+    if (pb) new MutationObserver(apply).observe(pb, { attributes: true, attributeFilter: ['class'] });
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
