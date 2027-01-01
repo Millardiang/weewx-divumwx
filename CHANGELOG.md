@@ -1,4 +1,69 @@
-## Unreleased
+## 4.1.0 — 1 January 2027
+
+The rest of the Brass and Enamel dashboard: the cards that were still in
+the 3.x style are brass instruments now, each the size of the round dials
+where it is one (167px across, like the Sun & Moon). Movement is still only
+live: flashes, pulses and flowing pipes, all turned off by Reduce Motion.
+Classic keeps its own cards. brassInstruments.js 1.5.0, cardsBundleNew.js
+2.8.0; one new phrase ("Ideal") in every language file.
+
+- Earth Daylight: the globe, with its day and night and the sun and moon,
+  sits in a brass meridian ring and horizon ring on a turned stand, like a
+  library globe, seen from a little above.
+- Analemma: the figure of eight engraved on an enamel plate in a screwed
+  brass frame, with today's place marked by a brass sun.
+- Moon Phase: the same detailed moon, in its real phase and tilt, seen
+  through the arched window of a clock's moon-phase dial, with its name and
+  illumination engraved below.
+- Lightning: a range dial that works on distance alone, as these sensors
+  report it: 0-40 km (25 mi, 20 NM) with close, near and distant bands, the
+  last strike on the needle and in the window, the day's count below, and
+  the strikes of the last hour along the scale, older ones fainter (the
+  browser remembers the strikes it has seen arrive). A new strike lights
+  the face with a soft flash and sends a ring out from the centre.
+- Boltek Lightning: a storm compass: the last two hours' strikes plotted by
+  bearing and distance on range rings that widen to fit the storm, older
+  ones fainter, a steel needle on the last strike's bearing, and the same
+  soft flash for a new strike.
+- The flash fires at most once a second however fast strikes arrive, and
+  lights the dial only, not the card or the page.
+- Pollen: three glass specimen vials with brass caps in a brass rack, each
+  filled to its pollen's risk in the risk's colour, the plant engraved on
+  the glass. The three traced plant drawings are gone (36 KB less).
+- Greenhouse Gas: a bank of glass manometer tubes between brass bars, one
+  per gas, filled against a red line at half height: the WHO 2021 guideline
+  for NO2, SO2, CO and ozone, and a reference level for aerosol optical
+  depth (0.5) and ammonia (100 ug/m3).
+- Air Quality: a particle dial for PM2.5 (or the first pollutant the station
+  has), with the index's bands (DAQI, EAQI or EPA) in their colours under
+  the scale and the overall rating engraved on the face. The readings stay
+  on the right.
+- Vapour Pressure Deficit: a growing-zone dial, 0-2.5 kPa, with low, ideal,
+  high and very high as enamel bands and the zone named on the face.
+- Evapotranspiration: a Piche evaporimeter seen at eye level: the tube hangs
+  from a brass wall bracket with its water resting on the paper disc, and a
+  brass pointer reads the last 24 hours' ET off the etched scale (8 mm or
+  0.3 in). The current rate moves to the readings on the right.
+- Solar Energy: a brass wattmeter for the panels' output, 0 to the array's
+  rating, with the battery as a brass-cased accumulator below it filled to
+  its charge. The panel picture and its weather icon are gone.
+- Solar Energy Flow: brass gauge housings joined by brass pipes, where the
+  boxes were: PV into the inverter, the grid above, the battery below, and
+  the Essential and Non-Essential circuits on the right. The Non-Essential
+  gauge and its pipe appear only when the inverter reports both circuits
+  (an EV charger, say); otherwise there is one Total Load gauge. Gold dashes
+  run along each pipe the way the power moves, faster for more power.
+- Soil: the probe in turned brass with copper electrodes, its head a brass
+  case with an enamel window whose lamp shows the moisture band's colour,
+  and the moisture gauge a glass tube with brass caps.
+- Earthquake card: a brass seismometer in place of the pulsing rings:
+  magnitude 0-10 on the scale with the card's category colours beneath it,
+  rings pulsing out from the centre in the quake's colour (the live part),
+  the reading in a window with the category below, and a steel needle that
+  swings to each new quake (straight there with Reduce Motion). The figures
+  beside it are unchanged.
+- The round dials' needles swing to each new reading, with a small
+  overshoot, instead of jumping.
 
 - Soil card: the WH52's soil temperature shows with weewx-ecowittGateway, which
   names it soilmTemp<n> (beside soilMoist<n> and soilEC<n>); the card only

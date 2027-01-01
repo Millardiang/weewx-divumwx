@@ -1,8 +1,11 @@
 <img width="725" height="200" alt="divumwxLogo2" src="https://github.com/user-attachments/assets/fa15080e-df4d-4666-a72d-5737383c1fb6" />
 
-# Welcome to the DivumWX skin for WeeWX Version 4.0.2
+# Welcome to the DivumWX skin for WeeWX Version 4.1.0
 Copyright :copyright: 2026 Ian Millard and Sean Balfour, [GNU GENERAL PUBLIC LICENSE Version 3](LICENSE)
  
+# What's new in 4.1.0
+The rest of the dashboard in Brass and Enamel: Earth Daylight as a library globe, the Analemma on an engraved plate, the Moon through a clock's moon-phase window, a lightning range dial and a Boltek storm compass (each with a soft flash for a new strike), pollen vials, a greenhouse-gas manometer bank, particle and VPD dials, a Piche evaporimeter, a solar wattmeter, brass pipework for the power flow, a brass soil probe and an Earthquake seismometer. Also the soil temperature from weewx-ecowittGateway, brass batteries, and the years of climate data on the title line. See the [CHANGELOG](CHANGELOG.md).
+
 # What's new in 4.0.2
 The METAR window now follows the dashboard's language, the Analemma window no longer cuts off its bottom lines, the DivumWX logo sits in front of the station name (just its round emblem on narrow screens), the footer logo links to GitHub, and the WeeWX logo in the footer is redrawn to the real logo's proportions. See the [CHANGELOG](CHANGELOG.md).
 

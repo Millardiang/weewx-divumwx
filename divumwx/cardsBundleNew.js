@@ -1,6 +1,13 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 2.6.1
+# cardsBundleNew.js version 2.8.0
+#  2.8.0: the rest of the cards in Brass and Enamel (4.1.0): Earth Daylight
+#         (1.2.0), Analemma (cardGeocentric 2.1.0), Moon Phase (1.2.0),
+#         Lightning (1.3.0), Boltek Lightning (1.3.0), Pollen (1.3.0),
+#         Greenhouse Gas (1.4.0), Air Quality (1.6.0), VPD (1.4.0),
+#         Evapotranspiration (1.5.0), Solar Energy (1.2.0), Solar Energy Flow
+#         (1.2.0) and Soil (1.5.0), drawn by brassInstruments.js 1.5.0.
+#  2.7.0: Earthquake card: a brass seismometer dial (cardEarthquake.js 2.0.0).
 #  2.6.1: Soil card: a WH52's temperature as weewx-ecowittGateway names it
 #         (soilmTemp<n>) is found, not only WeeWX's soilTemp<n>.
 #  2.6.0: battery card: brass battery outlines and positive terminals.
@@ -6203,7 +6210,9 @@ try {
 try {
 /*
 ##############################################################################################
-# cardEarthDaylight.js version 1.1.0
+# cardEarthDaylight.js version 1.2.0
+#  1.2.0: Brass and Enamel: the globe in a brass meridian ring and horizon ring
+#         on a turned stand, like a library globe (DivumWXBrass.armillary).
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -6451,7 +6460,8 @@ try {
   cardLink.style.display = 'block';
   mount.appendChild(cardLink);
 
-  var W = 180, H = 175, cx = 90, cy = 87, R = 65;
+  // the globe a little smaller than before, to leave room for its stand
+  var W = 180, H = 175, cx = 90, cy = 72, R = 50;
 
   var SUN_SCALE_RATIO = 61 / 50, MOON_SCALE_RATIO = 53.5 / 50;
 
@@ -6489,6 +6499,10 @@ try {
     svg.remove();
     svg = svgSel.append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%');
     var defs = svg.append('defs');
+    // the brass: rings and stand behind the globe, the front of the rings over it
+    var brass = window.DivumWXBrass && DivumWXBrass.partsFor ? DivumWXBrass.partsFor(svg.node()) : null;
+    var arm = brass ? DivumWXBrass.armillary(brass, cx, cy, R) : null;
+    if (arm) svg.append('g').html(arm.back);
 
     var eclipticDeg = v.eclipticAngle;
 
@@ -6576,6 +6590,8 @@ try {
       svg.append('circle').attr('cx', stationXY[0]).attr('cy', stationXY[1]).attr('r', 1.8).style('fill', '#ff4444');
     }
 
+    if (arm) svg.append('g').html(arm.front);
+
     var sphereSilhouetteD = path({ type: 'Sphere' });
     function addMaskedCircle(id, xy, r, fillUrl, hideOverlap){
       if (hideOverlap){
@@ -6614,8 +6630,8 @@ try {
   }
 
   var lastData = null, stationLat = 51.94, stationLon = -0.987;
-  window.addEventListener('i18nready', function(){
-    if (lastData) renderCard(lastData, stationLat, stationLon);
+  ['i18nready', 'themechange'].forEach(function(ev){
+    window.addEventListener(ev, function(){ if (lastData) renderCard(lastData, stationLat, stationLon); });
   });
   function refresh(){
     Promise.allSettled([
@@ -7087,7 +7103,9 @@ try {
 try {
 /*
 ##############################################################################################
-# cardGeocentric.js version 2.0.0
+# cardGeocentric.js version 2.1.0
+#  2.1.0: Brass and Enamel: the analemma engraved on an enamel plate in a
+#         screwed brass frame, today's place marked with a brass sun.
 #  2.0.0: the Analemma card. The left of the card is the Skyfield page's
 #         analemma: the sun's bearing and altitude at local standard noon,
 #         week by week (sky.json's year.analemma, or worked out here until
@@ -7271,7 +7289,7 @@ try {
     var pts = src.analemma.map(function(p){ return [p[0], p[1], b(p[2])]; });
     var today = src.today ? [src.today[0], src.today[1], b(src.today[2])] : null;
     var all = pts.concat(today ? [today] : []);
-    var L = 24, R = 6, Tp = 8, B = 22;
+    var L = 31, R = 14, Tp = 17, B = 29;      // inside the brass frame
     var az0 = d3.min(all, function(p){ return p[2]; }) - 3, az1 = d3.max(all, function(p){ return p[2]; }) + 3;
     var al0 = Math.floor((d3.min(all, function(p){ return p[1]; }) - 3) / 10) * 10, al1 = Math.ceil((d3.max(all, function(p){ return p[1]; }) + 3) / 10) * 10;
     var x = d3.scaleLinear().domain([az0, az1]).range([L, W - R]);
@@ -7280,7 +7298,12 @@ try {
     var svg = d3.select(leftPane).selectAll('svg').data([0]).join('svg')
       .attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%').attr('role', 'img');
     svg.selectAll('*').remove();
-    var faint = 'var(--bs-secondary-color)', line = 'var(--bs-border-color)';
+    // the plate: enamel in a screwed brass frame, the lines and lettering engraved
+    var k = DivumWXBrass.partsFor(svg.node());
+    svg.append('g').html(DivumWXBrass.plate(k, 1, 1, W - 2, H - 2));
+    svg.style('font-family', "'Cormorant Garamond', Georgia, 'Times New Roman', serif").style('font-weight', '600');
+    var hexA = function(h, a){ var n = parseInt(h.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; };
+    var ink = k.p.ink, faint = k.p.inkSoft, line = hexA(k.p.inkSoft, .4);
     var stepA = al1 - al0 > 60 ? 20 : 10;
     for (var a = al0; a <= al1; a += stepA){
       svg.append('line').attr('x1', L).attr('x2', W - R).attr('y1', y(a)).attr('y2', y(a)).style('stroke', line).style('stroke-width', .5);
@@ -7291,12 +7314,12 @@ try {
       svg.append('line').attr('x1', x(z)).attr('x2', x(z)).attr('y1', Tp).attr('y2', H - B).style('stroke', line).style('stroke-width', .5);
       svg.append('text').attr('x', x(z)).attr('y', H - B + 8).style('text-anchor', 'middle').style('font-size', '6px').style('fill', faint).text(((z % 360) + 360) % 360 + '\u00B0');
     }
-    svg.append('text').attr('x', (L + W - R) / 2).attr('y', H - 3).style('text-anchor', 'middle').style('font-size', '6px').style('fill', faint).text(T('bearing at noon'));
+    svg.append('text').attr('x', (L + W - R) / 2).attr('y', H - 10).style('text-anchor', 'middle').style('font-size', '6px').style('fill', faint).text(T('bearing at noon'));
 
     svg.append('path').attr('d', d3.line().curve(d3.curveCatmullRomClosed).x(function(p){ return x(p[2]); }).y(function(p){ return y(p[1]); })(pts.slice(0, 52)))
       .style('fill', 'none').style('stroke', ink).style('stroke-width', 1.2).style('stroke-linejoin', 'round');
     pts.slice(0, 52).forEach(function(p){
-      svg.append('circle').attr('cx', x(p[2])).attr('cy', y(p[1])).attr('r', 1.3).style('fill', 'var(--bs-body-bg)').style('stroke', ink).style('stroke-width', .8);
+      svg.append('circle').attr('cx', x(p[2])).attr('cy', y(p[1])).attr('r', 1.3).style('fill', k.p.face0).style('stroke', ink).style('stroke-width', .8);
     });
     // month names beside their first week, outwards from the middle
     var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -7308,8 +7331,7 @@ try {
         .style('text-anchor', Math.abs(dx) < 4 ? 'middle' : dx > 0 ? 'start' : 'end').style('font-size', '6px').style('fill', faint).text(T(MONTHS[m]));
     });
     if (today){
-      svg.append('circle').attr('cx', x(today[2])).attr('cy', y(today[1])).attr('r', 3.6)
-        .style('fill', 'var(--bw-accent)').style('stroke', 'var(--bs-body-bg)').style('stroke-width', 1.2);
+      svg.append('g').html(k.sunRose(x(today[2]), y(today[1]), 8));
       svg.attr('aria-label', T('Analemma') + ': ' + today[1].toFixed(1) + '\u00B0, ' + today[2].toFixed(1) + '\u00B0');
     }
   }
@@ -7391,7 +7413,10 @@ try {
 try {
 /*
 ##############################################################################################
-# cardMoonPhase.js version 1.1.2
+# cardMoonPhase.js version 1.2.0
+#  1.2.0: Brass and Enamel: the moon seen through the arched window of a
+#         clock's moon-phase dial (DivumWXBrass.moonDial), the same detailed
+#         moon in its real phase and tilt, its name engraved below.
 #  1.1.2: the moon's unlit part in the background's colour, as it looks in the sky.
 #  1.1.1: the moon disc shared as window.DivumWXMoon.draw (used by the Evapotranspiration card).
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
@@ -7806,20 +7831,13 @@ try {
   var W = 180, H = 175, cx = 90, cy = 76, R = 56;
 
   function renderCard(v){
-    var svgSel = d3.select(leftPane);
-    var svg = svgSel.select('svg');
-    svg.remove();
-    svg = svgSel.append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%');
-
-    window.DivumWXMoon.draw(svg, cx, cy, R, v.phasex, v.tiltDeg);
-
-    svg.append('foreignObject')
-      .attr('x', cx - 88).attr('y', cy + R + 10).attr('width', 176).attr('height', 30)
-      .append('xhtml:div')
-      .style('font-family', '"IBM Plex Mono", ui-monospace, monospace').style('font-size', '11px')
-      .style('color', 'var(--bw-accent)').style('text-align', 'center').style('line-height', '1.25')
-      .style('white-space', 'normal').style('overflow-wrap', 'normal').style('word-break', 'normal')
-      .text(DivumWXI18N.t(v.phaseName));
+    // the moon-phase dial, the size of the other round instruments
+    d3.select(leftPane).selectAll('svg').remove();
+    var dialEl = d3.select(leftPane).append('svg').attr('class', 'brass').attr('width', '169.3').attr('height', '169.3')
+      .attr('role', 'img').style('display', 'block').node();
+    dialEl.setAttribute('aria-label', DivumWXI18N.t(v.phaseName) + ', ' + Math.round(v.luminancePct) + ' %');
+    DivumWXBrass.moonDial(dialEl, { name: DivumWXI18N.t(v.phaseName), lit: v.luminancePct,
+      draw: function(g, x, y, r){ window.DivumWXMoon.draw(g, x, y, r, v.phasex, v.tiltDeg); } });
 
     // ---- Right pane: 7 readouts as label/value chip rows ----
     riseText.textContent = v.moonRise;
@@ -7840,8 +7858,8 @@ try {
   }
 
   var lastData = null;
-  window.addEventListener('i18nready', function(){
-    if (lastData) renderCard(lastData);
+  ['i18nready', 'themechange'].forEach(function(ev){
+    window.addEventListener(ev, function(){ if (lastData) renderCard(lastData); });
   });
   function refresh(){
     fetch(ASTRO_JSON_URL + ((ASTRO_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
@@ -7882,7 +7900,12 @@ try {
 try {
 /*
 ##############################################################################################
-# cardLightning.js version 1.2.0
+# cardLightning.js version 1.3.0
+#  1.3.0: Brass and Enamel: a range dial, distance only, as the sensor
+#         reports it (DivumWXBrass.rangeDial): the last strike's distance on the
+#         needle and in the window, the strikes of the last hour along the scale
+#         (older ones fainter, remembered in the browser), and a soft flash with
+#         a ring from the centre when a new strike arrives.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -8098,52 +8121,36 @@ try {
   cardLink.style.display = 'block';
   mount.appendChild(cardLink);
 
-  var W = 180, H = 175;
-
-  function midpointPath(startX, startY, endX, endY, displace){
-    if (displace < 2) return [[startX, startY], [endX, endY]];
-    var midX = (startX + endX) / 2 + (Math.random() - 0.5) * displace;
-    var midY = (startY + endY) / 2 + (Math.random() - 0.5) * displace;
-    return midpointPath(startX, startY, midX, midY, displace / 2)
-      .concat(midpointPath(midX, midY, endX, endY, displace / 2));
+  // ---- the brass range dial ----
+  leftPane.style.display = 'flex'; leftPane.style.alignItems = 'center'; leftPane.style.justifyContent = 'center';
+  var dialEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  dialEl.setAttribute('class', 'brass');
+  dialEl.setAttribute('width', '169.3'); dialEl.setAttribute('height', '169.3');
+  dialEl.setAttribute('role', 'img');
+  dialEl.style.display = 'block';
+  leftPane.appendChild(dialEl);
+  // The sensor gives only the last strike, so the strikes of the last hour
+  // are the ones this browser has seen arrive.
+  var LOG_KEY = 'divumwxLightningLog', LOG_MS = 3600 * 1000;
+  var strikeLog = [];
+  try { strikeLog = JSON.parse(localStorage.getItem(LOG_KEY) || '[]') || []; } catch (e) {}
+  var prevTime = null, prevDay = null, shownKm = null;
+  function noteStrike(v){
+    var fresh = prevTime !== null && (v.lastTime !== prevTime || v.dayStrikes > prevDay);
+    if (v.lastTime && v.lastDistance >= 0 && !strikeLog.some(function(s){ return s.t === v.lastTime; })) strikeLog.push({ t: v.lastTime, km: v.lastDistance });
+    var now = Date.now();
+    strikeLog = strikeLog.filter(function(s){ return now - s.t < LOG_MS; }).slice(-12);
+    try { localStorage.setItem(LOG_KEY, JSON.stringify(strikeLog)); } catch (e) {}
+    prevTime = v.lastTime; prevDay = v.dayStrikes;
+    v.fresh = fresh;
   }
-
-  function drawBranch(svg, lineGen, startX, startY, width){
-    var branchEndX = startX + (Math.random() - 0.5) * 36;
-    var branchEndY = startY + Math.random() * 24;
-    var points = midpointPath(startX, startY, branchEndX, branchEndY, 9);
-    svg.append('path').datum(points).attr('d', lineGen)
-      .attr('fill', 'none').attr('stroke', '#6ca6cd').attr('stroke-width', width)
-      .style('opacity', 0.8);
+  // the scale in the dashboard's distance unit: 40 km, 25 mi or 20 NM
+  function scale(){
+    var u = distUnitNow;
+    return u === 'mi' ? { f: 0.621371, max: 25, major: 5, minor: 1, unit: 'mi' }
+      : u === 'nm' ? { f: 0.539957, max: 20, major: 5, minor: 1, unit: 'NM' }
+      : { f: 1, max: 40, major: 10, minor: 2, unit: 'km' };
   }
-
-  function drawStrike(svg, trunkX, trunkTopY, trunkBottomY){
-    var lineGen = d3.line().x(function(d){ return d[0]; }).y(function(d){ return d[1]; });
-    var points = midpointPath(trunkX, trunkTopY, trunkX, trunkBottomY, 18);
-
-    svg.append('path').datum(points).attr('d', lineGen)
-      .attr('fill', 'none').attr('stroke', 'var(--bs-body-color)').attr('stroke-width', 1)
-      .style('filter', 'drop-shadow(0 0 3px #6ca6cd)');
-
-    points.forEach(function(pt, i){
-      if (Math.random() < 0.55 && i > 3 && i < points.length - 3){
-        drawBranch(svg, lineGen, pt[0], pt[1], 0.8);
-      }
-    });
-  }
-
-  function drawGroundGlow(svg, gx, gy){
-    var rings = [
-      { rx: 34, ry: 10, color: '#3b9cac', opacity: 0.35 },
-      { rx: 24, ry: 7,  color: '#2e8b57', opacity: 0.55 },
-      { rx: 13, ry: 4,  color: '#6ca6cd', opacity: 0.85 }
-    ];
-    rings.forEach(function(r){
-      svg.append('ellipse').attr('cx', gx).attr('cy', gy).attr('rx', r.rx).attr('ry', r.ry)
-        .style('fill', 'none').style('stroke', r.color).style('stroke-width', 2).style('opacity', r.opacity);
-    });
-  }
-
 
   // ---- Distance units: data arrives in km; show it in the dashboard's unit ----
   function distUnit(){
@@ -8161,19 +8168,19 @@ try {
   }
 
   function renderCard(v){
-    var svgSel = d3.select(leftPane);
-    var svg = svgSel.select('svg');
-    svg.remove();
-    svg = svgSel.append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%');
-
-    // Conductor 45 tall (2.5x the original 18); the flash is 27 shorter to match,
-    // so the ground point stays at 148.
-    var rodH = 45;
-    var trunkX = 90, trunkTopY = 20, trunkBottomY = 148 - rodH;
-    svg.append('line').attr('x1', trunkX).attr('x2', trunkX).attr('y1', trunkBottomY).attr('y2', trunkBottomY + rodH)
-      .style('stroke', '#2e8b57').style('stroke-width', 3).style('stroke-linecap', 'round');
-    drawGroundGlow(svg, trunkX, trunkBottomY + rodH);
-    drawStrike(svg, trunkX, trunkTopY, trunkBottomY);
+    var sc = scale(), today = v.dayStrikes > 0, now = Date.now();
+    var dial = window.DivumWXBrass && DivumWXBrass.rangeDial ? DivumWXBrass.rangeDial(dialEl, {
+      max: sc.max, major: sc.major, minor: sc.minor, unit: sc.unit,
+      bands: [[0, 10 * sc.f, '#D9645E'], [10 * sc.f, 20 * sc.f, '#E0955A'], [20 * sc.f, sc.max, '#5F8FD9']],
+      strikes: strikeLog.map(function(s){ return { v: s.km * sc.f, age: (now - s.t) / LOG_MS }; }),
+      value: today ? v.lastDistance * sc.f : null,
+      text: today ? (v.lastDistance * sc.f).toFixed(v.lastDistance * sc.f < 10 ? 1 : 0) + ' ' + sc.unit : '\u2014',
+      sub: v.dayStrikes.toLocaleString() + ' ' + DivumWXI18N.t('Today'),
+      from: shownKm === null ? null : shownKm * sc.f
+    }) : null;
+    shownKm = today ? v.lastDistance : null;
+    dialEl.setAttribute('aria-label', DivumWXI18N.t('Last Distance') + ' ' + (today ? fmtDistKm(v.lastDistance) : '\u2014') + ', ' + v.dayStrikes + ' ' + DivumWXI18N.t('Today'));
+    if (dial && v.fresh) { dial.flash(); v.fresh = false; }
 
     // ---- Right pane: 7 readouts as label/value chip rows ----
     currentText.textContent = v.currentStrikes.toLocaleString();
@@ -8196,8 +8203,8 @@ try {
   }
 
   var lastData = null;
-  window.addEventListener('i18nready', function(){
-    if (lastData) renderCard(lastData);
+  ['i18nready', 'themechange'].forEach(function(ev){
+    window.addEventListener(ev, function(){ if (lastData) renderCard(lastData); });
   });
   window.addEventListener('unitsystemchange', function(e){
     var cfg = e.detail && e.detail.config;
@@ -8221,8 +8228,10 @@ try {
           alltimeStrikes: num(l.alltime_strike_count, 0),
           lastDetected: dateLabelFor(num(l.last_time, 0)),
           lastDistance: num(l.last_distance, 0),
+          lastTime: num(l.last_time, 0),
           year: stationNow().getUTCFullYear()
         };
+        noteStrike(lastData);
         renderCard(lastData);
         setStatus(true);
       }).catch(function(e){
@@ -8240,7 +8249,11 @@ try {
 try {
 /*
 ##############################################################################################
-# cardBoltekLightning.js version 1.2.0
+# cardBoltekLightning.js version 1.3.0
+#  1.3.0: Brass and Enamel: a storm compass (DivumWXBrass.stormCompass): the
+#         strikes of the last two hours plotted by bearing and distance on range
+#         rings, older ones fainter, a steel needle on the last strike's bearing,
+#         and a soft flash when a new strike arrives.
 #  Copyright (C) 2026 Ian Millard, Mike Isaac
 #  GPLv3
 ##############################################################################################
@@ -8474,52 +8487,28 @@ try {
   cardLink.style.display = 'block';
   mount.appendChild(cardLink);
 
-  var W = 180, H = 175;
-
-  function midpointPath(startX, startY, endX, endY, displace){
-    if (displace < 2) return [[startX, startY], [endX, endY]];
-    var midX = (startX + endX) / 2 + (Math.random() - 0.5) * displace;
-    var midY = (startY + endY) / 2 + (Math.random() - 0.5) * displace;
-    return midpointPath(startX, startY, midX, midY, displace / 2)
-      .concat(midpointPath(midX, midY, endX, endY, displace / 2));
+  // ---- the brass storm compass ----
+  leftPane.style.display = 'flex'; leftPane.style.alignItems = 'center'; leftPane.style.justifyContent = 'center';
+  var dialEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  dialEl.setAttribute('class', 'brass');
+  dialEl.setAttribute('width', '169.3'); dialEl.setAttribute('height', '169.3');
+  dialEl.setAttribute('role', 'img');
+  dialEl.style.display = 'block';
+  leftPane.appendChild(dialEl);
+  var MAP_S = 2 * 3600, prevNewest = null, shownBearing = null;
+  // a new strike: the newest in recent_strikes wasn't there at the last poll
+  function noteStrike(v){
+    var newest = v.strikes.reduce(function(m, st){ return st.t > m ? st.t : m; }, 0);
+    v.fresh = prevNewest !== null && newest > prevNewest;
+    prevNewest = newest;
   }
-
-  function drawBranch(svg, lineGen, startX, startY, width){
-    var branchEndX = startX + (Math.random() - 0.5) * 36;
-    var branchEndY = startY + Math.random() * 24;
-    var points = midpointPath(startX, startY, branchEndX, branchEndY, 9);
-    svg.append('path').datum(points).attr('d', lineGen)
-      .attr('fill', 'none').attr('stroke', '#6ca6cd').attr('stroke-width', width)
-      .style('opacity', 0.8);
+  // the outer ring: the next round distance past the furthest strike shown
+  function outerKm(v){
+    var far = v.strikes.reduce(function(m, st){ return st.km > m ? st.km : m; }, v.lastDistance || 0);
+    var steps = [25, 50, 75, 100, 150, 200, 300, 500, 1000];
+    for (var i = 0; i < steps.length; i++) if (far <= steps[i]) return steps[i];
+    return steps[steps.length - 1];
   }
-
-  function drawStrike(svg, trunkX, trunkTopY, trunkBottomY){
-    var lineGen = d3.line().x(function(d){ return d[0]; }).y(function(d){ return d[1]; });
-    var points = midpointPath(trunkX, trunkTopY, trunkX, trunkBottomY, 18);
-
-    svg.append('path').datum(points).attr('d', lineGen)
-      .attr('fill', 'none').attr('stroke', 'var(--bs-body-color)').attr('stroke-width', 1)
-      .style('filter', 'drop-shadow(0 0 3px #6ca6cd)');
-
-    points.forEach(function(pt, i){
-      if (Math.random() < 0.55 && i > 3 && i < points.length - 3){
-        drawBranch(svg, lineGen, pt[0], pt[1], 0.8);
-      }
-    });
-  }
-
-  function drawGroundGlow(svg, gx, gy){
-    var rings = [
-      { rx: 34, ry: 10, color: '#3b9cac', opacity: 0.35 },
-      { rx: 24, ry: 7,  color: '#2e8b57', opacity: 0.55 },
-      { rx: 13, ry: 4,  color: '#6ca6cd', opacity: 0.85 }
-    ];
-    rings.forEach(function(r){
-      svg.append('ellipse').attr('cx', gx).attr('cy', gy).attr('rx', r.rx).attr('ry', r.ry)
-        .style('fill', 'none').style('stroke', r.color).style('stroke-width', 2).style('opacity', r.opacity);
-    });
-  }
-
 
   // ---- Distance units: data arrives in km; show it in the dashboard's unit ----
   function distUnit(){
@@ -8537,19 +8526,19 @@ try {
   }
 
   function renderCard(v){
-    var svgSel = d3.select(leftPane);
-    var svg = svgSel.select('svg');
-    svg.remove();
-    svg = svgSel.append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%');
-
-    // Conductor 45 tall (2.5x the original 18); the flash is 27 shorter to match,
-    // so the ground point stays at 148.
-    var rodH = 45;
-    var trunkX = 90, trunkTopY = 20, trunkBottomY = 148 - rodH;
-    svg.append('line').attr('x1', trunkX).attr('x2', trunkX).attr('y1', trunkBottomY).attr('y2', trunkBottomY + rodH)
-      .style('stroke', '#2e8b57').style('stroke-width', 3).style('stroke-linecap', 'round');
-    drawGroundGlow(svg, trunkX, trunkBottomY + rodH);
-    drawStrike(svg, trunkX, trunkTopY, trunkBottomY);
+    var max = outerKm(v), nowS = Date.now() / 1000;
+    var f = distUnitNow === 'mi' ? 0.621371 : distUnitNow === 'nm' ? 0.539957 : 1;
+    var dial = window.DivumWXBrass && DivumWXBrass.stormCompass ? DivumWXBrass.stormCompass(dialEl, {
+      max: max,
+      rings: [.25, .5, .75, 1].map(function(q){ return [max * q, String(Math.round(max * q * f))]; }),
+      strikes: v.strikes.map(function(st){ return { km: st.km, bng: st.bng, age: (nowS - st.t) / MAP_S }; }),
+      deg: typeof v.bearing === 'number' && !isNaN(v.bearing) ? v.bearing : null,
+      from: shownBearing,
+      text: bearingLabel(v.bearing)
+    }) : null;
+    shownBearing = typeof v.bearing === 'number' && !isNaN(v.bearing) ? v.bearing : null;
+    dialEl.setAttribute('aria-label', DivumWXI18N.t('Bearing') + ' ' + bearingLabel(v.bearing) + ', ' + DivumWXI18N.t('Last Distance') + ' ' + (v.lastDistance === null ? '\u2014' : fmtDistKm(v.lastDistance)));
+    if (dial && v.fresh) { dial.flash(); v.fresh = false; }
 
     // ---- Right pane: 8 readouts as label/value chip rows ----
     currentText.textContent = v.current === null ? '\u2014' : v.current.toLocaleString() + ' /min';
@@ -8573,8 +8562,8 @@ try {
   }
 
   var lastData = null;
-  window.addEventListener('i18nready', function(){
-    if (lastData) renderCard(lastData);
+  ['i18nready', 'themechange'].forEach(function(ev){
+    window.addEventListener(ev, function(){ if (lastData) renderCard(lastData); });
   });
   window.addEventListener('unitsystemchange', function(e){
     var cfg = e.detail && e.detail.config;
@@ -8615,8 +8604,13 @@ try {
           lastDetected: dateLabelFor(num(rt.last_strike_time) ? rt.last_strike_time * 1000 : 0),
           lastDistance: num(rt.last_distance_km),
           bearing: num(rt.last_bearing),
+          // [time s, km, bearing, lat, lon, type]: the last two hours' strikes
+          strikes: (Array.isArray(rt.recent_strikes) ? rt.recent_strikes : []).map(function(a){
+            return { t: num(a[0]), km: num(a[1]), bng: num(a[2]) };
+          }).filter(function(st){ return st.t !== null && Date.now() / 1000 - st.t < MAP_S; }),
           year: stationNow().getUTCFullYear()
         };
+        noteStrike(lastData);
         renderCard(lastData);
         // Green only while boltek.json's source is updating; red when it's missing
         // or hasn't changed for a while (see stale_after in [BoltekLightning]).
@@ -8639,7 +8633,11 @@ try {
 try {
 /*
 ##############################################################################################
-# cardPollen.js version 1.2.0
+# cardPollen.js version 1.3.0
+#  1.3.0: Brass and Enamel: three glass specimen vials with brass caps in a
+#         brass rack (DivumWXBrass.vials), each filled to its pollen's risk in
+#         the risk's colour, the plant engraved on the glass. The three traced
+#         plant drawings are gone.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -8687,10 +8685,6 @@ try {
     var last = bands[bands.length - 1];
     return { risk: last[1], color: last[2] };
   }
-
-  var GRASS_ICON_SVG = '<svg width="50" height="450" preserveAspectRatio="xMidYMid" version="1.0" viewBox="0 0 150 337.5" xmlns="http://www.w3.org/2000/svg"><path d="M7061 12738c-31-98-153-512-231-783-313-1092-638-2386-890-3540-51-231-94-427-97-435-7-19 0-38-118 365-281 961-650 2059-1043 3100-153 405-176 464-180 461-2-3 4-172 12-378 31-746 50-1377 66-2238 11-591 13-2362 3-2602l-6-156-99 231c-119 278-391 830-518 1052-215 373-445 705-648 933-36 40-66 71-68 70-1-2 19-84 46-183 142-532 274-1191 365-1825 31-220 95-726 95-754 0-12-47 69-103 179-352 682-713 1213-1157 1700-153 168-254 266-246 240 34-123 186-801 250-1115 251-1242 426-2505 486-3515 6-99 12-204 15-234 2-30 0-50-5-45-4 5-50 81-100 169-673 1168-1562 2195-2475 2860-127 92-277 193-360 241l-50 29 30-40c191-254 284-382 379-523 792-1179 1356-2660 1645-4317 83-474 148-1021 166-1400 3-66 8-157 11-202l6-83h7663l2 191c5 562 136 1105 408 1698 297 648 804 1345 1380 1899 81 78 142 142 135 142s-94-27-194-61c-978-329-1789-826-2511-1541l-141-138 38 332c114 1020 181 2007 196 2892 23 1340-52 2423-233 3378-143 755-371 1428-612 1802-24 37-46 66-48 64-3-2 2-119 10-259 29-509 38-857 38-1479 0-882-26-1514-99-2380-47-573-159-1554-176-1544-4 3-8 20-8 39 0 40-29 298-66 575-104 804-266 1613-465 2335-45 163-166 559-202 660l-14 40-7-60c-3-33-25-226-47-430-101-931-267-2184-393-2965-30-190-32-179-51 420-81 2527-13 4801 210 6930 12 124 22 226 20 228s-8-12-14-30z" fill="var(--grass-color)" stroke="var(--stroke-color)" stroke-width="20" transform="matrix(.01268 0 0 -.02643 -.063 337.5)"/></svg>';
-  var TREE_ICON_SVG = '<svg width="50" height="449.991" viewBox="0 0 52.917 119.06" xmlns="http://www.w3.org/2000/svg"><path d="m24.113 0-.03.748a453 453 0 0 0-.059 2.76l-.028 2.012-.865-1.169c-.998-1.36-1.132-1.415-1.127-.48.002.38.408 1.272.9 1.985.787 1.142.897 1.502.944 3.019.035 1.145-.033 1.657-.197 1.524-.135-.11-.24-.4-.24-.642-.001-.244-.106-.441-.235-.441-.13 0-.235-.535-.235-1.189 0-1.36-.59-2.312-.96-1.552-.118.242-.167.602-.108.805.124.447-.55.155-1.005-.431-.17-.22-.443-.394-.614-.394-.636 0-.53.866.24 2.023.92 1.376.969 1.65.36 1.86-.298.101-.401.34-.322.737.132.66.76.778 1.186.22.319-.417.328-.395.38.758.047.962.004.983-.797.383-.785-.588-.937-.573-.937.125 0 .325.342.94.761 1.37.572.585.635.74.263.613-.324-.11-.544 0-.638.317-.201.688-.363.631-1.924-.7-.766-.653-1.509-1.133-1.65-1.064-.487.245-.177 1.416.507 1.907l.689.49-.63.095c-.345.054-.68.289-.748.518-.131.448.455.887.806.604.117-.095.22-.026.22.153 0 .178.185.331.41.345.298.017.32.068.08.192-.248.128-.2.302.213.709l.549.536-.982.22c-1.008.224-1.24.717-.635 1.371q.336.37.73.077c.444-.324 1.276-.142 1.276.278 0 .149.21.278.468.278s.469-.138.469-.307.237-.303.527-.297l.527.01-.578.623c-.45.49-.506.68-.256.881.352.285.959.077 1.259-.43.107-.185.138.046.058.517-.117.702-.063.843.33.843.26 0 .481-.172.49-.383q.016-.393.148.048c.094.313.213.228.431-.307l.3-.738.293.843c.162.463.218.941.124 1.064-.093.123-.932.274-1.867.336-1.561.103-1.788.041-2.82-.815-1.026-.853-1.778-.995-1.778-.335 0 .145.29.483.645.747l.644.48-.82-.202c-.811-.194-2.177-1.114-2.777-1.878-.169-.218-.511-.394-.762-.394-.475 0-.6.594-.225 1.084.14.184-.22.332-.982.392-.663.053-1.295.166-1.399.25-.77.623 1.128 1.755 2.505 1.495l.945-.173-.659.49c-.4.294-.635.693-.586 1.006.113.748 1.125.497 1.772-.442.3-.437.705-.723.937-.651.324.1.282.202-.213.47-.797.43-1.04.936-.555 1.178a.52.52 0 0 1 .262.586c-.063.217.042.472.228.564.185.092.337.049.337-.095 0-.252.757-.681 1.324-.758.15-.021.492-.303.762-.622.27-.32.492-.479.492-.356 0 .319-.513.945-1.12 1.37-.289.203-.52.504-.52.673 0 .58.721.668 1.164.144.422-.503.436-.497.314.113-.178.896.3.807.776-.144.297-.592.443-.687.593-.383.164.33.23.328.396-.01a.65.65 0 0 1 .644-.334c.947.157 2.189-.948 2.226-1.984.021-.558.045-.542.19.126.14.631.026.938-.666 1.754-.459.54-1.488 1.432-2.284 1.981l-1.45.997-1.128-.736c-.621-.405-1.258-.767-1.42-.807-.42-.104-.363.49.117 1.227.368.57.366.586.007.22-.22-.22-.49-.327-.6-.238-.112.089-.497-.034-.858-.28-.862-.585-1.131-.555-.974.099.105.432-.005.527-.57.506-.386-.016-.757-.108-.827-.2-.286-.374-1.04.175-1.04.758 0 .47.112.576.49.448.47-.16.473-.145.081.423-.424.613-.356.696.535.604.407-.043.492.058.372.47-.126.432-.044.502.44.383.486-.123.568-.05.477.41-.127.63.023.697.606.289.575-.399 1.301.87.828 1.447-.265.323-.345.31-.446-.04-.07-.239-.487-.435-.946-.46-.45-.02-.764.083-.694.23.068.15-.08.197-.337.108-.593-.202-.612.264-.03.736.308.251.402.589.323 1.14-.143.973-.179.98-1.04.032-.383-.424-.85-.767-1.034-.767-.392 0-.413.15-.108.89.246.6.091.616-1.685.174-.579-.147-.879-.104-.879.114 0 .395 1.216 1.275 1.772 1.275.32 0 .34.077.103.451-.234.365-.225.494.052.632.187.095.44.144.555.113.49-.12.794.056.74.414-.037.234.19.375.586.362.495-.012.645.13.652.614.007.607.025.6.468-.095.366-.574.462-.617.462-.212 0 .282.105.432.234.328.13-.104.335.166.462.604.127.436.389.868.586.966.194.099.358.368.358.605 0 .236.17.432.38.432.213 0 .518.233.682.528.281.5.333.496.848-.077l.55-.604-.416.64c-.253.393-1.034.838-2.023 1.15-2.062.654-2.56.633-3.404-.094-.78-.675-1.163-.55-.952.316.117.484.028.595-.527.595-.37 0-.778-.138-.91-.307q-.233-.312-.686.123c-.436.417-.426.457.3.996.546.408.72.721.621 1.123-.087.359-.019.533.183.497.68-.12.942.03.813.472-.225.767.63 1.132 1.282.546.426-.387.49-.405.279-.058-.396.644-.017 1.318.6 1.064.888-.368 1.127.22.257.632-1.118.527-2.233.518-2.652-.028-.462-.607-1.18-.613-1.003-.01.11.372-.054.42-.914.268-1.261-.227-1.42.285-.258.834.565.267.764.524.689.901-.124.626.614.973 1.186.556.311-.227.389-.138.389.469 0 .622.084.727.503.586.415-.145.476-.083.345.361-.127.439-.061.525.316.396.26-.089.476-.04.476.114 0 .536.494.266 1.12-.605.752-1.049 1.197-1.282 1.75-.91.643.432.48.782-.292.634q-1.215-.234-.345 1.399c.34.635.34.68-.096.68-.255 0-.626.206-.82.46-.192.252-.506.46-.703.46-.195 0-.415.13-.49.286-.075.16-.546.28-1.047.27-.502-.01-1.048.095-1.217.23-.166.135-.646.218-1.061.18-.623-.054-.764.056-.827.636-.054.5-.237.702-.659.727-.323.018-.691.07-.82.116-.129.043-.42.05-.644.018-.225-.03-.41.068-.41.212 0 .405 1.295 1.313 1.881 1.313.513 0 .523.015.11.613s-.41.613.19.613c.46 0 .581.114.476.47-.113.386-.014.438.534.267.373-.114.727-.203.792-.2.731.019.9.123.79.497-.244.834.363.813.71-.028.333-.8.351-.81.36-.162.006.377.095.7.19.718 1.432.272 1.667.184 1.955-.727l.293-.92.206.726.204.74.455-.767c.45-.767.447-.767.454-.077.007.93.424.877.607-.076.082-.424.25-.767.373-.767.124 0 .147.147.058.334-.11.236.07.276.603.126.562-.163.738-.126.665.162-.143.565-1.612 1.525-2.336 1.525-.342 0-.67.171-.731.383-.07.233-.528.368-1.195.353-.596-.013-1.083.082-1.083.211 0 .59.813 1.23 1.458 1.141.382-.052.712.025.73.181.064.512-1.31.797-4.649.97-3.763.19-5.272.407-5.272.738 0 .126-.265.166-.586.086-.333-.086-.586-.006-.586.181 0 .43.767.97 1.383.97.267 0 .492.137.492.306s-.115.307-.248.307c-.136 0-.478.285-.762.64l-.513.654.761-.135c.504-.092.762-.012.762.24 0 .226.187.315.469.22.262-.089.468-.01.468.18 0 .498.596.424.938-.113.159-.254.393-.46.527-.46s.073.246-.14.556c-.214.306-.387.653-.387.766 0 .325.893.246 1.054-.095.232-.494.542-.356.703.307.188.776.455.77 1.303-.022l.682-.631-.148.938c-.175 1.156.251 1.248 1.202.27.624-.644.643-.644.394-.04-.29.715-.15 1.052.338.807.182-.092.49.003.682.211.24.261.351.276.351.037 0-.19.157-.343.352-.343.192 0 .351.19.351.429 0 .298.206.411.644.347 2.44-.362-.717 1.493-3.552 2.088-1.854.39-2.039.374-2.65-.153-.361-.313-.783-.564-.945-.564-.485-.003-.33.61.235.929.386.218.246.242-.528.086-.58-.117-1.319-.194-1.64-.172-.323.021-1.108-.163-1.743-.405-.635-.24-1.188-.399-1.23-.343-.244.319 1.255 1.585 2.094 1.763l.996.212-.879.037c-.611.027-.878.177-.878.5 0 .25.185.48.41.505.225.028.515.077.644.117.13.04.385.086.572.104.248.028.216.15-.117.47-.581.555-.305.953.342.5.405-.283.492-.255.492.162 0 .393.166.472.762.365.42-.077.972-.242 1.23-.365.462-.22.455-.22.007.258-.457.487-.359.6.403.5.232-.031.41.156.41.429 0 .656.19.604.748-.209l.475-.69-.382.834c-.206.457-.372.973-.372 1.15 0 .473 1.148.123 1.699-.518.459-.54.464-.527.286.221-.249 1.04-.537 1.257-2.695 2.107-1.795.705-1.903.715-2.87.23-1.058-.527-2.513-.678-2.513-.258 0 .135.122.418.279.623.19.248-.124.209-.96-.117-.685-.263-1.405-.404-1.604-.306-.307.156-.278.306.176.941l.534.746-.792-.295c-1.02-.383-2.256-.383-2.437 0-.187.393 1.38 1.233 2.306 1.236h.74l-.688.718c-.68.711-.673 1.644.007 1.303.227-.113.33.07.33.595 0 .543.122.758.445.758.251 0 .617.208.813.469.3.39.439.399.837.077.263-.215.483-.497.483-.623 0-.129.185.01.417.307.447.567.576 1.303.227 1.303-.115 0-.133.147-.044.334.112.237-.061.28-.572.135-.466-.135-.731-.098-.731.114 0 .19-.457.337-1.055.337-1.099 0-1.305.264-.703.92.235.255.731.322 1.465.2l1.113-.181-.872.604c-.604.42-.83.751-.733 1.082.089.298.283.396.52.267a3.2 3.2 0 0 1 .733-.276c.193-.043.22-.015.06.058-.594.267-.29.758.35.565.462-.141.547-.11.3.104-.62.54-.07.696.673.193.4-.27.726-.362.726-.202s-.13.356-.292.432c-.162.074-.211.252-.11.393.1.14.485.107.857-.077.553-.273.659-.254.555.095-.09.31-.007.365.307.221.366-.169.39-.129.134.23-.241.334-1.047.414-3.69.365-2.049-.04-3.385.052-3.385.23 0 .163.164.298.366.298.204 0 .516.193.696.429.281.371.276.457-.038.613-.199.101-.696.181-1.106.184-.86.003-1.45.405-1.244.844.255.54 1.42.638 2.38.199 1.283-.583 1.35-.549.69.316-.827 1.083-.766 1.736.124 1.402.382-.145.804-.353.937-.46.132-.108.251.058.27.361.02.307.051.712.065.911.017.2.099.463.186.577.182.242 1.595-.795 1.595-1.169 0-.144.096-.178.22-.076.144.116.144.46 0 .957-.124.426-.22.913-.22 1.082 0 .405 1.106-.644 2.22-2.098.829-1.085.946-.901.175.276-.19.292-.274.76-.192 1.046.136.46.213.433.748-.22l.609-.728-.082.767c-.075.703-.234.795-1.955 1.169-1.209.26-2 .3-2.233.113-.588-.472-1.867-.754-1.867-.41 0 .171.185.373.41.45.225.074-.117.074-.762 0-.942-.107-1.115-.061-.879.248.448.592.347.813-.293.654-.756-.19-1.82.162-1.64.546.077.162.38.297.673.297 1.003 0 .862.42-.359 1.064-2.078 1.092-1.624 1.905.513.92 1.083-.5 1.505-.414.71.141-.27.19-.482.562-.482.825 0 .372.14.436.62.28.554-.181.596-.154.324.276-.633.996.038 1 1.083 0 .49-.467.508-.46.375.22-.127.641-.101.672.255.289.354-.378.377-.362.234.153-.14.51-.084.49.424-.113.598-.712.966-.654.741.113-.178.61.382.53 1.275-.181.424-.34.761-.457.761-.27 0 .209.246.264.645.144.436-.129.53-.1.293.086-.195.154-.933.433-1.64.623-1.526.414-2.002.748-1.765 1.248.162.34.476.304 1.882-.193.358-.126.29.067-.293.806-.42.528-.762 1.025-.762 1.11 0 .304 1.303-.073 2.05-.594.82-.57.947-.396.404.545-.476.825-.432 1.187.124.997.304-.104.468 0 .468.28 0 .573.214.542.762-.105.431-.512.452-.51.373.077-.125.935 1.174.653 1.867-.405l.542-.822-.153.997c-.204 1.318.385 1.352 1.296.076.361-.506.687-.92.731-.92.047 0 .099.356.117.795.054 1.205.436 1.53.924.785.384-.59.44-.598.724-.114.283.479.314.473.447-.144.087-.399.272-.604.462-.509.202.101.375-.138.476-.66.107-.567.218-.708.344-.441.1.215.403.435.673.488.382.076.607-.203 1.005-1.273.513-1.383 1.055-1.917.776-.767-.18.742-.045.76.71.114.318-.273.586-.789.6-1.15.02-.525.053-.546.14-.114.178.892.542.273.549-.942.004-.917.046-1.027.24-.591.132.294.46.536.725.536.462 0 .48.11.33 2.377-.105 1.583-.351 2.874-.73 3.861a32 32 0 0 0-.507 1.38h5.828c.26-.27.143-.745-.124-1.582-.415-1.3-.574-3.96-.249-4.1.13-.056.415.306.645.815.426.945.951 1.294.71.47-.277-.945.16-.43.476.564.253.791.457 1.027.878.987.305-.03.706.09.886.267.24.233.359.224.427-.037.06-.242.246-.165.548.23.602.789.905.752.762-.095-.068-.405-.033-.558.08-.365.271.454 1.019.782 1.019.451 0-.31 1.293-.2 1.968.163.356.19.422.132.31-.258-.08-.273-.024-.549.13-.626.214-.1.216-.236-.006-.545-.532-.736-.312-.832.562-.249.968.647 1.24.552.77-.257-.25-.436-.254-.47-.008-.184.17.199.452.29.63.202.178-.089.33-.04.33.113 0 .157.143.543.321.865.282.503.385.525.72.163.335-.365.429-.322.761.297l.38.709.213-.74c.195-.683.232-.699.511-.199.373.657.537.666.996.068.286-.374.302-.561.075-.92-.157-.249-.218-.451-.134-.451.087 0 .033-.313-.117-.69-.227-.58-.14-.546.52.239 1.46 1.724 1.556 1.788 1.971 1.245.206-.27.293-.66.197-.87-.096-.222.024-.185.279.085 1.24 1.3 2.493 1.558 1.647.334-.382-.552-.368-.595.242-.794l.637-.212-.689-.726c-.9-.963-.417-.966.872 0 .562.417 1.157.763 1.32.766.473.003.334-.484-.235-.843-.476-.3-.438-.337.417-.356.523-.012 1.155-.22 1.406-.47.433-.428.426-.45-.241-.46-1.003-.014-4.575-.864-5.317-1.266-.912-.49-1.083-1.239-.183-.794.79.39 1.188.067.607-.488-.338-.325-.228-.362.668-.27 1.14.12 1.384-.257.534-.825-.457-.303-.38-.34.614-.276 1.342.086 1.72-.49.565-.864l-.77-.249.762-.113q1.337-.21.235-.951c-.431-.288-.249-.328.996-.19 1.401.153 1.48.129 1.061-.307-.25-.26-.64-.47-.864-.47s-.476-.152-.563-.336c-.098-.209.047-.316.394-.276.98.104 1.612.002 1.612-.27 0-.148-.743-.362-1.647-.479-.905-.116-1.596-.325-1.53-.46.063-.138.738-.432 1.5-.653 1.436-.417 2.345-1.04 2.057-1.417-.146-.193-1.45.086-3.192.69-.537.184-.523.129.21-.7 1.21-1.36.528-1.502-1.213-.248-1.75 1.258-2.751 1.359-4.687.488-2.198-.99-5.762-3.358-6.027-4.005-.328-.804-.143-.782.455.055.262.37.483.558.483.423 0-.138.157-.077.351.135.29.313.352.285.352-.175s.12-.405.73.347l.734.901-.14-.987c-.139-.975-.13-.985.499-.632.349.193.794.512.989.709.909.914 1.014.895.848-.184-.124-.813-.099-.954.124-.66.408.534 1.371.472 1.371-.086 0-.573.377-.6.63-.049.103.227.48.65.835.948.531.45.644.466.644.098 0-.248-.21-.693-.469-.997-.257-.306-.468-.702-.468-.874 0-.168.058-.218.138-.113.08.104.312-.025.513-.289.253-.33.635-.432 1.244-.325.607.108.921.025 1.003-.26.094-.313.307-.344.896-.123 2.066.776 2.446-.11.452-1.055-1.348-.638-1.516-.963-.256-.488 1.603.601 3.689.145 2.805-.613-.194-.169-.827-.325-1.406-.347-.895-.033-.953-.064-.375-.23.378-.107.732-.386.792-.622.092-.359-.278-.399-2.27-.221-2.346.212-2.383.212-2.095-.393.431-.898.136-1.055-1.031-.536-.63.279-1.442.398-2.074.297-1.355-.218-5.835-2.183-6.362-2.788-.551-.634-.52-1.076.058-.834.263.108.469.052.469-.125 0-.332.351-.237 1.523.432.387.22 1.235.405 1.889.41.654.007 1.286.038 1.406.068.548.138.607-.073.197-.708q-.439-.69.271.153c.811.96 1.04 1.04 1.04.374 0-.404.076-.404.6.046.355.304.67.4.762.23.087-.159.471-.466.858-.69.673-.386.682-.417.248-.834-.53-.506-.396-.549.439-.132.454.224.609.203.609-.098 0-.242.595-.561 1.523-.813.837-.23 1.523-.542 1.523-.69 0-.15.099-.18.228-.076.126.101.419.049.644-.117.356-.26.323-.331-.241-.518-.49-.16-.614-.347-.514-.767.099-.408-.004-.573-.403-.65-.38-.074-.11-.288.924-.718 1.6-.668 1.994-1.272.593-.91-1.296.33-4.511.407-4.511.104 0-.144.105-.258.234-.258s.234-.14.234-.307c0-.168-.501-.294-1.113-.279-1.537.04-3.995-.631-4.145-1.14-.085-.286.068-.42.461-.42.32 0 .58-.136.58-.298 0-.166.156-.224.35-.126s.352.015.352-.18c0-.237.176-.191.52.122.286.264.788.475 1.114.472l.592-.012-.54-.592-.538-.586 1.123-.095 1.127-.107-.82-.516-.82-.518.717-.009c.457-.01.925-.291 1.275-.776.302-.423.658-.767.796-.767.14 0 .394-.282.558-.622.429-.899-.117-1.08-1.465-.482-1.452.647-1.755.629-1.602-.122.147-.743.107-.746-1.364-.117-1.118.478-1.235.466-3.023-.2-2.414-.901-3.03-1.741-1.172-1.6a.58.58 0 0 0 .511-.316c.117-.245.312-.187.637.2.368.435.675.508 1.423.346 1.064-.236 1.13-.353.541-.988-.422-.454-.267-.441.738.086.361.187.422.132.303-.279-.113-.377-.024-.506.335-.506q.49 0 .358-.442c-.07-.242-.007-.509.148-.595.197-.107.169-.282-.103-.573-.356-.383-.34-.472.176-1.123.843-1.064.688-1.285-.549-.766-3.077 1.29-4.204 1.367-4.958.316-.427-.595-.453-.758-.169-.902.192-.095.663-.018 1.054.175 1.003.493 1.217 0 .382-.884-.585-.62-.625-.733-.234-.69.82.092 1.289-.027 1.289-.343 0-.169-.185-.316-.41-.328-.333-.016-.321-.074.08-.285.271-.145.557-.479.637-.749.124-.426.08-.448-.373-.116-.818.6-5.701.509-6.73-.123-.72-.442-.757-.506-.272-.528.446-.021.535-.147.434-.662-.115-.573-.091-.598.262-.2.514.574 1.217.896 1.217.556 0-.147.21-.203.468-.117.263.092.469.01.469-.18 0-.188.262-.335.586-.335.778 0 .74-.307-.162-1.276l-.755-.803 1.254.257c1.291.267 1.76.157 1.514-.365-.239-.509.391-1.187 1.099-1.187.8 0 .91-.506.155-.72-.3-.083-.174-.138.293-.114.531.025.799-.083.761-.325-.033-.205.052-.374.197-.374.178 0 .169-.156-.035-.481-.195-.304-.525-.427-.91-.326-.332.09-.468.092-.306 0 .54-.306.3-.797-.293-.604-.476.157-.549.095-.424-.325.11-.377.06-.445-.17-.257-.173.138-.583.279-.915.315a6 6 0 0 0-1.186.276l-.586.212.644-.718c.746-.837.853-1.328.19-.861-.653.457-1.134.417-.768-.059.525-.69.318-1.233-.22-.576-.275.337-.828.816-1.23 1.064-1.433.89-5.294-.322-5.294-1.656 0-.27-.132-.653-.286-.856-.188-.245-.195-.362-.021-.362.14 0 .314.206.386.46.087.292.422.445.91.42.421-.018 1.005.068 1.295.194.434.184.528.1.528-.424v-.631l.796.613c.574.442.849.525.968.267.091-.193.024-.485-.155-.641-.276-.245 1.09-.212 2.023.049.129.034.473-.04.768-.163.495-.208.504-.272.162-.766-.344-.5-.326-.55.227-.73.675-.221.811-.798.19-.816-.258-.006-.15-.163.293-.43.387-.232 1.012-.757 1.392-1.168l.68-.748-.856-.212c-.475-.116-.864-.343-.864-.509 0-.172-.275-.215-.645-.095-.562.184-.614.156-.351-.258.452-.72-.223-.938-.917-.297-.323.3-1.028.524-1.706.537-.923.018-1.054-.043-.651-.28.455-.266.501-.515.3-1.686-.01-.055-.37.187-.806.536-.434.353-1.146.635-1.582.635-1.46-.006-3.974-1.282-5.573-2.827-.614-.598-.485-.721.228-.221.37.257.454.214.461-.23.007-.525.02-.528.249-.01.133.298.337.467.454.375.118-.095.48.055.807.334.585.503.588.494.592-.374.003-.485.08-.724.176-.537.204.402 1.09 1.046 1.441 1.046.139 0 .267-.313.28-.69.023-.656.027-.653.182.077.091.42.213.702.272.631.058-.07.326.025.593.212.396.276.546.23.806-.24.176-.318.41-.502.52-.413s.127-.193.042-.632c-.145-.764-.126-.785.492-.478.762.377.999.19.586-.46-.246-.39-.223-.46.124-.46.394 0 .39-.034.007-.586-.222-.322-.302-.66-.182-.758.119-.098.403.092.63.423.356.516.586.562 1.493.325.049-.012-.024-.205-.17-.432-.304-.481-.123-.813.448-.813.223 0 .654-.273.959-.604l.558-.604-.703-.058a8 8 0 0 0-1.275.009c-.495.061-.532.003-.263-.42.511-.81.15-.807-.754 0-.982.874-1.575 1.024-1.106.288.248-.393.234-.442-.09-.28-.445.225-.51-.192-.11-.717.603-.788-.035-.668-.775.141-1.455 1.598-1.636 1.65-3.28.997-1.726-.68-2.883-1.536-3.23-2.386-.213-.518-.164-.592.345-.555.32.025.632.258.695.518.064.258.338.491.607.519.396.036.467-.086.359-.614-.117-.589-.068-.567.417.172.3.457.778.834 1.071.834.46 0 .513-.116.394-.892-.176-1.16.372-1.482.946-.546.39.638 1.709 1.085 1.713.586 0-.126-.342-.595-.761-1.055-.584-.638-.663-.838-.345-.844.23-.006.476.187.549.442.075.251.225.392.33.306.105-.088.255-.018.337.154.08.169.43.316.77.316.59 0 .594-.025.16-.442-.44-.423-.43-.448.205-.767.363-.18.785-.33.937-.334.152-.006.014-.208-.307-.442-.572-.414-.565-.423.321-.315.577.067 1.033-.05 1.247-.329.513-.671.15-1.051-1.013-1.051-.646 0-.995-.13-.906-.316.295-.626-.57-.638-1.547-.022-1.195.758-1.415.794-1.237.184.084-.291-.003-.46-.235-.46s-.318-.172-.234-.46c.16-.54.077-.558-.696-.175-.501.252-.555.212-.452-.306.122-.617-.272-.832-.527-.286-.082.17-.58.605-1.107.957-.85.568-1.07.595-1.905.27-.778-.307-.876-.423-.548-.662.218-.16.403-.5.403-.758 0-.362-.241-.448-1.061-.383-.8.064-1.167-.065-1.51-.519-.513-.68-1.012-3.11-.688-3.372.199-.162.311.492.227 1.333-.021.215.185.804.461 1.313.401.739.572.85.835.564.18-.196.337-.715.351-1.16.021-.637.056-.677.148-.19.176.951.785 1.687 1.399 1.687.478 0 .522-.086.314-.595-.307-.748-.31-1.03-.007-.785.129.104.234.043.234-.135s.106-.325.234-.325c.13 0 .235.193.235.43 0 .552 1.368 2.082 1.654 1.849.117-.095.22-.439.22-.767 0-.325.106-.592.242-.592s.185-.175.103-.383c-.084-.212.042-.07.286.316.241.386.52.604.614.478.096-.126.4-.273.689-.325.635-.116 1.582-.727 1.582-1.027 0-.12-.314-.387-.696-.592-.382-.209-.673-.537-.645-.73.028-.195-.27-.366-.665-.383-.82-.036-2.013-.764-1.568-.959.16-.07.293-.326.293-.565 0-.486-1.172-.61-1.537-.163-.356.433-1.275.717-1.275.393 0-.162.267-.38.6-.489.499-.164.555-.283.323-.651-.232-.365-.197-.443.16-.45.522-.013 1.403-.828 1.195-1.103-.082-.106-.63-.259-1.217-.345-1.171-.173-1.167-.168-.82-1.016.225-.55.281-.558.8-.115.52.447.564.432.71-.163.084-.35.252-.557.372-.46s.22.035.22-.144.211-.326.469-.326.469-.196.469-.43c0-.47-.495-.796-1.196-.796-.531 0-.602-.563-.1-.815.192-.097.3-.277.241-.402-.058-.126.155-.408.476-.633.79-.553.595-1.064-.41-1.064h-.827l.592-1.016c.462-.793.525-1.09.3-1.38-.222-.289-.45-.131-1.054.728-.717 1.02-.79 1.059-1.04.537-.148-.31-.373-.556-.497-.556-.28 0-1.02 1.716-1.18 2.741-.119.758-2.274 3.176-2.6 2.914-.092-.075-.138-.894-.11-1.821.028-.928-.04-1.687-.153-1.687s-.17-.51-.13-1.13c.058-.944.177-1.172.723-1.362.567-.197.638-.153.52.336-.213.881.359 1.105.814.316.239-.418.466-.574.555-.384.16.339 1.092.16 1.092-.21 0-.286-1.167-1.714-1.37-1.678-.085.016-.34-.038-.563-.115-.661-.226-.232-.657.468-.47 1.174.316 2.234.257 2.337-.133.054-.211-.054-.384-.242-.384-.19 0-.47-.209-.63-.46s-.384-.38-.5-.287c-.112.092-.203.06-.203-.077 0-.136.316-.525.703-.863.71-.62.904-1.073.462-1.073-.427 0-1.962.929-2.168 1.313-.122.227-.145.11-.059-.297.078-.365.04-.745-.082-.843-.255-.207-1.2 1.766-1.2 2.501 0 .271-.07.407-.154.297s-.3.033-.476.326c-.279.464-.302.338-.197-.968.096-1.214.317-1.806 1.172-3.115.579-.89 1.062-1.815 1.062-2.06 0-.737-1.18-.253-1.42.584-.39 1.332-.814.87-.727-.786.066-1.208-.019-1.664-.41-2.214zm-1.589 10.763c.106.008.361.274.652.7.48.706.703 1.343.703 2.041 0 .56-.045 1.025-.096 1.025-.127 0-.427-.95-.535-1.677a3 3 0 0 0-.43-1.092c-.19-.275-.345-.692-.345-.92 0-.057.014-.08.051-.077zm-.572 4.505c.446.042 1.528 1.019 1.7 1.61.304 1.05.13 1.246-.397.44-.23-.353-.55-.642-.71-.642-.272 0-.911-1.186-.74-1.37.035-.036.084-.045.147-.038zm6.4 2.501q.085 0 .2.038c.386.133.295.315-.61 1.218-.586.584-1.27 1.087-1.516 1.111-.244.024-.438.145-.438.278a.26.26 0 0 1-.258.25c-.136 0-.216-.311-.176-.69.066-.598.2-.682.961-.595.675.077.879-.011.879-.383 0-.266.157-.48.351-.48.192 0 .352-.194.352-.43 0-.208.086-.318.255-.317zm-2.716 4.39.549.354c.302.192.803.265 1.113.163.32-.105.564-.052.564.125 0 .172-.1.316-.22.316-.117 0-.365.071-.548.163s-.584-.125-.895-.48zm2.57.757c.052.01.132.081.242.2.263.285.352.29.352.02 0-.2.115-.264.262-.144.188.151.138.346-.16.633-.604.577-.805.515-.805-.24 0-.34.02-.487.11-.47zm3.53 1.12c.201 0 .307.139.227.308-.187.396-.586.396-.586 0 0-.17.157-.307.359-.307zm-5.514 4.91c.129 0 .234.69.234 1.533 0 1.554-.035 1.686-.316 1.321-.248-.328-.176-2.855.082-2.855zm-1.788 4.09c.084-.018.148.05.148.181 0 .181-.106.328-.235.328-.3 0-.3-.217 0-.46a.2.2 0 0 1 .087-.049zm1.891.654c.012-.004.035.024.05.076.065.206.067.62.009.92-.061.298-.113.132-.117-.374-.005-.38.016-.62.058-.622zm-2.915.162c.129 0 .234.058.234.132 0 .077-.105.224-.234.328s-.234.043-.234-.135.105-.325.234-.325zm-1.172.613c.13 0 .235.059.235.132 0 .077-.106.224-.235.329-.129.104-.234.042-.234-.135s.105-.326.234-.326zm-4.876.01c.16.018.358.16.51.41.476.786 1.264.89 1.7.221.386-.588.937-.598.66-.009-.075.157.026.289.218.289a.6.6 0 0 0 .5-.307c.19-.402.585-.405.585 0 0 .172-.29.463-.644.64-.354.179-1.247.393-1.978.48-1.162.137-1.359.085-1.582-.46-.14-.341-.248-.767-.248-.948 0-.233.117-.338.279-.316zm21.5 16.245c.136 0 .248.138.248.306 0 .393-.166.393-.351 0-.08-.168-.035-.306.103-.306zm-19.59 3.68c.143 0-.134.276-.614.613-.85.595-1.34.764-1.34.46 0-.19 1.61-1.073 1.954-1.073zm20.235 13.102c.258-.003.513.03.672.113.321.166.162.234-.54.249-.55.012-.997-.03-.997-.095 0-.163.434-.264.865-.267zm5.242 1.656a.53.53 0 0 1 .265.058c.185.098.126.166-.148.181-.246.016-.384-.061-.307-.162.038-.05.108-.07.19-.077zm.059 7.64c.011-.006.028 0 .044 0 .129 0 .391.132.586.297.192.163.246.298.117.298s-.394-.135-.586-.298c-.169-.144-.234-.27-.162-.297zm-40.82 12.39c.113-.022.143.043.083.174-.08.166-.24.307-.359.307-.337 0-.267-.23.138-.432.052-.028.103-.04.139-.05zm3.787 2.637.535.749.527.745.403-.804c.366-.733.417-.748.63-.248.174.408.282.438.417.153.13-.276.223-.2.338.267.16.66.6.923.6.356 0-.169.29-.31.644-.307h.645l-.703.488c-.455.313-1.06.426-1.7.334-.545-.077-.934-.012-.864.135.185.392-.164.319-.886-.172-.368-.251-.658-.307-.703-.135-.042.163-.267.203-.499.086-.387-.193-.377-.258.103-.93zm5.449.334c.049 0 .096 0 .138.019.176.077.068.218-.248.328-.39.132-.48.092-.307-.135.1-.135.27-.208.417-.212zm-2.381 12.642c.084-.018.148.05.148.181 0 .181-.106.329-.235.329-.3 0-.3-.218 0-.46a.2.2 0 0 1 .087-.05z" fill="var(--tree-color)" stroke="var(--stroke-color)" stroke-width=".268"/></svg>';
-  var WEED_ICON_SVG = '<svg width="50" height="450" preserveAspectRatio="xMidYMid" version="1.0" viewBox="0 0 200 450" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="pollenWeedGrad" x1="200.2" x2="6197.9" y1="6396.5" y2="6396.5" gradientUnits="userSpaceOnUse"><stop offset="0"/></linearGradient></defs><path d="M2548 12784c-33-17-35-44-13-116 8-27 21-103 30-170 28-206 90-440 137-516 11-18 18-36 15-39-12-11-149 30-192 59-67 45-134 124-174 208-33 69-36 82-36 169 0 84-2 95-21 107-18 13-25 12-55-9-43-29-47-57-15-99 13-18 38-68 55-111 16-43 42-99 57-124 43-74 141-163 234-213 46-25 85-50 87-57 6-17-58-27-138-20-47 4-89 16-141 40-83 39-121 75-141 132-10 28-22 43-42 50-24 8-30 6-52-19-13-16-23-38-21-49 3-21 7-24 69-50 19-8 56-33 82-55 67-58 142-84 262-89 55-3 134 0 175 5s77 8 79 6-4-61-13-131-16-173-16-228c0-137 25-389 55-570 14-82 28-207 32-278 7-146 5-150-79-193-67-34-88-31-148 20-28 24-78 53-110 65s-86 42-120 67c-77 59-245 237-356 379-74 95-334 475-334 488 0 3 21 10 46 16 67 17 154 64 191 103 44 46 110 173 124 238 6 30 20 70 31 88 26 43 18 76-23 93-63 25-113-38-75-93 27-38 20-98-20-177-59-118-164-211-239-211-33 0-32 8 9 69 103 152 136 434 72 606-15 38-26 88-26 116 0 54-20 84-64 95-39 9-66-11-66-51 0-27 9-43 49-82 63-62 82-120 88-274 7-163-25-292-94-378-25-31-38-23-59 42-23 72-74 172-155 305-74 120-139 242-139 260 0 16-34 32-69 32-58 0-82-62-33-86 91-45 317-390 367-559 14-45 14-51-1-62-20-15-83 3-150 42-121 71-284 283-284 369 0 45-24 70-59 61-29-7-61-33-61-48 0-5 21-35 48-65 26-30 73-87 105-126 83-101 152-171 230-233 37-30 65-58 62-63-21-35-239-15-330 30-115 57-255 200-255 261 0 18-10 40-24 54-22 22-29 23-53 14-34-13-63-38-63-54 0-7 15-24 33-38s71-63 117-109c93-92 149-133 225-165 61-26 173-50 278-59 42-4 77-10 77-14 0-12-172-87-225-98-58-12-112-3-151 24-64 46-81 54-111 54-61 0-85-62-32-87 43-21 169-35 269-31 110 4 157 22 297 113 47 31 89 53 93 48 4-4 42-60 85-123 196-288 365-497 603-745 185-193 222-249 202-309-16-48-45-64-163-85-56-10-119-26-141-35-21-9-52-16-68-16-67 0-476 138-694 233-77 34-260 133-282 152-1 1 25 36 58 77 33 42 67 92 75 112 21 49 21 361 1 411-25 60-83 72-119 24-25-35-12-61 46-90 23-12 45-27 49-33 12-17 9-158-3-218-24-113-101-230-131-200-6 6-14 87-18 181-7 155-10 176-34 224-58 119-286 367-337 367-24 0-49-38-49-72 0-24 5-28 38-33 20-4 49-9 64-11 57-11 158-125 220-249 58-114 86-273 58-326-15-28-26-24-82 26-27 24-99 73-160 107-61 35-133 82-159 106-37 33-55 43-76 40-33-4-54-40-46-79 4-23 12-26 73-37 124-21 278-107 364-203 49-54 56-78 30-99-22-19-186 4-293 42-200 70-389 185-420 256-11 24-21 32-41 32-38 0-82-43-78-76 3-24 10-28 68-43 39-10 89-33 125-57 152-104 327-166 537-189 32-4 61-11 64-17 10-16-87-107-144-134-71-34-200-49-299-36-94 13-129 35-147 95-8 27-71 23-101-8-33-32-31-51 6-74 48-30 145-42 327-42s210 5 299 60c27 17 53 31 57 31 19 0-2-31-71-101-112-115-217-163-279-126-12 6-31 18-42 24-18 11-25 9-51-13-17-14-31-34-31-44 0-25 58-73 79-65 9 4 64 22 122 41 88 29 118 45 171 88 78 64 155 159 197 243l31 62 76-45c266-157 714-322 1069-394 61-12 117-26 126-31 24-12 30-58 13-98-36-85-186-220-309-277-190-88-637-190-917-209l-96-7-21 73c-46 161-84 233-163 305-61 57-116 87-236 130-57 20-119 48-138 60-41 28-61 30-92 8-19-13-23-23-20-62 4-55 15-61 93-42 43 10 61 10 113-4 89-23 202-77 250-120 45-41 140-212 125-227-5-5-30 7-58 27-161 117-358 158-576 119-128-22-163-37-167-69-8-64 48-74 122-21 27 19 66 40 85 45 54 15 187 12 260-6 85-20 218-84 262-125 30-28 32-32 16-44-9-6-54-15-99-18-46-4-137-20-203-36s-140-32-165-36c-84-13-113-52-70-95 28-28 50-25 101 14 78 61 233 106 364 106 70 0 105-12 105-35 0-63-275-233-455-280-33-8-115-22-183-29-67-8-129-20-138-27-24-19-14-62 18-73 20-7 42-4 90 13 35 13 132 45 215 71 178 56 285 107 400 190l83 59v-59c0-102-56-223-149-323-59-63-101-84-202-99-74-12-85-16-99-40-13-25-13-31 0-55 21-37 55-41 89-10 14 14 67 50 117 81 97 59 191 149 237 228 14 25 38 88 53 142 15 53 31 96 36 96s16-17 25-37c12-29 14-65 11-158-5-155-27-206-102-245-53-27-71-61-60-107 5-18 13-23 38-23 60 0 74 10 92 59 9 25 26 68 37 95 20 45 22 67 22 225 0 147-3 184-18 224-11 26-17 54-14 61 7 17 90 36 157 36 111 0 321 51 733 177 284 86 404 115 453 105 16-3 33-16 43-35 9-16 41-59 71-94l54-65-38-112c-22-61-47-127-57-147-47-95-281-349-494-538-154-136-288-241-309-241-9 0-28 25-47 62-67 132-118 172-297 236-162 57-184 60-211 33-37-37-19-111 27-111 9 0 33 10 52 21 104 64 345-63 394-208 9-25 14-48 12-50-2-3-30 9-62 25-88 44-158 62-270 69-132 8-247-10-352-53-46-19-105-39-132-45-39-8-49-15-54-35-4-14-1-37 7-52 17-36 53-33 109 8 142 103 186 123 301 141 105 16 257-16 340-73 37-26 34-45-10-64-108-45-152-73-363-234-58-44-129-90-157-102-50-20-53-24-53-58 0-84 67-108 104-36 58 109 461 416 547 416 25 0 31-28 19-90-15-80-63-150-172-256-74-71-115-101-168-126-52-24-72-39-77-57-7-29 7-55 34-59 59-9 301 238 392 400 63 111 84 102 89-35 5-117-15-204-73-323-53-109-99-155-179-178-56-17-76-36-76-75 0-54 88-84 111-38 6 12 40 61 75 108 146 198 181 287 192 499l7 135 42-63c52-78 67-126 67-217-1-52-7-86-27-134-33-78-34-105-5-125 56-39 83 44 76 230-7 162-19 191-153 377l-35 49 23 27c12 15 88 85 170 157 189 166 412 390 569 574 129 150 183 204 225 223 31 14 37 5 58-88 8-39 30-100 48-135 32-64 32-66 31-205-3-293-59-868-94-959l-9-24-77 30c-147 57-256 48-429-36-105-51-135-76-135-114 0-35 17-52 51-52 30 0 44 14 54 53 19 74 149 132 296 132 77 0 90-3 127-28 54-35 55-57 4-57-87 0-217-66-320-163-67-63-115-128-170-227-22-42-52-86-66-99-34-32-34-74-1-106 29-30 49-31 75-5 16 16 20 33 20 83 0 48 7 76 29 122 33 69 106 170 156 213 78 70 257 154 279 132 6-6-5-61-32-157-23-81-51-192-62-246-30-150-50-219-71-253-26-43-24-85 4-112 25-24 62-29 73-11 4 6 11 73 15 148 16 254 44 391 105 519 56 117 98 121 131 13 14-44 18-94 18-231 0-212-5-238-53-284-41-40-39-52 11-90 36-27 52-11 67 67 20 106 25 442 7 514-20 88-7 96 67 41l56-41V5861c0-1660-9-3508-26-5168l-7-693h293l1 2883c0 2706 10 4410 25 4485 5 24 14 36 38 46 61 26 75 113 21 129-49 15-59 22-69 53-11 35-14 1504-3 1584 4 30 12 62 17 70 15 24 44-2 52-47 3-21 29-84 57-139 28-54 75-165 105-245 101-269 209-492 346-710 82-131 87-160 30-170-79-13-239-105-283-163-14-18-38-61-55-97-16-35-43-81-61-103-49-61-39-136 19-136 41 0 58 30 69 127 11 100 37 158 97 213 44 40 145 95 163 88 5-2-15-57-45-122s-60-141-65-169c-12-53-7-390 5-419 11-24 64-44 85-31 29 18 25 66-13 136-24 46-36 85-41 131-15 136 42 335 118 414 54 56 69 40 81-83 12-112 44-239 104-400 30-82 65-181 77-220 24-79 51-99 100-77 42 20 34 63-24 125-73 78-123 183-172 362-48 178-50 365-5 365 28 0 80-57 127-136 67-114 100-205 108-296 8-98 19-110 69-82 20 12 38 31 40 42 2 10-10 42-27 70-16 27-62 114-101 192-40 78-93 167-117 197l-45 55 68-3c58-4 86-12 174-56 61-29 123-68 147-91 55-53 132-208 140-282 7-70 18-90 48-90 87 0 72 60-69 277-90 140-167 198-378 288-49 21-88 41-88 46s26 16 57 25c172 50 452-43 517-172 38-74 73-101 109-82 14 7 17 19 15 51-3 41-5 43-113 115-162 108-190 119-320 127-60 3-152 2-203-3-81-8-100-14-138-41-25-17-50-31-57-31-35 0-152 191-296 480-161 325-200 465-203 727-1 118 1 145 15 167 10 15 27 26 39 26s63-22 114-49c51-28 110-54 131-60 22-6 100-47 174-92 234-140 528-276 769-355 74-25 141-47 147-49 9-3 0-25-27-66-79-122-106-278-77-436 9-48 20-110 24-138 7-45 11-50 35-53 84-10 93 73 17 153-77 82-78 251-2 374 46 73 58 66 59-31 0-146 29-228 119-338 65-79 218-230 234-230 17 0 61 46 61 64 0 20-57 66-83 66-91 0-224 150-262 295-17 68-20 201-4 211 6 3 26-7 44-22 195-168 237-197 418-293 65-35 138-78 162-97 51-38 89-44 105-15 31 58-5 97-93 103-100 6-260 91-431 228-103 83-158 153-154 194l3 31 65-1c102-1 270-80 369-173 62-59 77-66 106-47 60 39 17 89-130 152-118 49-288 108-348 119-57 11-66 30-25 55 50 31 134 60 222 78 65 13 94 14 165 5 126-16 197-46 252-104 62-67 119-66 119 2 0 37-37 59-186 109-109 36-128 40-227 40-122 0-233-20-314-56-65-28-73-29-73-8 0 25 155 178 213 210 47 26 64 29 163 32 98 4 117 1 163-19 60-25 72-22 108 31 30 43 29 58-4 67-40 9-225-13-337-42-213-53-310-139-370-325l-22-65-44 2c-131 4-609 203-857 357-117 72-174 124-233 211-27 40-62 84-79 98s-31 33-31 42c0 10 13 45 30 80 43 89 60 96 280 106 96 5 272 13 390 19 305 14 388 34 680 162 74 32 139 57 146 54 6-2 26-48 45-102 57-166 138-253 311-334 88-41 153-51 176-28 7 7 12 27 12 45 0 47-36 63-86 40-69-33-133-13-227 73-59 53-144 167-133 177 3 3 27-8 53-25 65-42 166-86 233-103 68-17 287-17 350 1 50 13 60 23 60 61 0 56-65 69-100 19-49-69-267-76-387-12-50 26-201 149-202 165-1 4 29 7 67 7 141 0 394 55 546 120 50 21 117 43 149 50 42 8 62 18 73 36 15 22 15 26 1 48-30 45-88 39-144-17-40-40-173-107-296-149-110-37-265-49-381-28l-70 13 64 61c104 98 272 176 380 176 46 0 60 4 78 23 26 27 28 59 6 81-23 24-56 19-100-14-21-17-100-59-175-94-75-34-164-80-198-101-34-20-64-35-67-32-10 10 36 239 55 275 25 48 100 134 177 204 83 75 111 92 147 90 59-5 99 47 61 79-27 22-196 25-251 4s-113-12-210 34c-62 30-163 116-163 140 0 14 8 13 105-13 74-20 192-21 282-1 187 39 403 150 403 205 0 18-53 70-70 70-15 0-50-52-60-89-26-97-290-177-499-152-88 11-161 33-161 50 0 15 23 28 80 46 106 34 274 129 368 208 24 20 59 39 78 43 20 4 38 13 41 20 10 27-8 84-32 100-33 22-61 4-75-46-6-21-23-54-38-71-54-65-280-194-385-220-56-14-97-1-97 29 0 29 69 128 144 209 130 140 260 236 379 282 57 22 23 101-44 101-20 0-35-12-65-52-21-29-105-113-187-188-134-123-181-172-243-256-18-24-25-27-40-18-28 17-37 69-31 199 5 132 27 218 79 318 36 67 98 127 132 127s50 23 39 57-48 53-85 46c-22-4-30-13-38-43-5-20-29-66-52-101-63-98-96-179-114-281-20-116-15-304 9-361 14-33 14-39 2-43-8-3-29 3-48 15-76 47-150 200-151 314-1 65 0 69 32 95 49 41 45 81-13 138-34 33-45 51-45 74 0 19-6 33-16 37-26 10-82-24-107-65-34-52-89-99-134-112-60-16-143-22-208-13-85 12-80 32 15 61 190 59 233 89 318 222 30 47 70 105 89 129 55 73 37 141-38 141-30 0-39-19-39-87 0-138-141-305-297-353-59-18-193-28-193-15 0 3 30 40 66 83 96 112 116 153 194 393 38 119 77 222 85 229 17 14 20 53 5 80-11 20-77 46-88 35-4-4-8-50-8-103-1-69-9-127-28-201-50-196-113-314-232-439-56-59-64-64-80-51-14 12-16 27-11 114 9 149 54 298 109 363 32 37 35 67 12 100-18 27-65 29-89 5-13-12-15-25-10-52 11-56 8-88-19-170-14-42-34-116-46-166-27-118-38-145-61-145-19 0-62 53-119 147-92 152-123 390-61 473 11 16 21 40 21 54 0 46-59 81-89 52-13-14-16-37-14-137 6-306 69-480 225-622 43-39 76-72 75-74-8-7-175 19-214 33-48 18-138 109-160 163-10 23-13 49-8 77 5 35 2 47-14 63-52 52-120 26-101-39 12-42 172-250 213-278 53-35 125-59 202-67 39-4 76-12 83-17 42-34-43-292-202-613-128-257-200-375-243-394-15-7-58-33-94-58-80-54-113-62-254-63h-111l-56 93c-31 50-65 119-76 152-48 143-74 397-74 722 0 240 10 329 40 356 9 9 61 23 114 31 113 18 163 36 236 84 71 46 121 108 189 231 31 57 67 117 80 132 42 49 18 139-36 139-29 0-39-19-56-119-20-116-42-176-89-239-47-64-88-95-189-141-158-73-179-62-83 40 78 82 129 177 156 291 22 91 43 299 38 368l-3 45-43 3c-57 4-61-11-28-101 62-170 2-409-140-555-94-97-99-93-101 103-5 385-6 403-31 421-21 14-25 14-47 0-45-30-48-50-14-104 68-110 80-399 20-492-26-39-110 62-152 183-38 110-57 236-69 451-10 199-16 215-62 190zm2106-1111c3-10 12-79 21-153 23-206 30-232 82-301 26-34 68-77 95-97 26-20 48-43 48-51 0-58-532-460-765-578-118-60-175-79-270-92-48-7-95-23-152-52l-82-41-33 20c-18 12-53 41-77 66l-44 44 61 114c33 62 92 174 132 248 84 156 171 342 228 485 39 98 102 286 102 304 0 6 4 21 9 35l10 24 78-30c153-60 313-49 457 32 80 45 92 47 100 23zm369-690c118-161 207-218 363-233 53-5 98-11 101-14 11-10-11-48-78-137-114-150-135-201-153-377-8-68-17-126-20-130-24-24-96 100-116 200-13 69-6 168 16 210 8 16 36 39 63 53 58 29 68 50 45 99-24 50-41 52-80 11-60-64-100-241-84-370 11-87 20-111 72-198 22-37 38-70 35-73-13-13-204-90-337-135-202-70-339-92-539-87-154 3-157 4-211 35-30 17-97 43-149 58-132 37-136 40-171 153-17 53-30 104-30 113 0 30 184 160 409 288 237 136 449 287 680 485 68 58 128 106 133 106 4 0 27-26 51-57zM3042 8967c3-161 7-484 7-719l1-428h-64c-88 0-113 11-125 55-5 20-8 50-5 68 56 436 62 504 74 839 14 392 21 458 57 493 15 15 17 15 32 0 14-13 17-59 23-308zm-10-1204c13-12 15-19 7-29-17-21-79 13-79 44 0 18 46 8 72-15z" fill="var(--weed-color)" stroke-width="10" transform="matrix(.03335 0 0 -.03517 -6.694 450)" stroke="url(#pollenWeedGrad)"/></svg>';
 
   var mount = document.getElementById('pollenCard18');
   if (!mount) return;
@@ -8829,59 +8823,21 @@ try {
   }
 
   var ICONS = [
-    { key: 'grass', label: 'Grass Pollen', shortKey: 'Grass', svg: GRASS_ICON_SVG, colorVar: '--grass-color' },
-    { key: 'tree',  label: 'Tree Pollen',  shortKey: 'Tree',  svg: TREE_ICON_SVG,  colorVar: '--tree-color'  },
-    { key: 'weed',  label: 'Weed Pollen',  shortKey: 'Weed',  svg: WEED_ICON_SVG,  colorVar: '--weed-color'  }
+    { key: 'grass', label: 'Grass Pollen', shortKey: 'Grass' },
+    { key: 'tree',  label: 'Tree Pollen',  shortKey: 'Tree' },
+    { key: 'weed',  label: 'Weed Pollen',  shortKey: 'Weed' }
   ];
 
-  var columnEls = ICONS.map(function(icon){
-    var col = document.createElement('div');
-    col.style.display = 'flex';
-    col.style.flexDirection = 'column';
-    col.style.alignItems = 'center';
-    col.style.justifyContent = 'center';
-    col.style.flex = '1 1 0';
-    col.style.minWidth = '0';
-    leftPane.appendChild(col);
-
-    var iconWrap = document.createElement('div');
-    iconWrap.style.flex = '1 1 auto';
-    iconWrap.style.width = '100%';
-    iconWrap.style.minHeight = '0';
-    iconWrap.style.display = 'flex';
-    iconWrap.style.alignItems = 'center';
-    iconWrap.style.justifyContent = 'center';
-    iconWrap.innerHTML = icon.svg;
-    col.appendChild(iconWrap);
-
-    var svgEl = iconWrap.querySelector('svg');
-    if (svgEl){
-      var bbox = svgEl.getBBox();
-      var pad = Math.max(bbox.width, bbox.height) * 0.05;
-      svgEl.setAttribute('viewBox',
-        (bbox.x - pad) + ' ' + (bbox.y - pad) + ' ' + (bbox.width + 2 * pad) + ' ' + (bbox.height + 2 * pad));
-      svgEl.removeAttribute('width');
-      svgEl.removeAttribute('height');
-      svgEl.style.height = '100%';
-      svgEl.style.width = 'auto';
-      svgEl.style.maxWidth = '100%';
-    }
-
-    var imageLabel = document.createElement('div');
-    DivumWXI18N.applyLabel(imageLabel, icon.shortKey);
-    imageLabel.style.fontSize = '9px';
-    imageLabel.style.fontWeight = '700';
-    imageLabel.style.color = '#111111';
-    imageLabel.style.marginTop = '4px';
-    imageLabel.style.padding = '1px 8px';
-    imageLabel.style.borderRadius = '8px';
-    imageLabel.style.whiteSpace = 'nowrap';
-    col.appendChild(imageLabel);
-
-    var riskLabel = addChipRow(icon.label);
-
-    return { col: col, iconWrap: iconWrap, imageLabel: imageLabel, riskLabel: riskLabel, icon: icon };
-  });
+  // the vials: one drawing in the left pane
+  var vialsEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  vialsEl.setAttribute('class', 'brass');
+  vialsEl.setAttribute('width', '100%'); vialsEl.setAttribute('height', '100%');
+  vialsEl.setAttribute('role', 'img');
+  vialsEl.style.display = 'block';
+  leftPane.appendChild(vialsEl);
+  var columnEls = ICONS.map(function(icon){ return { riskLabel: addChipRow(icon.label), icon: icon }; });
+  // how full a vial is for each risk
+  var LEVEL = { 'None': .06, 'Low': .28, 'Moderate': .52, 'High': .78, 'Very High': 1 };
 
   var cardLink = document.createElement('a');
   cardLink.className = 'card-whole-link';
@@ -8902,12 +8858,14 @@ try {
 
   function renderCard(v){
     columnEls.forEach(function(c){
-      var risk = v[c.icon.key];
-      c.iconWrap.querySelector('svg').style.setProperty(c.icon.colorVar, risk.color);
-      c.imageLabel.style.background = risk.color;
-      c.riskLabel.textContent = DivumWXI18N.t('Risk') + ' ' + DivumWXI18N.t(risk.risk);
-      c.riskLabel.style.color = 'var(--bw-accent)';
+      c.riskLabel.textContent = DivumWXI18N.t('Risk') + ' ' + DivumWXI18N.t(v[c.icon.key].risk);
     });
+    if (window.DivumWXBrass && DivumWXBrass.vials) DivumWXBrass.vials(vialsEl, { items: columnEls.map(function(c){
+      var r = v[c.icon.key];
+      return { key: c.icon.key, label: DivumWXI18N.t(c.icon.shortKey), risk: DivumWXI18N.t(r.risk),
+               level: LEVEL[r.risk] || 0, colour: /^#/.test(r.color) ? r.color : '#8A8F9A' };
+    }) });
+    vialsEl.setAttribute('aria-label', columnEls.map(function(c){ return DivumWXI18N.t(c.icon.label) + ' ' + DivumWXI18N.t(v[c.icon.key].risk); }).join(', '));
 
     // ---- Minimal mode: the hero value in place of the graphic ----
     // the highest risk of the three, which pollen(s) it is, and the risk
@@ -8927,8 +8885,8 @@ try {
   }
 
   var lastData = null;
-  window.addEventListener('i18nready', function(){
-    if (lastData) renderCard(lastData);
+  ['i18nready', 'themechange'].forEach(function(ev){
+    window.addEventListener(ev, function(){ if (lastData) renderCard(lastData); });
   });
   function refresh(){
     fetch(LOOP_JSON_URL + ((LOOP_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
@@ -8966,7 +8924,12 @@ try {
 try {
 /*
 ##############################################################################################
-# cardGreenhouseGas.js version 1.3.0
+# cardGreenhouseGas.js version 1.4.0
+#  1.4.0: Brass and Enamel: a bank of glass manometer tubes between brass
+#         bars (DivumWXBrass.manometer), one per gas, each filled against a red
+#         line at half height: the WHO 2021 guideline for NO2, SO2, CO and
+#         ozone, and a reference level for aerosol optical depth (0.5) and
+#         ammonia (100 ug/m3). The gas-bubble drawing is gone.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -9156,7 +9119,6 @@ try {
   mount.appendChild(cardLink);
 
   var W = 180, H = 175;
-  var innerColor = 'rgb(230,200,200)';
   var gasColors = {
     no2: 'rgba(255,99,71,1)',
     so2: 'rgba(97,88,132,1)',
@@ -9165,123 +9127,21 @@ try {
     aod: 'rgba(233,0,118,1)',
     nh3: 'rgba(207,40,72,1)'
   };
-
-  function makeGradient(defs, id, outerColor){
-    var g = defs.append('radialGradient')
-      .attr('id', id).attr('cx', '50%').attr('cy', '50%').attr('r', '50%').attr('fx', '50%').attr('fy', '50%');
-    g.append('stop').attr('offset', '0%').style('stop-color', innerColor);
-    g.append('stop').attr('offset', '90%').style('stop-color', outerColor);
-    return id;
-  }
-  function addCircle(svg, cx, cy, r, gradId, strokeColor){
-    svg.append('circle').attr('cx', cx).attr('cy', cy).attr('r', r)
-      .style('fill', 'url(#' + gradId + ')').style('stroke', strokeColor).style('stroke-width', '2px');
-  }
-  function addLine(svg, x1, y1, x2, y2, color){
-    svg.append('line').attr('x1', x1).attr('y1', y1).attr('x2', x2).attr('y2', y2)
-      .style('stroke', color).style('stroke-width', '3px').style('stroke-linecap', 'round');
-  }
-
-  function addLabel(svg, x, y, text){
-    svg.append('text').text(text).attr('x', x).attr('y', y).attr('dy', '0.35em').attr('text-anchor', 'middle')
-      .style('font-size', '13px').style('font-family', 'inherit').style('font-weight', 'bold')
-      .style('fill', '#111111');
-  }
-
-  function clusterGroup(svg, oldCx, oldCy, newCx, newCy, scale){
-    return svg.append('g').attr('transform',
-      'translate(' + newCx + ',' + newCy + ') scale(' + scale + ') translate(' + (-oldCx) + ',' + (-oldCy) + ')');
-  }
+  // the red line on the tubes: WHO 2021 (24-hour; ozone 8-hour), or a reference level
+  var GUIDE = { no2: 25, co: 4000, o3: 100, so2: 40, aod: 0.5, nh3: 100 };
+  var GASES = [['no2', 'NO\u2082'], ['co', 'CO'], ['o3', 'O\u2083'], ['so2', 'SO\u2082'], ['aod', 'AOD'], ['nh3', 'NH\u2083']];
+  leftPane.style.display = 'flex'; leftPane.style.alignItems = 'center'; leftPane.style.justifyContent = 'center';
+  var bankEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  bankEl.setAttribute('class', 'brass');
+  bankEl.setAttribute('width', '100%'); bankEl.setAttribute('height', '100%');
+  bankEl.setAttribute('role', 'img');
+  bankEl.style.display = 'block';
+  leftPane.appendChild(bankEl);
 
   function renderCard(v){
-    var svgSel = d3.select(leftPane);
-    var svg = svgSel.select('svg');
-    svg.remove();
-    svg = svgSel.append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%');
-    var defs = svg.append('defs');
-
-    var scale = 0.7;
-
-    var gNo2 = makeGradient(defs, 'ghgNo2Gradient', gasColors.no2);
-    var no2G = clusterGroup(svg, 40, 40, 48, 30, scale);
-    addCircle(no2G, 40, 40, 20, gNo2, gasColors.no2);
-    addCircle(no2G, 40, 10, 6, gNo2, gasColors.no2);
-    addCircle(no2G, 54, 60, 10, gNo2, gasColors.no2);
-    addCircle(no2G, 65, 25, 5.5, gNo2, gasColors.no2);
-    addCircle(no2G, 70, 45, 2.5, gNo2, gasColors.no2);
-    addCircle(no2G, 17, 48, 7.5, gNo2, gasColors.no2);
-    addCircle(no2G, 32, 67, 3, gNo2, gasColors.no2);
-    addCircle(no2G, 18, 24, 3, gNo2, gasColors.no2);
-    addLabel(no2G, 40, 40, 'NO\u2082');
-
-    var gCo = makeGradient(defs, 'ghgCoGradient', gasColors.co);
-    var coG = clusterGroup(svg, 155, 40, 132, 30, scale);
-    addLine(coG, 168, 7, 158.5, 30, gasColors.co);
-    addLine(coG, 115, 47, 135, 44, gasColors.co);
-    addCircle(coG, 155, 40, 20, gCo, gasColors.co);
-    addCircle(coG, 168, 7, 6, gCo, gasColors.co);
-    addCircle(coG, 108, 48, 7, gCo, gasColors.co);
-    addCircle(coG, 168, 60, 10, gCo, gasColors.co);
-    addCircle(coG, 140, 15, 3.5, gCo, gasColors.co);
-    addCircle(coG, 180, 30, 2.5, gCo, gasColors.co);
-    addCircle(coG, 138, 63, 2.5, gCo, gasColors.co);
-    addLabel(coG, 155, 40, 'CO');
-
-    var gO3 = makeGradient(defs, 'ghgO3Gradient', gasColors.o3);
-    var o3G = clusterGroup(svg, 265, 40, 48, 87, scale);
-    addLine(o3G, 210, 40, 265, 40, gasColors.o3);
-    addLine(o3G, 300, 18, 270, 40, gasColors.o3);
-    addLine(o3G, 240, 9, 265, 40, gasColors.o3);
-    addCircle(o3G, 265, 40, 20, gO3, gasColors.o3);
-    addCircle(o3G, 240, 9, 5, gO3, gasColors.o3);
-    addCircle(o3G, 300, 18, 5, gO3, gasColors.o3);
-    addCircle(o3G, 210, 40, 7, gO3, gasColors.o3);
-    addCircle(o3G, 277.5, 60, 10, gO3, gasColors.o3);
-    addCircle(o3G, 242.5, 62.5, 3, gO3, gasColors.o3);
-    addCircle(o3G, 272, 12.5, 3.5, gO3, gasColors.o3);
-    addCircle(o3G, 295, 40, 2.5, gO3, gasColors.o3);
-    addLabel(o3G, 265, 40, 'O\u2083');
-
-    var gSo2 = makeGradient(defs, 'ghgSo2Gradient', gasColors.so2);
-    var so2G = clusterGroup(svg, 40, 117.5, 132, 87, scale);
-    addLine(so2G, 15, 90, 40, 117.5, gasColors.so2);
-    addLine(so2G, 40, 117.5, 85, 117.5, gasColors.so2);
-    addCircle(so2G, 40, 117.5, 20, gSo2, gasColors.so2);
-    addCircle(so2G, 54, 137, 10, gSo2, gasColors.so2);
-    addCircle(so2G, 20, 143, 6, gSo2, gasColors.so2);
-    addCircle(so2G, 10, 120, 3, gSo2, gasColors.so2);
-    addCircle(so2G, 15, 90, 5, gSo2, gasColors.so2);
-    addCircle(so2G, 85, 117.5, 5, gSo2, gasColors.so2);
-    addCircle(so2G, 55, 100, 6, gSo2, gasColors.so2);
-    addCircle(so2G, 40, 90, 2.5, gSo2, gasColors.so2);
-    addLabel(so2G, 40, 117.5, 'SO\u2082');
-
-    var gAod = makeGradient(defs, 'ghgAodGradient', gasColors.aod);
-    var aodG = clusterGroup(svg, 155, 117.5, 48, 144, scale);
-    addLine(aodG, 122, 145, 155, 117.5, gasColors.aod);
-    addCircle(aodG, 155, 117.5, 20, gAod, gasColors.aod);
-    addCircle(aodG, 168, 137, 10, gAod, gasColors.aod);
-    addCircle(aodG, 155, 87.5, 6, gAod, gasColors.aod);
-    addCircle(aodG, 180, 103, 5, gAod, gasColors.aod);
-    addCircle(aodG, 185, 120, 2.5, gAod, gasColors.aod);
-    addCircle(aodG, 132, 110, 7, gAod, gasColors.aod);
-    addCircle(aodG, 122, 145, 5, gAod, gasColors.aod);
-    addCircle(aodG, 145, 142.5, 2.5, gAod, gasColors.aod);
-    addLabel(aodG, 155, 117.5, 'AOD');
-
-    var gNh3 = makeGradient(defs, 'ghgNh3Gradient', gasColors.nh3);
-    var nh3G = clusterGroup(svg, 265, 117.5, 132, 144, scale);
-    addLine(nh3G, 220, 100, 265, 117.5, gasColors.nh3);
-    addLine(nh3G, 265, 117.5, 290, 90, gasColors.nh3);
-    addCircle(nh3G, 265, 117.5, 20, gNh3, gasColors.nh3);
-    addCircle(nh3G, 277.5, 137, 10, gNh3, gasColors.nh3);
-    addCircle(nh3G, 220, 100, 6, gNh3, gasColors.nh3);
-    addCircle(nh3G, 290, 90, 4, gNh3, gasColors.nh3);
-    addCircle(nh3G, 250, 135, 7, gNh3, gasColors.nh3);
-    addCircle(nh3G, 235, 120, 2.5, gNh3, gasColors.nh3);
-    addCircle(nh3G, 255, 90, 5, gNh3, gasColors.nh3);
-    addCircle(nh3G, 293, 115, 3, gNh3, gasColors.nh3);
-    addLabel(nh3G, 265, 117.5, 'NH\u2083');
+    if (window.DivumWXBrass && DivumWXBrass.manometer) DivumWXBrass.manometer(bankEl, { guide: 'WHO',
+      items: GASES.map(function(g){ return { label: g[1], frac: v[g[0]] / (2 * GUIDE[g[0]]), colour: gasColors[g[0]] }; }) });
+    bankEl.setAttribute('aria-label', GASES.map(function(g){ return g[1] + ' ' + (+v[g[0]].toFixed(2)); }).join(', '));
 
     // ---- Right pane: 6 readouts as label/value chip rows ----
     no2Text.textContent = v.no2.toFixed(1) + ' \u00B5g/m\u00B3';
@@ -9309,8 +9169,8 @@ try {
   }
 
   var lastData = null;
-  window.addEventListener('i18nready', function(){
-    if (lastData) renderCard(lastData);
+  ['i18nready', 'themechange'].forEach(function(ev){
+    window.addEventListener(ev, function(){ if (lastData) renderCard(lastData); });
   });
   function refresh(){
     fetch(LOOP_JSON_URL + ((LOOP_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
@@ -9347,7 +9207,11 @@ try {
 try {
 /*
 ##############################################################################################
-# cardAirquality.js version 1.5.0
+# cardAirquality.js version 1.6.0
+#  1.6.0: Brass and Enamel: a particle dial (DivumWXBrass.dial) for PM2.5, or
+#         the first pollutant the station has, with the index's bands in their
+#         colours under the scale, the overall rating engraved on the face, and
+#         the needle swinging to each new reading. The readings stay on the right.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -9642,6 +9506,23 @@ try {
   overallCaption.style.textAlign = 'center';
   overallCaption.style.marginTop = '4px';
   leftPane.appendChild(overallCaption);
+  // Brass and Enamel: the particle dial in place of the icons and the pill;
+  // the grid stays for the "no sensor" note
+  var dialEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  dialEl.setAttribute('class', 'brass');
+  dialEl.setAttribute('width', '169.3'); dialEl.setAttribute('height', '169.3');
+  dialEl.setAttribute('role', 'img');
+  dialEl.style.display = 'block'; dialEl.style.flex = '0 0 auto';
+  leftPane.insertBefore(dialEl, grid);
+  leftPane.style.alignItems = 'center'; leftPane.style.justifyContent = 'center'; leftPane.style.padding = '0';
+  overallCaption.style.display = 'none';
+  var shownAq = null;
+  // a round top for the scale: the last band's start, rounded up
+  function niceMax(x){
+    var steps = [50, 100, 150, 200, 250, 300, 400, 500, 600, 800, 1000];
+    for (var i = 0; i < steps.length; i++) if (x <= steps[i]) return steps[i];
+    return Math.ceil(x / 500) * 500;
+  }
 
   var overallLabel = document.createElement('div');
   DivumWXI18N.applyLabel(overallLabel, 'Overall');
@@ -9844,6 +9725,8 @@ try {
     });
     ensureGrid(available, v._source);
 
+    grid.style.display = available.length === 0 ? 'grid' : 'none';
+    dialEl.style.display = available.length === 0 ? 'none' : 'block';
     if (available.length === 0){
       overallLabel.style.color = overlayTextColor;
       overallValue.textContent = DivumWXI18N.t('No Data');
@@ -9888,6 +9771,19 @@ try {
     function tooWide(){ return overallValue.scrollWidth > overallValue.clientWidth; }
     if (tooWide()) overallValue.style.fontSize = '10px';
     if (tooWide() && worstIndex !== null) { overallValue.textContent = desc; }
+    // ---- the dial: PM2.5 if there is one, else the first pollutant ----
+    var main = available.filter(function(p){ return p.key === 'pm2_5'; })[0] || available[0];
+    var mv = v[main.key], mb = scheme().bands[main.key];
+    var last = mb.filter(function(x){ return isFinite(x.max); }).pop().max, top = niceMax(last);
+    var major = top / 5, minor = major / (top % 250 === 0 && top >= 250 ? 5 : 4);
+    if (window.DivumWXBrass && DivumWXBrass.dial) DivumWXBrass.dial(dialEl, {
+      min: 0, max: top, major: major, minor: minor, value: mv, from: shownAq,
+      text: mv >= 100 ? String(Math.round(mv)) : mv.toFixed(1), unit: main.label + ' \u00B5g/m\u00B3',
+      bands: mb.map(function(x, i){ return [i ? mb[i - 1].max : 0, isFinite(x.max) ? x.max : top, colors[x.band]]; }),
+      label: desc
+    });
+    shownAq = mv;
+    dialEl.setAttribute('aria-label', main.label + ' ' + mv.toFixed(1) + ' \u00B5g/m\u00B3, ' + desc);
     if (tooWide()) overallValue.style.fontSize = '9px';
 
     // ---- Minimal mode: the hero value in place of the graphic ----
@@ -10011,7 +9907,11 @@ try {
 try {
 /*
 ##############################################################################################
-# cardVapourPressureDeficit.js version 1.3.2
+# cardVapourPressureDeficit.js version 1.4.0
+#  1.4.0: Brass and Enamel: a growing-zone dial (DivumWXBrass.dial), 0 to 2.5
+#         kPa, with the zones as enamel bands (low, ideal, high, very high), the
+#         zone engraved on the face and the needle swinging to each reading.
+#         The breathing leaf is gone.
 #  1.3.2: the veins near the leaf tip shortened to stay inside the leaf.
 #  1.3.1: the leaf, its vapour and the reading centred vertically in their pane.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
@@ -10021,51 +9921,6 @@ try {
 
 // ===================== cardVapourPressureDeficit.js =====================
 (function(){
-  // The picture: a leaf giving off water vapour. More and longer trails as
-  // the air dries (VPD rises); the leaf yellows above 1.2 kPa, where plants
-  // start to close their stomata. Drawn in D3 (it was a 316 KB traced tree).
-  function drawBreathingLeaf(svg, kpa){
-    var t = Math.max(0, Math.min(1, (kpa - 1.2) / 1.1));
-    var green = d3.interpolateRgb('#3f9b4a', '#b99a3c')(t), light = d3.interpolateRgb('#62b86b', '#d6bb62')(t);
-    var g = svg.append('g').attr('transform', 'translate(96,104) rotate(-16)');
-    var upper = 'M-56,0 C-26,-40 26,-42 56,0', lower = 'C26,30 -26,32 -56,0Z';
-    g.append('path').attr('d', 'M-56,0 L-72,14').attr('stroke', '#6b8f3a').attr('stroke-width', 3).attr('stroke-linecap', 'round');
-    g.append('path').attr('d', upper + ' ' + lower).attr('fill', green);
-    g.append('path').attr('d', upper + ' L-56,0Z').attr('fill', light);              // the lit upper half
-    g.append('path').attr('d', 'M-56,0 Q0,-6 54,0').attr('stroke', '#f4f1e4').attr('stroke-opacity', 0.8).attr('stroke-width', 1.4).attr('fill', 'none');
-    // The leaf's edge (upper: y < 0, lower: y > 0) at x, from its two curves.
-    function edgeAt(x, upper){
-      var c = upper ? [-56, 0, -26, -40, 26, -42, 56, 0] : [56, 0, 26, 30, -26, 32, -56, 0], best = 0, bd = 1e9;
-      for (var k = 0; k <= 100; k++){
-        var t = k / 100, u = 1 - t;
-        var px = u*u*u*c[0] + 3*u*u*t*c[2] + 3*u*t*t*c[4] + t*t*t*c[6];
-        var py = u*u*u*c[1] + 3*u*u*t*c[3] + 3*u*t*t*c[5] + t*t*t*c[7];
-        if (Math.abs(px - x) < bd){ bd = Math.abs(px - x); best = py; }
-      }
-      return best;
-    }
-    // A vein from (x, y) curving by (cx, cy) to (dx, dy), shortened if it
-    // would reach past 80% of the way to the edge (the veins near the tip).
-    function vein(x, y, cx, cy, dx, dy, upper){
-      var f = 1;
-      while (f > 0.2 && Math.abs(y + dy * f) > 0.8 * Math.abs(edgeAt(x + dx * f, upper))) f -= 0.05;
-      return 'M' + x + ',' + y + ' q' + (cx * f).toFixed(1) + ',' + (cy * f).toFixed(1) + ' ' + (dx * f).toFixed(1) + ',' + (dy * f).toFixed(1);
-    }
-    [-34, -12, 10, 30].forEach(function(x){
-      g.append('path').attr('d', vein(x, -x * 0.02 - 3, 10, -14, 22, -22, true)).attr('stroke', '#f4f1e4').attr('stroke-opacity', 0.55).attr('fill', 'none');
-      g.append('path').attr('d', vein(x, -x * 0.02 - 2, 10, 12, 20, 18, false)).attr('stroke', '#000').attr('stroke-opacity', 0.12).attr('fill', 'none');
-    });
-    var edge = g.append('path').attr('d', upper).attr('fill', 'none').node(), L = edge.getTotalLength();
-    var n = Math.max(1, Math.min(7, Math.round(kpa * 3))), h = 14 + Math.min(kpa, 2.4) * 16;
-    for (var i = 0; i < n; i++) {
-      var p = edge.getPointAtLength(L * (i + 1) / (n + 1)), pts = [];
-      for (var j = 0; j <= 10; j++) pts.push([p.x + 4 * Math.sin(j * 0.9 + i * 1.7), p.y - 4 - j * h / 10]);
-      g.append('path').attr('d', d3.line().curve(d3.curveBasis)(pts)).attr('fill', 'none').attr('stroke', 'var(--bw-sky, #4a90d9)')
-        .attr('stroke-width', 1.6).attr('stroke-linecap', 'round').attr('stroke-opacity', 0.45 + 0.4 * (1 - i / n))
-        .attr('transform', 'rotate(16,' + p.x + ',' + p.y + ')');
-    }
-  }
-
   var ARCHIVE_JSON_URL = './jsondata/archive.json';
   var POLL_MS = 30 * 1000;
 
@@ -10245,27 +10100,26 @@ try {
   cardLink.style.display = 'block';
   mount.appendChild(cardLink);
 
-  var W = 180, H = 175;
-
+  leftPane.style.display = 'flex'; leftPane.style.alignItems = 'center'; leftPane.style.justifyContent = 'center';
+  var dialEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  dialEl.setAttribute('class', 'brass');
+  dialEl.setAttribute('width', '169.3'); dialEl.setAttribute('height', '169.3');
+  dialEl.setAttribute('role', 'img');
+  dialEl.style.display = 'block';
+  leftPane.appendChild(dialEl);
+  var shownVpd = null;
   function renderCard(v){
-    var svgSel = d3.select(leftPane);
-    var svg = svgSel.select('svg');
-    svg.remove();
-    svg = svgSel.append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%');
-
-    // The leaf, its vapour trails and the reading, centred vertically in
-    // the pane as one group (the trails grow taller as the VPD rises).
-    var content = svg.append('g');
-    drawBreathingLeaf(content, v.current);
-
-    var heroY = 157;
-    var currentEl = content.append('text').attr('x', W / 2).attr('y', heroY).style('text-anchor', 'middle')
-      .style('font-family', '"IBM Plex Mono", ui-monospace, monospace').style('font-size', '13px').style('fill', 'var(--bw-accent)')
-      .text(v.current.toFixed(2) + ' ' + units);
-    try {
-      var box = content.node().getBBox();     // 0 x 0 while the card is hidden
-      if (box.height > 0) content.attr('transform', 'translate(0,' + (H / 2 - (box.y + box.height / 2)).toFixed(1) + ')');
-    } catch (e) {}
+    // the zones: below 0.4 kPa too damp, 0.4-1.2 ideal for growth, then
+    // high (plants begin to close their stomata) and very high above 1.6
+    var zone = v.current < 0.4 ? ['Low', '#5F8FD9'] : v.current < 1.2 ? ['Ideal', '#5FA37A'] : v.current < 1.6 ? ['High', '#E0955A'] : ['Very High', '#D9645E'];
+    if (window.DivumWXBrass && DivumWXBrass.dial) DivumWXBrass.dial(dialEl, {
+      min: 0, max: 2.5, major: 0.5, minor: 0.1, value: v.current, from: shownVpd,
+      text: v.current.toFixed(2), unit: units,
+      bands: [[0, 0.4, '#5F8FD9'], [0.4, 1.2, '#5FA37A'], [1.2, 1.6, '#E0955A'], [1.6, 2.5, '#D9645E']],
+      label: DivumWXI18N.t(zone[0]), labelColour: zone[1]
+    });
+    shownVpd = v.current;
+    dialEl.setAttribute('aria-label', v.current.toFixed(2) + ' ' + units + ', ' + DivumWXI18N.t(zone[0]));
 
     // ---- Right pane: 6 readouts as label/value chip rows ----
     dayMinText.textContent = v.dayMin.toFixed(2) + ' ' + units;
@@ -10285,8 +10139,8 @@ try {
   }
 
   var lastData = null;
-  window.addEventListener('i18nready', function(){
-    if (lastData) renderCard(lastData);
+  ['i18nready', 'themechange'].forEach(function(ev){
+    window.addEventListener(ev, function(){ if (lastData) renderCard(lastData); });
   });
   function refresh(){
     fetch(ARCHIVE_JSON_URL + ((ARCHIVE_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
@@ -10321,7 +10175,12 @@ try {
 try {
 /*
 ##############################################################################################
-# cardEvapoTranspiration.js version 1.4.1
+# cardEvapoTranspiration.js version 1.5.0
+#  1.5.0: Brass and Enamel: a Piche evaporimeter seen at eye level
+#         (DivumWXBrass.piche): the tube hangs from a brass bracket, the water
+#         resting on its paper disc, the air gap at the top the last 24 hours'
+#         ET, read off the etched scale by a brass pointer. The current rate
+#         moves to the readings on the right.
 #  1.4.1: at night, the Moon phase card's moon in place of the moon icon.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
@@ -10333,7 +10192,6 @@ try {
   var ARCHIVE_JSON_URL = './jsondata/archive.json';
   var ALMANAC_JSON_URL = './jsondata/almanac.json';
   var LOOP_JSON_URL = './jsondata/loop.json';
-  var ICONS = 'brass/live/';
   var POLL_MS = 30 * 1000;
 
   function pad2(n){ return n < 10 ? '0' + n : String(n); }
@@ -10487,6 +10345,7 @@ try {
     return valueEl;
   }
 
+  var currentText = addChipRow('Current');
   var hourText  = addChipRow('Last Hour');
   var last24hText = addChipRow('Last 24 Hours');
   var monthText     = addChipRow('This Month');
@@ -10512,63 +10371,22 @@ try {
 
   var W = 180, H = 175;
 
-  // The picture: sun (or, between sunset and sunrise, the moon in its
-  // current phase), plant and soil, with water rising from both the soil
-  // (evaporation) and the leaves (transpiration). More streams, and longer,
-  // the higher the last 24 hours' ET (0-6 mm).
-  function skyIcon(isDay, phaseName){
-    if (isDay) return ICONS + 'clear-day.svg';
-    // almanac.json's phase names ("Waxing Crescent", "Full Moon") are the
-    // icon names: moon-waxing-crescent.svg, moon-full.svg
-    var m = /^(new|full|first quarter|last quarter|waxing crescent|waxing gibbous|waning crescent|waning gibbous)( moon)?$/i
-      .exec(String(phaseName || '').trim());
-    return m ? ICONS + 'moon-' + m[1].toLowerCase().replace(' ', '-') + '.svg' : ICONS + 'clear-night.svg';
-  }
-  function drawWaterCycle(svg, mm, sky){
-    var t = Math.max(0, Math.min(1, mm / 6));
-    svg.append('rect').attr('x', 6).attr('y', 110).attr('width', 168).attr('height', 22).attr('rx', 4).attr('fill', '#8a6440');
-    svg.append('rect').attr('x', 6).attr('y', 110).attr('width', 168).attr('height', 5).attr('rx', 2).attr('fill', '#a77d54');
-    if (typeof sky === 'function') sky(svg);      // the Moon phase card's moon
-    else svg.append('image').attr('href', sky).attr('x', 118).attr('y', 2).attr('width', 56).attr('height', 56);
-    svg.append('path').attr('d', 'M58,110 C58,98 54,86 60,68').attr('stroke', '#3d8a47').attr('stroke-width', 3).attr('fill', 'none');
-    [[60, 68, -30], [57, 88, -140], [57, 98, -40]].forEach(function(l){
-      svg.append('path').attr('transform', 'translate(' + l[0] + ',' + l[1] + ') rotate(' + l[2] + ')')
-        .attr('d', 'M0,0 C8,-9 22,-9 30,0 C22,8 8,8 0,0Z').attr('fill', '#46a052');
-    });
-    var starts = [[84, 60], [32, 76], [86, 90], [110, 108], [134, 108], [156, 108]];
-    var n = Math.max(1, Math.round(1 + t * (starts.length - 1)));
-    starts.slice(0, n).forEach(function(st, i){
-      var h = 18 + 30 * t, pts = [];
-      for (var j = 0; j <= 8; j++) pts.push([st[0] + 3.5 * Math.sin(j * 1.1 + i), st[1] - j * h / 8]);
-      var end = pts[pts.length - 1];
-      svg.append('path').attr('d', d3.line().curve(d3.curveBasis)(pts)).attr('fill', 'none').attr('stroke', 'var(--bw-sky, #4a90d9)')
-        .attr('stroke-width', 1.8).attr('stroke-linecap', 'round').attr('opacity', 0.4 + 0.6 * t);
-      svg.append('path').attr('d', 'M' + (end[0] - 3.5) + ',' + (end[1] + 3) + ' L' + end[0] + ',' + (end[1] - 2.5) + ' L' + (end[0] + 3.5) + ',' + (end[1] + 3))
-        .attr('fill', 'none').attr('stroke', 'var(--bw-sky, #4a90d9)').attr('stroke-width', 1.8).attr('stroke-linejoin', 'round').attr('opacity', 0.4 + 0.6 * t);
-    });
-  }
+  leftPane.style.display = 'flex'; leftPane.style.alignItems = 'center'; leftPane.style.justifyContent = 'center';
+  var tubeEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  tubeEl.setAttribute('class', 'brass');
+  tubeEl.setAttribute('width', '100%'); tubeEl.setAttribute('height', '100%');
+  tubeEl.setAttribute('role', 'img');
+  tubeEl.style.display = 'block';
+  leftPane.appendChild(tubeEl);
 
   function renderCard(v){
-    var svgSel = d3.select(leftPane);
-    var svg = svgSel.select('svg');
-    svg.remove();
-    svg = svgSel.append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%');
-
-    // the picture follows the last 24 hours, in mm whatever the units
-    // At night, the moon as the Moon phase card draws it (its phase and
-    // tilt), where the sun is by day; the brass moon icon without it.
-    var sky = (!v.isDay && window.DivumWXMoon)
-      ? function(s){ window.DivumWXMoon.draw(s, 146, 30, 21, v.moonPhasex, v.moonTilt); }
-      : skyIcon(v.isDay, v.moonPhase);
-    drawWaterCycle(svg, /^in/i.test(v.units) ? v.last24h * 25.4 : v.last24h, sky);
-
-    var leafX = W / 2, heroY = 152;
-    svg.append('text').attr('x', leafX).attr('y', heroY).style('text-anchor', 'middle')
-      .style('font-family', '"IBM Plex Mono", ui-monospace, monospace').style('font-size', '13px').style('fill', 'var(--bw-accent)')
-      .text(v.current.toFixed(2) + ' ' + v.units);
-    svg.append('text').attr('x', leafX).attr('y', heroY + 14).style('text-anchor', 'middle')
-      .style('font-family', 'inherit').style('font-size', '8px').style('fill', overlayTextColor)
-      .text(DivumWXI18N.t('Current'));
+    // the tube's scale: 8 mm, or 0.3 in
+    var inch = /^in/i.test(v.units);
+    if (window.DivumWXBrass && DivumWXBrass.piche) DivumWXBrass.piche(tubeEl, inch
+      ? { value: v.last24h, max: 0.3, major: 0.1, minor: 0.02, text: v.last24h.toFixed(2) + ' ' + v.units, sub: DivumWXI18N.t('Last 24hr') }
+      : { value: v.last24h, max: 8, major: 2, minor: 0.5, text: v.last24h.toFixed(1) + ' ' + v.units, sub: DivumWXI18N.t('Last 24hr') });
+    tubeEl.setAttribute('aria-label', DivumWXI18N.t('Last 24hr') + ' ' + v.last24h.toFixed(2) + ' ' + v.units);
+    currentText.textContent = v.current.toFixed(2) + ' ' + v.units;
 
     // ---- Right pane: 4 readouts as label/value chip rows ----
     hourText.textContent = v.hour.toFixed(2) + ' ' + v.units;
@@ -10585,8 +10403,8 @@ try {
   }
 
   var lastData = null;
-  window.addEventListener('i18nready', function(){
-    if (lastData) renderCard(lastData);
+  ['i18nready', 'themechange'].forEach(function(ev){
+    window.addEventListener(ev, function(){ if (lastData) renderCard(lastData); });
   });
   function getJSON(url){
     return fetch(url + '?_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); });
@@ -10641,7 +10459,12 @@ try {
 try {
 /*
 ##############################################################################################
-# cardEarthquake.js version 1.1.0
+# cardEarthquake.js version 2.0.0
+#  2.0.0: a brass seismometer (DivumWXBrass.seismometer, brassInstruments.js):
+#         magnitude 0-10 with the category colours under the scale, the
+#         pulsing rings in the centre of the face in the quake's colour, the
+#         reading in a window and the category below it, and a steel needle
+#         that swings to each new quake. 167px across, as the Sun & Moon dial.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -10896,38 +10719,28 @@ try {
   cardLink.style.display = 'block';
   mount.appendChild(cardLink);
 
-  var W = 180, H = 175;
-
-  function addCenter(svg, x, y, text, fill, size){
-    svg.append('text').attr('x', x).attr('y', y).style('text-anchor', 'middle')
-      .style('font-family', 'inherit').style('font-size', (size || 11) + 'px').style('fill', fill || overlayTextColor)
-      .text(text);
+  // the seismometer: 167px across, as the Sun & Moon dial
+  var BANDS = MAG_CATEGORIES.map(function(c, i){ return [i ? MAG_CATEGORIES[i - 1].max : 0, Math.min(c.max, 10), c.color]; });
+  var dialEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  dialEl.setAttribute('class', 'brass');
+  dialEl.setAttribute('width', '169.3'); dialEl.setAttribute('height', '169.3');
+  dialEl.setAttribute('role', 'img');
+  dialEl.style.display = 'block';
+  leftPane.appendChild(dialEl);
+  var dial = null, dialMag = null;
+  function drawDial(){
+    dial = window.DivumWXBrass && DivumWXBrass.seismometer ? DivumWXBrass.seismometer(dialEl, { bands: BANDS }) : null;
+    dialMag = null;
   }
+  drawDial();
 
   function renderCard(v){
-    var svgSel = d3.select(leftPane);
-    var svg = svgSel.select('svg');
-    svg.remove();
-    svg = svgSel.append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%');
-
-    var cx = W / 2, cy = 95;
-
-    addCenter(svg, cx, 24, DivumWXI18N.t('Magnitude'));
-    addCenter(svg, cx, cy + 6, v.magnitude.toFixed(1), 'var(--bw-accent)', 22);
-
-    var rings = [ { r: 20, sw: 2.5 }, { r: 31, sw: 2.0 }, { r: 42, sw: 1.0 }, { r: 53, sw: 0.5 } ];
-    rings.forEach(function(ring){
-      svg.append('circle').attr('cx', cx).attr('cy', cy).attr('r', ring.r)
-        .attr('stroke', v.cat.color).attr('fill', 'none').attr('stroke-width', ring.sw);
-    });
-
-    var pulse = svg.append('circle').attr('cx', cx).attr('cy', cy).attr('r', 20)
-      .attr('stroke', v.cat.color).attr('fill', 'none').attr('stroke-width', 2.5);
-    (function loop(){
-      pulse.transition().attr('stroke-width', 2.5).attr('r', 20)
-        .transition().duration(3000).attr('stroke-width', 0).attr('r', 53)
-        .ease(d3.easeSin).on('end', loop);
-    })();
+    if (dial){
+      var changed = dialMag !== null && dialMag !== v.magnitude;
+      dial.update(v.magnitude, v.magnitude.toFixed(1), v.cat.label, dialMag === null || changed, v.cat.color);
+      dialMag = v.magnitude;
+    }
+    dialEl.setAttribute('aria-label', DivumWXI18N.t('Magnitude') + ' ' + v.magnitude.toFixed(1) + ', ' + DivumWXI18N.t(v.cat.label));
 
     // ---- Right pane: 5 readouts as label/value chip rows ----
     locationText.textContent = v.location;
@@ -10948,6 +10761,10 @@ try {
   var lastData = null;
   window.addEventListener('i18nready', function(){
     if (lastData) renderCard(lastData);
+  });
+  window.addEventListener('themechange', function(){
+    drawDial();
+    if (lastData && dial) { dial.update(lastData.magnitude, lastData.magnitude.toFixed(1), lastData.cat.label, false, lastData.cat.color); dialMag = lastData.magnitude; }
   });
   window.addEventListener('unitsystemchange', function(e){
     var cfg = e.detail && e.detail.config;
@@ -11813,7 +11630,11 @@ try {
 try {
 /*
 ##############################################################################################
-# cardSolarEnergy.js version 1.1.0
+# cardSolarEnergy.js version 1.2.0
+#  1.2.0: Brass and Enamel: a brass wattmeter for the panels' output, 0 to the
+#         array's rating, with the battery as a brass-cased accumulator below it
+#         filled to its charge (DivumWXBrass.wattmeter). The needle follows the
+#         power. The panel picture, its bolts and weather icon are gone.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -11824,8 +11645,6 @@ try {
   var LOOP_JSON_URL    = './jsondata/loop.json';
   var ARCHIVE_JSON_URL = './jsondata/archive.json';
   var SOLAR_JSON_URL   = './jsondata/solar_data.json';
-  var ASTRO_JSON_URL   = './jsondata/almanac.json';
-  var CLOUD_JSON_URL   = './jsondata/cloud_coverage.json';
   var POLL_MS = 10 * 1000;
 
 
@@ -11840,34 +11659,7 @@ try {
     return new Date(Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second));
   }
 
-  function pickPvIcon(cloudCoverPct, isDay){
-    if (!isDay) return 'brass/live/clear-night.svg';
-    if (cloudCoverPct > 0 && cloudCoverPct < 7)   return 'brass/live/clear-day.svg';
-    if (cloudCoverPct < 32)  return 'brass/live/mostly-clear-day.svg';
-    if (cloudCoverPct < 70)  return 'brass/live/partly-cloudy-day.svg';
-    if (cloudCoverPct < 95)  return 'brass/live/cloudy.svg';
-    return 'brass/live/overcast-day.svg';
-  }
 
-  function pickPvPowerColor(watts){
-    if (watts <= 0) return 'silver';
-    if (watts <= 1500) return '#FFD700';
-    if (watts <= 3000) return '#ffa242';
-    return '#ff7400';
-  }
-
-  var BOLT_TIERS = [
-    { color: 'silver',  count: 1, pulse: false },
-    { color: '#FFD700', count: 2, pulse: true  },
-    { color: '#ffa242', count: 3, pulse: true  },
-    { color: '#ff7400', count: 4, pulse: true  }
-  ];
-  function boltInfoForColor(color){
-    for (var i = 0; i < BOLT_TIERS.length; i++){
-      if (BOLT_TIERS[i].color === color) return BOLT_TIERS[i];
-    }
-    return { color: color, count: 1, pulse: false };
-  }
 
   var mount = document.getElementById('solarEnergyCard26');
   if (!mount) return;
@@ -11965,94 +11757,21 @@ try {
   // Minimal mode (minimalHero.js): the hero value over the left pane
   var mmHero = window.DivumWXMinimal ? DivumWXMinimal.attach(mount, leftPane) : null;
 
-  var graphicWrap = document.createElement('div');
-  graphicWrap.style.width = '139px';
-  graphicWrap.style.height = '120px';
-  graphicWrap.style.flex = '0 0 auto';
-  leftPane.appendChild(graphicWrap);
-
-  graphicWrap.innerHTML =
-    '<svg width="100%" height="100%" viewBox="0 0 220 190" xmlns:xlink="http://www.w3.org/1999/xlink" style="overflow:visible">' +
-      '<image id="pvWeatherGlyph" x="-19" y="10.5" width="65" height="65" />' +
-      '<g id="pvBoltsGroup" transform="translate(110,52.5)"></g>' +
-      '<g transform="translate(10,77.5)">' +
-        '<path d="M46 8 L154 8 L192 100 L8 100 Z" fill="#6b6b67" stroke="#333" stroke-width="1.5"/>' +
-        '<path d="M8 100 L192 100" stroke="#333" stroke-width="4" stroke-linecap="round"/>' +
-        '<path d="M50 12 L150 12 L186 96 L12 96 Z" fill="#2c2c2a"/>' +
-        '<g style="fill:var(--pane-color)">' +
-          '<path d="M49.1,12.2 L80.3,12.2 L74.6,52.8 L32.0,52.8 Z"/>' +
-          '<path d="M30.7,57.2 L73.3,57.2 L67.6,97.8 L13.6,97.8 Z"/>' +
-          '<path d="M84.4,12.2 L115.6,12.2 L121.3,52.8 L78.7,52.8 Z"/>' +
-          '<path d="M78.7,57.2 L121.3,57.2 L127.0,97.8 L73.0,97.8 Z"/>' +
-          '<path d="M119.7,12.2 L150.9,12.2 L168.0,52.8 L125.4,52.8 Z"/>' +
-          '<path d="M126.7,57.2 L169.3,57.2 L186.4,97.8 L132.4,97.8 Z"/>' +
-        '</g>' +
-      '</g>' +
-    '</svg>';
-  var pvWeatherGlyph = graphicWrap.querySelector('#pvWeatherGlyph');
-  var pvBoltsGroup = graphicWrap.querySelector('#pvBoltsGroup');
-
-  if (!document.getElementById('solarEnergyBoltPulseStyle')) {
-    var pulseStyle = document.createElement('style');
-    pulseStyle.id = 'solarEnergyBoltPulseStyle';
-    pulseStyle.textContent =
-      '@keyframes solarEnergyBoltPulse {' +
-      '0% { opacity: 1; }' +
-      '35% { opacity: 0.35; }' +
-      '100% { opacity: 1; }' +
-      '}' +
-
-      '.bolt-pulse { animation: solarEnergyBoltPulse 1.1s ease infinite; }';
-    document.head.appendChild(pulseStyle);
+  // the wattmeter and its battery
+  var meterEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  meterEl.setAttribute('class', 'brass');
+  meterEl.setAttribute('width', '100%'); meterEl.setAttribute('height', '100%');
+  meterEl.setAttribute('role', 'img');
+  meterEl.style.display = 'block';
+  leftPane.appendChild(meterEl);
+  var shownKw = null;
+  // the meter's top: the array's rating (archive.json meta.solar_array_watts), rounded up; else 5 kW
+  function meterScale(watts){
+    var kw = watts ? watts / 1000 : 5, steps = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50];
+    var max = steps.filter(function(x){ return x >= kw; })[0] || Math.ceil(kw / 10) * 10;
+    var major = max <= 6 ? 1 : max <= 12 ? 2 : max <= 30 ? 5 : 10;
+    return { max: max, major: major, minor: major / (major === 2 ? 4 : 5) };
   }
-
-  var PV_BOLT_D = 'M11.5,0 L0,14.4 L8.7,14.4 L3.6,23.9 L20.8,8.7 L12.1,8.7 Z';
-  var PV_BOLT_W = 20.8, PV_BOLT_GAP = 8.3;
-  function renderBolts(color, staggerDelayMs){
-    var info = boltInfoForColor(color);
-    pvBoltsGroup.innerHTML = '';
-    var totalWidth = info.count * PV_BOLT_W + (info.count - 1) * PV_BOLT_GAP;
-    var startX = -totalWidth / 2;
-    for (var i = 0; i < info.count; i++){
-      var x = startX + i * (PV_BOLT_W + PV_BOLT_GAP);
-      var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      path.setAttribute('d', PV_BOLT_D);
-      path.setAttribute('transform', 'translate(' + x + ',0)');
-      path.setAttribute('fill', info.color);
-
-      if (info.color === '#ffeeaa'){
-        path.setAttribute('stroke', '#000');
-        path.setAttribute('stroke-width', '0.75');
-      }
-      pvBoltsGroup.appendChild(path);
-      if (info.pulse){
-        (function(el, idx){
-          el.style.animationDelay = (idx * staggerDelayMs) + 'ms';
-          el.classList.add('bolt-pulse');
-        })(path, i);
-      }
-    }
-    return info.count;
-  }
-
-  var pvHeroLabel = document.createElement('div');
-  DivumWXI18N.applyLabel(pvHeroLabel, 'PV Array Generating');
-  pvHeroLabel.style.fontSize = '9px';
-  pvHeroLabel.style.fontVariantCaps = 'small-caps';
-  // One line only: a long translation ends in "…" instead of wrapping
-  // and pushing the value out of its fixed-height row.
-  pvHeroLabel.style.whiteSpace = 'nowrap'; pvHeroLabel.style.overflow = 'hidden'; pvHeroLabel.style.textOverflow = 'ellipsis'; pvHeroLabel.style.maxWidth = '100%';
-  pvHeroLabel.style.letterSpacing = '.06em';
-  pvHeroLabel.style.color = overlayTextColor;
-  pvHeroLabel.style.opacity = '0.85';
-  pvHeroLabel.style.marginTop = '4px';
-  leftPane.appendChild(pvHeroLabel);
-
-  var pvHeroValue = document.createElement('div');
-  pvHeroValue.style.fontSize = '20px';
-  pvHeroValue.style.fontFamily = '"IBM Plex Mono", ui-monospace, monospace';
-  pvHeroValue.style.color = 'var(--bw-accent)';
-  leftPane.appendChild(pvHeroValue);
 
   var rightPane = document.createElement('div');
   rightPane.style.flex = '0 0 40%';
@@ -12141,13 +11860,16 @@ try {
   }
 
   function renderCard(v){
-    pvWeatherGlyph.setAttribute('href', v.icon);
-    pvWeatherGlyph.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', v.icon);
-    graphicWrap.style.setProperty('--pane-color', v.iconColor);
-
-    renderBolts(v.iconColor, 220);
-    pvHeroValue.textContent = fmtPower(v.pvPower);
-
+    var sc = meterScale(v.arrayWatts), kw = typeof v.pvPower === 'number' && !isNaN(v.pvPower) ? Math.max(0, v.pvPower) / 1000 : null;
+    var idle = typeof v.batteryPower !== 'number' || Math.abs(v.batteryPower) < 1;
+    if (window.DivumWXBrass && DivumWXBrass.wattmeter) DivumWXBrass.wattmeter(meterEl, {
+      value: kw || 0, max: sc.max, major: sc.major, minor: sc.minor, from: shownKw,
+      text: kw === null ? '\u2014' : kw.toFixed(kw < 10 ? 2 : 1) + ' kW',
+      soc: typeof v.batterySOC === 'number' ? v.batterySOC : null,
+      state: idle ? DivumWXI18N.t('Idle') : v.batteryState
+    });
+    shownKw = kw;
+    meterEl.setAttribute('aria-label', DivumWXI18N.t('PV Array Generating') + ' ' + fmtPower(v.pvPower));
     gridText.textContent = v.gridState + ' ' + fmtPower(v.gridPower);
     batteryText.textContent = v.batteryState + ' ' + fmtPower(v.batteryPower) + ', ' +
       (typeof v.batterySOC === 'number' ? v.batterySOC.toFixed(0) : '\u2014') + '%';
@@ -12179,28 +11901,17 @@ try {
     Promise.allSettled([
       fetch(LOOP_JSON_URL + ((LOOP_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }),
       fetch(ARCHIVE_JSON_URL + ((ARCHIVE_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }),
-      window.DivumWXOptional.fetchJson(SOLAR_JSON_URL),
-      fetch(ASTRO_JSON_URL + ((ASTRO_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }),
-      window.DivumWXOptional.fetchJson(CLOUD_JSON_URL)
+      window.DivumWXOptional.fetchJson(SOLAR_JSON_URL)
     ]).then(function(results){
-      var loopResult = results[0], archResult = results[1], solarResult = results[2], astroResult = results[3], cloudResult = results[4];
+      var loopResult = results[0], archResult = results[1], solarResult = results[2];
       if (loopResult.status === 'rejected') console.warn('cardSolarEnergy: loop.json fetch failed --', loopResult.reason.message);
       if (archResult.status === 'rejected') console.warn('cardSolarEnergy: archive.json fetch failed --', archResult.reason.message);
       if (solarResult.status === 'rejected' && !solarResult.reason.skipped) console.warn('cardSolarEnergy: solar_data.json fetch failed --', solarResult.reason.message);
-      if (astroResult.status === 'rejected') console.warn('cardSolarEnergy: almanac.json fetch failed --', astroResult.reason.message);
 
-      if(cloudResult.status === 'rejected'){
-        if (!cloudResult.reason.skipped) console.info('cardSolarEnergy: cloud_coverage.json fetch failed (falling back to loop.json/archive.json) --', cloudResult.reason.message);
-      } else if(typeof cloudResult.value.cloudPercent !== 'number' || isNaN(cloudResult.value.cloudPercent)){
-        console.info('cardSolarEnergy: cloud_coverage.json fetched but cloudPercent is missing/invalid (falling back) --', JSON.stringify(cloudResult.value));
-      }
 
       var o = loopResult.status === 'fulfilled' ? (loopResult.value.observations || {}) : {};
       var arch = archResult.status === 'fulfilled' ? archResult.value : {};
-      var cloudCoverage = cloudResult.status === 'fulfilled' ? cloudResult.value : null;
-      var sky = arch.sky || {};
       var solarData = solarResult.status === 'fulfilled' ? solarResult.value : {};
-      var alm = astroResult.status === 'fulfilled' ? astroResult.value : {};
 
       var pvPower       = num(topicValue(solarData, 'solar_assistant/inverter_1/pv_power/state'));
       var gridPowerRaw   = num(topicValue(solarData, 'solar_assistant/inverter_1/grid_power/state'));
@@ -12212,19 +11923,6 @@ try {
       var pvEnergyToday               = num(topicValue(solarData, 'solar_assistant/total/pv_energy/state'));
       var gridEnergyOutToday               = num(topicValue(solarData, 'solar_assistant/total/grid_energy_out/state'));
 
-      var sunAlt = num(alm['almanac.sun.alt']);
-      var isDay = (sunAlt !== null) ? (sunAlt > 0) : (o.isDay === 1);
-
-      var cloudPercentFromCamera = (cloudCoverage && typeof cloudCoverage.cloudPercent === 'number' && !isNaN(cloudCoverage.cloudPercent))
-        ? cloudCoverage.cloudPercent : null;
-      var cloudCoverPct = (isDay && cloudPercentFromCamera !== null)
-        ? cloudPercentFromCamera
-        : ((typeof o.cloudcover === 'number') ? o.cloudcover : (sky.cloud_cover || 0));
-      console.info('cardSolarEnergy: cloud cover source —', {
-        isDay: isDay, sunAlt: sunAlt, cameraAvailable: cloudPercentFromCamera !== null,
-        cameraValue: cloudPercentFromCamera, usedValue: cloudCoverPct,
-        source: (isDay && cloudPercentFromCamera !== null) ? 'cloud_coverage.json' : 'loop.json/archive.json'
-      });
 
       var batteryState = (batteryPowerRaw !== null && batteryPowerRaw < 0) ? DivumWXI18N.t('Discharging') : DivumWXI18N.t('Charging');
 
@@ -12237,8 +11935,6 @@ try {
       var pvEfficiency = (pvPower !== null && arrayWatts !== null) ? (pvPower / arrayWatts * 100) : null;
 
       renderCard({
-        icon: pickPvIcon(cloudCoverPct, isDay),
-        iconColor: pickPvPowerColor(pvPower),
         pvPower: pvPower,
         pvEfficiency: pvEfficiency,
         arrayWatts: arrayWatts,
@@ -12272,7 +11968,14 @@ try {
 try {
 /*
 ##############################################################################################
-# cardSolarEnergyFlow.js version 1.1.1
+# cardSolarEnergyFlow.js version 1.2.0
+#  1.2.0: Brass and Enamel: brass gauge housings joined by brass pipes
+#         (DivumWXBrass.flowPanel), in the same places as before: PV into the
+#         inverter, the grid above, the battery below, and on the right the
+#         Essential and Non-Essential circuits. The Non-Essential gauge and its
+#         pipe appear only when the inverter reports both circuits (an EV
+#         charger, say); otherwise one Total Load gauge. Gold dashes run along
+#         each pipe the way the power moves, faster for more power.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -12283,8 +11986,6 @@ try {
   var LOOP_JSON_URL    = './jsondata/loop.json';
   var ARCHIVE_JSON_URL = './jsondata/archive.json';
   var SOLAR_JSON_URL   = './jsondata/solar_data.json';
-  var ASTRO_JSON_URL   = './jsondata/almanac.json';
-  var CLOUD_JSON_URL   = './jsondata/cloud_coverage.json';
   var POLL_MS = 10 * 1000;
 
 
@@ -12299,21 +12000,7 @@ try {
     return new Date(Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second));
   }
 
-  function pickPvIcon(cloudCoverPct, isDay){
-    if (!isDay) return 'brass/live/clear-night.svg';
-    if (cloudCoverPct > 0 && cloudCoverPct < 7)   return 'brass/live/clear-day.svg';
-    if (cloudCoverPct < 32)  return 'brass/live/mostly-clear-day.svg';
-    if (cloudCoverPct < 70)  return 'brass/live/partly-cloudy-day.svg';
-    if (cloudCoverPct < 95)  return 'brass/live/cloudy.svg';
-    return 'brass/live/overcast-day.svg';
-  }
 
-  function pickPvPowerColor(watts){
-    if (watts <= 0) return 'silver';
-    if (watts <= 1500) return '#FFD700';
-    if (watts <= 3000) return '#ffa242';
-    return '#ff7400';
-  }
 
   var mount = document.getElementById('solarEnergyFlowCard27');
   if (!mount) return;
@@ -12418,82 +12105,21 @@ try {
   graphicWrap.style.boxSizing = 'border-box';
   leftPane.appendChild(graphicWrap);
 
-  // ---- Compact Solar Power Flow diagram (same design as the charts modal's
-  //      Flow Diagram, re-laid out for the 189 x 175 px left pane) ----
-  // PV feeds the inverter from the left, Grid from the top, Battery from the
-  // bottom; the inverter feeds the Essential and Non-Essential circuits on the
-  // right. Each tracer takes the colour of the box the power flows FROM.
-  var FLOW_C = { pv: '#F28C1B', grid: '#E53935', batt: '#2EA043', inv: '#2B8CEB', ess: '#43A047', non: '#F28C1B' };
+  // ---- Brass and Enamel: the flow panel ----
+  // PV feeds the inverter from the left, the grid from the top, the battery
+  // from the bottom; the inverter feeds the Essential and Non-Essential
+  // circuits on the right (one Total Load gauge when there's no such split).
   var FLOW_MIN_W = 1;
-
-  if (!document.getElementById('solarEnergyFlowMiniStyle')) {
-    var flowStyle = document.createElement('style');
-    flowStyle.id = 'solarEnergyFlowMiniStyle';
-    flowStyle.textContent =
-      ':root{--seh-chip-bg:#EFECE2;}body.dark{--seh-chip-bg:#0A0F22;}' +
-      '.sfm svg{display:block;width:100%;height:100%;}' +
-      '.sfm text{font-family:Lexend,"Helvetica Neue",Helvetica,Arial,sans-serif;text-anchor:middle;}' +
-      '.sfm-box rect.sfm-bg{fill:color-mix(in srgb, var(--c) 16%, var(--seh-chip-bg));stroke:var(--c);stroke-width:.7;}' +
-      '.sfm-box.idle{--c:#9AA0A8 !important;}' +
-      '.sfm-box .sfm-icon{color:var(--c);fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;}' +
-      '.sfm-box .sfm-icon .sfm-fill{fill:currentColor;stroke:none;opacity:.85;}' +
-      '.sfm-name{font-size:6px;font-weight:600;fill:var(--bs-body-color,#1D2C4E);font-variant-caps:small-caps;letter-spacing:.03em;}' +
-      '.sfm-box.idle .sfm-name{opacity:.7;}' +
-      '.sfm-val{font-size:8.5px;font-weight:700;fill:var(--c);}' +
-      '.sfm-sub{font-size:5.5px;font-weight:600;}' +
-      '.sfm-wire{fill:none;stroke:var(--bs-border-color,#C9CFD8);stroke-width:1;stroke-linecap:round;}' +
-      '.sfm-tr{fill:none;stroke-width:1.2;stroke-linecap:round;stroke-dasharray:4 5;animation:sfmFlow var(--dur,1.6s) linear infinite;}' +
-      '@keyframes sfmFlow{from{stroke-dashoffset:9;}to{stroke-dashoffset:0;}}' +
-      '@media (prefers-reduced-motion: reduce){.sfm-tr{animation:none;stroke-dasharray:none;}}';
-    document.head.appendChild(flowStyle);
-  }
-
-  // Wires in their "forward" direction (source end first).
-  var FLOW_WIRE = {
-    pv:      'M48 87 H67',
-    grid:    'M95 39 V63',   gridRev: 'M95 63 V39',
-    batt:    'M95 136 V111', battRev: 'M95 111 V136',
-    load:    'M123 87 H134',
-    ess:     'M134 87 V51 H141',
-    non:     'M134 87 V123 H141'
-  };
-
+  var flowEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  flowEl.setAttribute('class', 'brass');
+  flowEl.setAttribute('width', '100%'); flowEl.setAttribute('height', '100%');
+  flowEl.setAttribute('role', 'img');
+  flowEl.style.display = 'block';
+  graphicWrap.appendChild(flowEl);
+  // seconds per dash: quicker for more power
   function flowDur(w){
     var a = Math.min(Math.abs(w || 0), 5000);
-    return (2.4 - 1.8 * Math.sqrt(a / 5000)).toFixed(2) + 's';
-  }
-  function flowTracer(on, d, color, w){
-    return on ? '<path class="sfm-tr" d="'+d+'" stroke="'+color+'" style="--dur:'+flowDur(w)+'"/>' : '';
-  }
-  function flowBox(id, c, idle, x, y, w, h, inner, title){
-    return '<g class="sfm-box'+(idle ? ' idle' : '')+'" style="--c:'+c+'"><title>'+title+'</title>' +
-      '<rect class="sfm-bg" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="5"/>'+inner+'</g>';
-  }
-  // Outline icons -- the same drawings as the Flow Diagram in the charts
-  // modal and solarFlowKiosk.html, scaled down from their +-24 unit grid.
-  var GLYPH_SCALE = 0.31;
-  function glyph(inner){ return '<g class="sfm-icon" transform="scale(' + GLYPH_SCALE + ')">' + inner + '</g>'; }
-  var GLYPH = {
-    sun: glyph('<circle r="9"/><path d="M0 -15 V-21 M0 15 V21 M-15 0 H-21 M15 0 H21 M-10.6 -10.6 L-14.8 -14.8 ' +
-               'M10.6 10.6 L14.8 14.8 M-10.6 10.6 L-14.8 14.8 M10.6 -10.6 L14.8 -14.8"/>'),
-    pylon: glyph('<path d="M-9 22 L-3 -22 H3 L9 22"/><path d="M-18 -13 H18 M-13 -3 H13"/>' +
-                 '<path d="M-18 -13 V-9 M18 -13 V-9 M-13 -3 V1 M13 -3 V1"/>' +
-                 '<path d="M-5.6 -3 L7.4 12 M5.6 -3 L-7.4 12 M-7.4 12 L9 22 M7.4 12 L-9 22"/>'),
-    inv: glyph('<rect x="-16" y="-22" width="32" height="44" rx="5"/><rect x="-10" y="-16" width="20" height="13" rx="2"/>' +
-               '<path d="M-7 -9.5 C-5 -14 -3 -14 -1 -9.5 S3 -5 5 -9.5" style="stroke-width:2.6"/>' +
-               '<circle class="sfm-fill" cx="-6" cy="3" r="1.9"/><circle class="sfm-fill" cx="0" cy="3" r="1.9"/>' +
-               '<circle class="sfm-fill" cx="6" cy="3" r="1.9"/><path d="M-9 10 H9 M-9 15 H9"/>'),
-    shield: glyph('<path d="M0 -22 L17 -15.5 V-2 C17 10 9.5 18.5 0 22 C-9.5 18.5 -17 10 -17 -2 V-15.5 Z"/><path d="M-7 0 L-2 5.5 L8 -5"/>'),
-    house: glyph('<path d="M-20 -1 L0 -20 L20 -1"/><path d="M-14 -7 V20 H14 V-7"/><path d="M-4.5 20 V9 H4.5 V20"/>')
-  };
-  function glyphBattery(soc){
-    var lvl = Math.max(0, Math.min(100, typeof soc === 'number' ? soc : 0)) / 100;
-    var h = (36 * lvl).toFixed(1), y = (19 - 36 * lvl).toFixed(1);
-    return glyph('<rect x="-13" y="-22" width="26" height="46" rx="5"/><path d="M-5 -26 H5"/>' +
-      '<rect class="sfm-fill" x="-8" y="' + y + '" width="16" height="' + h + '" rx="2"/>');
-  }
-  function flowText(cls, x, y, s, extra){
-    return '<text class="'+cls+'" x="'+x+'" y="'+y+'"'+(extra || '')+'>'+s+'</text>';
+    return +(2.4 - 1.8 * Math.sqrt(a / 5000)).toFixed(2);
   }
 
   var rightPane = document.createElement('div');
@@ -12599,50 +12225,24 @@ try {
     var battMode = v.batteryPower === null ? '' : bDis ? T('Discharging') : bChg ? T('Charging') : T('Idle');
     var soc = (typeof v.batterySOC === 'number' && !isNaN(v.batterySOC)) ? Math.round(v.batterySOC) + '%' : '—';
 
-    var svg = '<svg viewBox="0 0 190 175" preserveAspectRatio="xMidYMid meet" role="img">';
-    svg += '<path class="sfm-wire" d="'+FLOW_WIRE.pv+'"/><path class="sfm-wire" d="'+FLOW_WIRE.grid+'"/>' +
-      '<path class="sfm-wire" d="'+FLOW_WIRE.batt+'"/><path class="sfm-wire" d="'+FLOW_WIRE.load+'"/>' +
-      '<path class="sfm-wire" d="'+FLOW_WIRE.ess+'"/><path class="sfm-wire" d="'+FLOW_WIRE.non+'"/>';
-    svg += flowTracer(pvOn, FLOW_WIRE.pv, FLOW_C.pv, v.pvPower) +
-      flowTracer(gIn || gOut, gIn ? FLOW_WIRE.grid : FLOW_WIRE.gridRev, gIn ? FLOW_C.grid : FLOW_C.inv, v.gridPower) +
-      flowTracer(bDis || bChg, bDis ? FLOW_WIRE.batt : FLOW_WIRE.battRev, bDis ? FLOW_C.batt : FLOW_C.inv, v.batteryPower) +
-      flowTracer(loadOn, FLOW_WIRE.load, FLOW_C.inv, v.totalLoadPower) +
-      flowTracer(essOn, FLOW_WIRE.ess, FLOW_C.inv, v.upsLoadPower) +
-      flowTracer(nonOn, FLOW_WIRE.non, FLOW_C.inv, v.houseLoadPower);
-
-    // PV Solar (left)
-    svg += flowBox('pv', FLOW_C.pv, !pvOn, 3, 63, 45, 48,
-      '<g transform="translate(25.5 76)">'+GLYPH.sun+'</g>' +
-      flowText('sfm-name', 25.5, 95, T('PV Solar')) + flowText('sfm-val', 25.5, 105, fmtPower(v.pvPower)), T('PV Solar'));
-    // Grid (top)
-    svg += flowBox('grid', FLOW_C.grid, !gIn && !gOut, 67, 2, 56, 37,
-      '<g transform="translate(76 20.5)">'+GLYPH.pylon+'</g>' +
-      flowText('sfm-name', 101, 11, T('Grid')) +
-      flowText('sfm-val', 101, 22, fmtPower(v.gridPower)) +
-      flowText('sfm-sub', 101, 32, gridMode, ' fill="'+(gOut ? FLOW_C.batt : 'var(--c)')+'"'), T('Grid'));
-    // Inverter (centre)
-    svg += flowBox('inv', FLOW_C.inv, v.online === false, 67, 63, 56, 48,
-      '<g transform="translate(77 87)">'+GLYPH.inv+'</g>' +
-      flowText('sfm-name', 102, 80, T('Inverter')) +
-      flowText('sfm-val', 102, 92, fmtPower(v.totalLoadPower)) +
-      flowText('sfm-sub', 102, 102, v.online === false ? T('Offline') : T('Online'), ' fill="'+(v.online === false ? FLOW_C.grid : FLOW_C.batt)+'"'), T('Inverter'));
-    // Battery (bottom)
-    svg += flowBox('batt', FLOW_C.batt, v.batterySOC === null && !bDis && !bChg, 63, 136, 64, 37,
-      '<g transform="translate(72 154.5)">'+glyphBattery(v.batterySOC)+'</g>' +
-      flowText('sfm-name', 101, 144.5, T('Battery')) +
-      flowText('sfm-val', 101, 155.5, soc + '<tspan class="sfm-sub" dx="2.5" style="fill:var(--bs-body-color);opacity:.75">' + fmtPower(v.batteryPower) + '</tspan>') +
-      flowText('sfm-sub', 101, 166, battMode, ' fill="'+(bDis ? '#E58A00' : bChg ? FLOW_C.inv : 'var(--bs-body-color)')+'"'), T('Battery'));
-    // Essential and Non-Essential (right)
-    svg += flowBox('ess', FLOW_C.ess, !essOn, 141, 30, 47, 42,
-      '<g transform="translate(164.5 41)">'+GLYPH.shield+'</g>' +
-      flowText('sfm-name', 164.5, 57, T('Essential')) + flowText('sfm-val', 164.5, 67, fmtPower(v.upsLoadPower)), T('Essential'));
-    svg += flowBox('non', FLOW_C.non, !nonOn, 141, 102, 47, 42,
-      '<g transform="translate(164.5 113)">'+GLYPH.house+'</g>' +
-      flowText('sfm-name', 164.5, 129, T('Non-Essential')) + flowText('sfm-val', 164.5, 139, fmtPower(v.houseLoadPower)), T('Non-Essential'));
-    svg += '</svg>';
-
-    graphicWrap.className = 'sfm';
-    graphicWrap.innerHTML = svg;
+    var split = v.upsLoadPower !== null && v.houseLoadPower !== null;
+    var sunny = '#E8A33A', green = '#5FA37A', red = '#D9645E';
+    if (window.DivumWXBrass && DivumWXBrass.flowPanel) DivumWXBrass.flowPanel(flowEl, {
+      nodes: {
+        pv: { label: T('PV Solar'), value: fmtPower(v.pvPower), colour: sunny, idle: !pvOn },
+        grid: { label: T('Grid'), value: fmtPower(v.gridPower), sub: gridMode, colour: gIn ? red : gOut ? green : null, idle: !gIn && !gOut },
+        inv: { label: T('Inverter'), value: fmtPower(v.totalLoadPower), sub: v.online === false ? T('Offline') : T('Online'), idle: v.online === false },
+        batt: { label: T('Battery'), value: soc, sub: battMode, colour: green, idle: v.batterySOC === null && !bDis && !bChg },
+        ess: split ? { label: T('Essential'), value: fmtPower(v.upsLoadPower), idle: !essOn }
+                   : { label: T('Total Load'), value: fmtPower(v.totalLoadPower), idle: !loadOn },
+        non: split ? { label: T('Non-Essential'), value: fmtPower(v.houseLoadPower), colour: '#E0955A', idle: !nonOn } : null
+      },
+      flows: { pv: pvOn ? 1 : 0, grid: gIn ? 1 : gOut ? -1 : 0, batt: bChg ? 1 : bDis ? -1 : 0,
+               ess: (split ? essOn : loadOn) ? 1 : 0, non: nonOn ? 1 : 0 },
+      durs: { pv: flowDur(v.pvPower), grid: flowDur(v.gridPower), batt: flowDur(v.batteryPower),
+              ess: flowDur(split ? v.upsLoadPower : v.totalLoadPower), non: flowDur(v.houseLoadPower) }
+    });
+    flowEl.setAttribute('aria-label', T('PV Solar') + ' ' + fmtPower(v.pvPower) + ', ' + T('Grid') + ' ' + fmtPower(v.gridPower) + ' ' + gridMode + ', ' + T('Battery') + ' ' + soc);
   }
 
   function renderCard(v){
@@ -12669,28 +12269,17 @@ try {
     Promise.allSettled([
       fetch(LOOP_JSON_URL + ((LOOP_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }),
       fetch(ARCHIVE_JSON_URL + ((ARCHIVE_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }),
-      window.DivumWXOptional.fetchJson(SOLAR_JSON_URL),
-      fetch(ASTRO_JSON_URL + ((ASTRO_JSON_URL).indexOf('?')>-1?'&':'?') + '_=' + Date.now(), {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }),
-      window.DivumWXOptional.fetchJson(CLOUD_JSON_URL)
+      window.DivumWXOptional.fetchJson(SOLAR_JSON_URL)
     ]).then(function(results){
-      var loopResult = results[0], archResult = results[1], solarResult = results[2], astroResult = results[3], cloudResult = results[4];
+      var loopResult = results[0], archResult = results[1], solarResult = results[2];
       if (loopResult.status === 'rejected') console.warn('cardSolarEnergyFlow: loop.json fetch failed --', loopResult.reason.message);
       if (archResult.status === 'rejected') console.warn('cardSolarEnergyFlow: archive.json fetch failed --', archResult.reason.message);
       if (solarResult.status === 'rejected' && !solarResult.reason.skipped) console.warn('cardSolarEnergyFlow: solar_data.json fetch failed --', solarResult.reason.message);
-      if (astroResult.status === 'rejected') console.warn('cardSolarEnergyFlow: almanac.json fetch failed --', astroResult.reason.message);
 
-      if(cloudResult.status === 'rejected'){
-        if (!cloudResult.reason.skipped) console.info('cardSolarEnergyFlow: cloud_coverage.json fetch failed (falling back to loop.json/archive.json) --', cloudResult.reason.message);
-      } else if(typeof cloudResult.value.cloudPercent !== 'number' || isNaN(cloudResult.value.cloudPercent)){
-        console.info('cardSolarEnergyFlow: cloud_coverage.json fetched but cloudPercent is missing/invalid (falling back) --', JSON.stringify(cloudResult.value));
-      }
 
       var o = loopResult.status === 'fulfilled' ? (loopResult.value.observations || {}) : {};
       var arch = archResult.status === 'fulfilled' ? archResult.value : {};
-      var cloudCoverage = cloudResult.status === 'fulfilled' ? cloudResult.value : null;
-      var sky = arch.sky || {};
       var solarData = solarResult.status === 'fulfilled' ? solarResult.value : {};
-      var alm = astroResult.status === 'fulfilled' ? astroResult.value : {};
 
       var pvPower       = num(topicValue(solarData, 'solar_assistant/inverter_1/pv_power/state'));
       var gridPowerRaw   = num(topicValue(solarData, 'solar_assistant/inverter_1/grid_power/state'));
@@ -12705,19 +12294,6 @@ try {
       var houseLoadPower  = num(topicValue(solarData, 'solar_assistant/inverter_1/load_power/state'));
       var upsLoadPower       = num(topicValue(solarData, 'solar_assistant/inverter_1/load_power_essential/state'));
 
-      var sunAlt = num(alm['almanac.sun.alt']);
-      var isDay = (sunAlt !== null) ? (sunAlt > 0) : (o.isDay === 1);
-
-      var cloudPercentFromCamera = (cloudCoverage && typeof cloudCoverage.cloudPercent === 'number' && !isNaN(cloudCoverage.cloudPercent))
-        ? cloudCoverage.cloudPercent : null;
-      var cloudCoverPct = (isDay && cloudPercentFromCamera !== null)
-        ? cloudPercentFromCamera
-        : ((typeof o.cloudcover === 'number') ? o.cloudcover : (sky.cloud_cover || 0));
-      console.info('cardSolarEnergyFlow: cloud cover source —', {
-        isDay: isDay, sunAlt: sunAlt, cameraAvailable: cloudPercentFromCamera !== null,
-        cameraValue: cloudPercentFromCamera, usedValue: cloudCoverPct,
-        source: (isDay && cloudPercentFromCamera !== null) ? 'cloud_coverage.json' : 'loop.json/archive.json'
-      });
 
       var batteryState = (batteryPowerRaw !== null && batteryPowerRaw < 0) ? DivumWXI18N.t('Discharging') : DivumWXI18N.t('Charging');
 
@@ -12730,8 +12306,6 @@ try {
       var pvEfficiency = (pvPower !== null && arrayWatts !== null) ? (pvPower / arrayWatts * 100) : null;
 
       renderCard({
-        icon: pickPvIcon(cloudCoverPct, isDay),
-        iconColor: pickPvPowerColor(pvPower),
         pvPower: pvPower,
         pvEfficiency: pvEfficiency,
         batteryState: batteryState,
@@ -12758,6 +12332,7 @@ try {
   setInterval(refresh, POLL_MS);
 
   window.addEventListener('i18nready', refresh);
+  window.addEventListener('themechange', refresh);
 })();
 } catch (e) {
   console.error("cardsBundle: cardSolarEnergyFlow.js failed:", e);
@@ -12767,7 +12342,11 @@ try {
 try {
 /*
 ##############################################################################################
-# cardSoil.js version 1.4.0
+# cardSoil.js version 1.5.0
+#  1.5.0: Brass and Enamel: the probe in turned brass with copper electrodes,
+#         its head a brass case with an enamel window whose lamp shows the
+#         moisture band's colour, and the moisture gauge a glass tube with
+#         brass caps. The soil cross-section is unchanged.
 #  Copyright (C) 2026 Ian Millard
 #  GPLv3
 ##############################################################################################
@@ -12981,6 +12560,7 @@ try {
     var grey = '#999999';
 
     var defs = svg.append('defs');
+    var k = DivumWXBrass.partsFor(svg.node());
     var sg = defs.append('linearGradient').attr('id', 'soilGrad').attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 1);
     sg.append('stop').attr('offset', '0%').attr('stop-color', soilColour(Math.min(1, wet * 0.85)));
     sg.append('stop').attr('offset', '100%').attr('stop-color', soilColour(Math.min(1, wet * 0.85 + 0.25)));
@@ -13015,24 +12595,28 @@ try {
     // the sensor: its head above the ground, the probe in the soil, two
     // electrodes (EC) and the thermistor at the tip
     var sx = 154, tipY = 146;
+    // the head: a brass case, an enamel window with a lamp in the moisture band's colour
     svg.append('rect').attr('x', sx - 12).attr('y', 14).attr('width', 24).attr('height', ground - 10).attr('rx', 5)
-      .attr('fill', 'var(--bs-body-bg, #fff)').attr('stroke', grey).attr('stroke-width', 1.25);
-    svg.append('rect').attr('x', sx - 7).attr('y', 20).attr('width', 14).attr('height', 7).attr('rx', 1.5)
-      .attr('fill', 'none').attr('stroke', grey).attr('stroke-width', 0.75).attr('opacity', 0.8);
+      .attr('fill', k.url('bz')).attr('stroke', k.p.brass2).attr('stroke-width', 1);
+    svg.append('rect').attr('x', sx - 8).attr('y', 19).attr('width', 16).attr('height', 11).attr('rx', 2)
+      .attr('fill', k.p.face1).attr('stroke', k.p.brass1).attr('stroke-width', 1.2);
+    svg.append('circle').attr('cx', sx).attr('cy', 24.5).attr('r', 3).attr('fill', b ? b[2] : k.p.inkSoft)
+      .attr('stroke', k.p.brass2).attr('stroke-width', .5);
+    svg.append('path').attr('d', 'M' + (sx - 7) + ',19.8 h14').attr('stroke', '#fff').attr('stroke-opacity', .25).attr('stroke-width', 1.5);
     if (full){
       svg.append('path').attr('d', 'M' + (sx - 7) + ',' + (ground + 4) + ' V' + (tipY - 6) + ' Q' + sx + ',' + (tipY + 4) + ' ' + (sx + 7) + ',' + (tipY - 6) + ' V' + (ground + 4) + ' Z')
-        .attr('fill', '#e9eef3').attr('stroke', grey).attr('stroke-width', 1);
+        .attr('fill', k.url('cy')).attr('stroke', k.p.brass2).attr('stroke-width', .8);
       if (has.ec) [-3, 3].forEach(function(dx){
         svg.append('line').attr('x1', sx + dx).attr('x2', sx + dx).attr('y1', ground + 14).attr('y2', tipY - 16)
-          .attr('stroke', '#b9822f').attr('stroke-width', 1.6).attr('stroke-linecap', 'round');
+          .attr('stroke', '#C9773F').attr('stroke-width', 1.8).attr('stroke-linecap', 'round');
       });
       if (has.temp) svg.append('ellipse').attr('cx', sx).attr('cy', tipY - 6).attr('rx', 3.3).attr('ry', 4).attr('fill', '#222');
     } else {
       // a WH51: a flat blade, moisture only
       svg.append('path').attr('d', 'M' + (sx - 9) + ',' + (ground + 4) + ' V' + (tipY - 12) + ' L' + sx + ',' + tipY + ' L' + (sx + 9) + ',' + (tipY - 12) + ' V' + (ground + 4) + ' Z')
-        .attr('fill', '#e9eef3').attr('stroke', grey).attr('stroke-width', 1).attr('stroke-linejoin', 'round');
+        .attr('fill', k.url('cy')).attr('stroke', k.p.brass2).attr('stroke-width', .8).attr('stroke-linejoin', 'round');
       svg.append('rect').attr('x', sx - 4.5).attr('y', ground + 14).attr('width', 9).attr('height', tipY - ground - 34).attr('rx', 2)
-        .attr('fill', 'none').attr('stroke', grey).attr('stroke-width', 0.75).attr('opacity', 0.7);
+        .attr('fill', 'none').attr('stroke', k.p.brass2).attr('stroke-width', 0.75).attr('opacity', 0.7);
     }
 
     // the soil temperature, from the tip
@@ -13048,7 +12632,11 @@ try {
     // the moisture: a gauge down the left of the soil and the figure above
     var gx0 = 18, gTop = ground + 10, gBot = bottom - 10;
     svg.append('rect').attr('x', gx0 - 4).attr('y', gTop).attr('width', 8).attr('height', gBot - gTop).attr('rx', 4)
-      .attr('fill', 'rgba(255,255,255,.18)').attr('stroke', 'rgba(255,255,255,.45)').attr('stroke-width', 0.75);
+      .attr('fill', 'rgba(255,255,255,.18)').attr('stroke', k.p.brass1).attr('stroke-width', 1);
+    // brass caps on the glass
+    [gTop - 5, gBot + 1].forEach(function(y){
+      svg.append('rect').attr('x', gx0 - 6).attr('y', y).attr('width', 12).attr('height', 4).attr('rx', 1).attr('fill', k.url('cy')).attr('stroke', k.p.brass2).attr('stroke-width', .4);
+    });
     if (m !== null){
       var gy = gBot - (gBot - gTop) * m / 100;
       svg.append('rect').attr('x', gx0 - 3).attr('y', gy).attr('width', 6).attr('height', gBot - gy).attr('rx', 3).attr('fill', b[2]);

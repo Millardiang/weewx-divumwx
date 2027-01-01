@@ -29,7 +29,7 @@ STILL_ONLY = ['stationforecast.html', 'locationforecast.html', 'divumwf.js', 'di
               'cardFacts.js']
 LIVE_ONLY = ['modalMetar.html']
 CARDS_STILL = {'cardForecast.js'}
-CARDS_LIVE = {'cardCurrent.js', 'cardEvapoTranspiration.js', 'cardSolarEnergy.js', 'cardSolarEnergyFlow.js'}
+CARDS_LIVE = {'cardCurrent.js'}     # 4.1.0: ET and the solar cards are drawn instruments now
 for f in os.listdir(WEB):
     if not f.endswith(('.html', '.js')): continue
     s = read(f)
@@ -46,7 +46,12 @@ for name, code in zip(parts[1::2], parts[2::2]):
 # The drawn instruments are loaded, in order, wherever the cards are
 bundle = read('cardsBundleNew.js')
 kinds = set(re.findall(r'DivumWXBrass\.(\w+)\(', bundle))
-check(kinds == {'clock', 'thermometer', 'piezoRain', 'tippingRain', 'piezoWind', 'solarDial'}, 'the cards use every brass instrument')
+check(kinds == {'clock', 'thermometer', 'piezoRain', 'tippingRain', 'piezoWind', 'solarDial', 'seismometer',
+                'dial', 'moonDial', 'rangeDial', 'stormCompass', 'vials', 'manometer', 'piche', 'wattmeter', 'flowPanel',
+                'partsFor', 'armillary', 'plate'}, 'the cards use every brass instrument')
+lib = read('brassInstruments.js')
+exported = set(re.findall(r'(\w+): \1\b', lib[lib.index('window.DivumWXBrass = {'):]))
+check(kinds | {'compass'} == exported, 'every instrument the cards use is exported, and none other but the METAR compass (%s)' % sorted(exported ^ (kinds | {'compass'})))
 page = read('brassIcons.html')
 listed = set(re.findall(r"'([a-z0-9-]+)'", page[page.index('var ICONS = ['):page.index('];', page.index('var ICONS = ['))]))
 on_disk = {f[:-4] for f in os.listdir(os.path.join(ROOT, 'divumwx', 'brass', 'live')) if f.endswith('.svg')}
